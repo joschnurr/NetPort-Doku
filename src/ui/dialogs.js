@@ -1,7 +1,7 @@
 // Modale Dialoge: Gerät, Verbindung, Gerätetyp. Ein Dialog schließt nur bei Erfolg –
 // Fehler aus Modell/Pool erscheinen im Dialog, damit keine Eingabe verloren geht.
 import { T, esc } from './texte.js';
-import { PROTOKOLLE, updateDevice, updateConnection } from '../core/model.js';
+import { PROTOKOLLE, updateDevice, updateConnection, addConnection } from '../core/model.js';
 import { normalisierePorts, setzeTyp } from '../core/pool.js';
 
 let meldungsTimer;
@@ -102,6 +102,36 @@ export function bearbeiteTyp(store, name) {
     const neu = setzeTyp(store.get().pool, { name: wert(dlg, 'name'), ports: ports.ports }, name);
     if (neu.error) return neu;
     store.setPool(neu);
+    return undefined;
+  });
+}
+
+// Nach dem Ziehen von Gerät zu Gerät: Eingangsports des Ziels zum Ankreuzen + ein freier Port.
+// Je Port eine Verbindung; was das Modell ablehnt (z. B. Duplikat), wird einzeln gemeldet.
+export function verbindeGeraete(store, von, nach) {
+  const { devices } = store.get().project;
+  const quelle = devices.find((d) => d.id === von);
+  const ziel = devices.find((d) => d.id === nach);
+  if (!quelle || !ziel) return;
+  const haken = ziel.ports.map((p) => `<label class="haken"><input type="checkbox" value="${p.port}" data-protokoll="${p.protokoll}">
+    ${p.port}/${p.protokoll}${p.bezeichnung ? ` – ${esc(p.bezeichnung)}` : ''}</label>`).join('');
+  oeffne(`${quelle.name} → ${ziel.name}`, `<fieldset><legend>${T.portsDesZiels}</legend>${haken || `<p class="leer">${T.zielOhnePorts}</p>`}
+    <div class="felder">${feld('freierPort', T.weitererPort, '', 'inputmode="numeric"')}<label>${T.protokoll}${protokollAuswahl('TCP')}</label></div></fieldset>
+    <div class="felder">${feld('zweck', T.zweck, '')}</div>`, (dlg) => {
+    const gewaehlt = [...dlg.querySelectorAll('input[type="checkbox"]:checked')].map((h) => ({ port: Number(h.value), protokoll: h.dataset.protokoll }));
+    const frei = wert(dlg, 'freierPort');
+    if (frei) {
+      const geprueft = normalisierePorts([{ port: frei, protokoll: wert(dlg, 'protokoll') }]);
+      if (geprueft.error) return geprueft;
+      gewaehlt.push(geprueft.ports[0]);
+    }
+    if (!gewaehlt.length) return { error: T.keinPortGewaehlt };
+    const fehler = [];
+    for (const p of gewaehlt) {
+      const r = store.apply((proj) => addConnection(proj, { von, nach, ...p, zweck: wert(dlg, 'zweck') }));
+      if (r.error) fehler.push(`${p.port}/${p.protokoll}: ${r.error}`);
+    }
+    if (fehler.length) zeigeFehler(fehler.join(' · '));
     return undefined;
   });
 }

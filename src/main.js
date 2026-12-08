@@ -4,6 +4,7 @@ import { createStore } from './core/store.js';
 import { removeDevice, removeConnection } from './core/model.js';
 import { mountPoolPanel } from './ui/pool-panel.js';
 import { mountTable } from './ui/table.js';
+import { mountCanvas } from './ui/canvas.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
 const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['pool', T.pool], ['ausgabe', T.ausgabe]];
@@ -15,13 +16,14 @@ document.getElementById('app').innerHTML = `
       <button data-aktion="undo" title="${T.rueckgaengig}">↶</button><button data-aktion="redo" title="${T.wiederholen}">↷</button></div>
   </header>
   <aside id="pool"></aside>
-  <main id="blatt"><p class="platzhalter">${T.blattPlatzhalter}</p></main>
+  <main id="blatt"></main>
   <section id="tabelle"></section>
   <div id="meldung" role="status" aria-live="polite"></div>`;
 
 const store = createStore();
 mountPoolPanel(document.getElementById('pool'), store);
 mountTable(document.getElementById('tabelle'), store);
+const blatt = mountCanvas(document.getElementById('blatt'), store);
 
 const kopf = document.querySelector('.kopf');
 const zeigeKopf = () => {
@@ -62,4 +64,4 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Delete' && !imFeld) { e.preventDefault(); loescheAuswahl(); }
 });
 
-export { store };
+export { store, blatt };

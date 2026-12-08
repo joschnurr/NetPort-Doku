@@ -21,3 +21,15 @@ geprüft, jeweils mit `dist/netzplan.html` direkt per Doppelklick geöffnet (`fi
 13. Strg+Z macht die letzte Änderung rückgängig, Strg+Y stellt sie wieder her; Knöpfe ↶/↷ ausgegraut, wenn nichts da ist.
 14. Gerät in der Liste anklicken, Entf → Gerät und seine Verbindungen sind weg. Entf in einem Eingabefeld löscht nur Text.
 15. Kopfleiste: Anlage/Kunde/Bearbeiter/Datum ändern → Strg+Z nimmt es zurück.
+
+## Blatt
+
+1. Typ „SPS“ aus dem Pool aufs Blatt ziehen → Gerät erscheint an der Abwurfstelle (Raster 10 px).
+2. Gerät mit der Maus verschieben, Pfeile wandern mit → Strg+Z setzt den ganzen Zug in einem Schritt zurück.
+3. Vom Kreis rechts an „Server“ auf „SPS“ ziehen → gestrichelte Vorschaulinie, dann Dialog „Server → SPS“; 102 ankreuzen, weiteren Port 2001 eintragen, OK → zwei Tabellenzeilen, ein Pfeil mit „102, 2001/TCP“.
+4. Dasselbe noch einmal mit 102 + 443 → Meldung „102/TCP: … gibt es schon“, 443 wird trotzdem angelegt.
+5. Gegenrichtung SPS → Server anlegen → zweiter Pfeil liegt parallel daneben, nicht darüber.
+6. Klick auf einen Pfeil → Pfeil und Tabellenzeile blau; Klick in eine Tabellenzeile → passender Pfeil blau. Klick auf ein Gerät → Kasten und Eintrag in der Geräteliste blau.
+7. Doppelklick auf Gerät → Gerätedialog; Doppelklick auf Pfeil → Verbindungsdialog.
+8. Gerät mit Verbindungen auswählen, Entf → Kasten, Pfeile und Zeilen weg; Strg+Z holt alles zurück.
+9. Mausrad zoomt um den Mauszeiger, Ziehen auf leerer Fläche verschiebt das Blatt; Klick auf leere Fläche hebt die Auswahl auf.
