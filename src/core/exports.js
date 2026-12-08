@@ -1,5 +1,5 @@
 // Firewall-Freigabeliste: eine Zeile je Verbindung, so wie die Kunden-IT sie braucht.
-import { PORT_NAMEN } from './pool.js';
+import { dienstName } from './pool.js';
 
 export const SPALTEN = ['Nr.', 'Quelle', 'Quell-IP', 'Quell-Zone', 'Ziel', 'Ziel-IP', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Zweck', 'Bemerkung'];
 
@@ -7,8 +7,6 @@ const vergleich = (a, b) => a.localeCompare(b, 'de', { sensitivity: 'base', nume
 
 export function freigabeZeilen(project) {
   const geraete = new Map(project.devices.map((d) => [d.id, d]));
-  const dienst = (ziel, c) => ziel.ports.find((p) => p.port === c.port && p.protokoll === c.protokoll)?.bezeichnung
-    || PORT_NAMEN[c.port] || '';
   return project.connections
     .map((c) => ({ c, von: geraete.get(c.von), nach: geraete.get(c.nach) }))
     .filter((z) => z.von && z.nach)
@@ -16,7 +14,7 @@ export function freigabeZeilen(project) {
       || x.c.port - y.c.port || vergleich(x.c.protokoll, y.c.protokoll))
     .map(({ c, von, nach }, i) => [
       String(i + 1), von.name, von.ip, von.zone, nach.name, nach.ip, nach.zone,
-      String(c.port), c.protokoll, dienst(nach, c), c.zweck, c.bemerkung,
+      String(c.port), c.protokoll, dienstName(nach.ports, c.port, c.protokoll), c.zweck, c.bemerkung,
     ]);
 }
 

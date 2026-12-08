@@ -1,3 +1,41 @@
 :root { --rand: #c8ccd0; --text: #1d2125; --hinter: #f6f7f8; --akzent: #1f6feb; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--text); background: var(--hinter); }
+#app { display: grid; height: 100vh; grid-template: "kopf kopf" auto "pool blatt" 1fr "pool tabelle" minmax(180px, 38vh) / 240px 1fr; }
+.kopf { grid-area: kopf; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: end; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--rand); }
+.kopf .meta { display: flex; flex-wrap: wrap; gap: 8px; }
+label { display: flex; flex-direction: column; font-size: 12px; color: #57606a; gap: 2px; }
+input, select, button { font: inherit; }
+input, select { padding: 3px 5px; border: 1px solid var(--rand); border-radius: 4px; background: #fff; }
+button { padding: 3px 9px; border: 1px solid var(--rand); border-radius: 4px; background: #fff; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--akzent); }
+button:disabled { opacity: .45; cursor: default; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #57606a; margin: 12px 0 6px; }
+#pool { grid-area: pool; overflow: auto; padding: 0 10px 12px; border-right: 1px solid var(--rand); background: #fff; }
+#pool ul { list-style: none; margin: 0; padding: 0; }
+.typen li { display: flex; gap: 3px; margin-bottom: 3px; }
+.typen .typ { flex: 1; text-align: left; }
+.geraete li { padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+.geraete li.ausgewaehlt, tr.ausgewaehlt td { background: #ddf4ff; }
+.geraete .name { font-weight: 600; }
+.geraete .ip, .geraete .ports { color: #57606a; font-size: 12px; }
+.geraete button { float: right; padding: 0 6px; }
+.leer { color: #57606a; font-size: 12px; }
+#blatt { grid-area: blatt; position: relative; overflow: hidden; }
+.platzhalter { color: #8c959f; text-align: center; margin-top: 20%; }
+#tabelle { grid-area: tabelle; overflow: auto; padding: 0 12px 12px; background: #fff; border-top: 1px solid var(--rand); }
+table.verbindungen { border-collapse: collapse; width: 100%; }
+.verbindungen th { text-align: left; font-size: 12px; color: #57606a; cursor: pointer; user-select: none; padding: 4px; border-bottom: 1px solid var(--rand); position: sticky; top: 0; background: #fff; }
+.verbindungen td { padding: 2px 4px; border-bottom: 1px solid #eef0f2; }
+.verbindungen td input:not([name="port"]), .verbindungen td select { width: 100%; }
+.verbindungen tfoot td { padding-top: 6px; border-bottom: 0; }
+#meldung { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: 70vw; padding: 8px 14px; border-radius: 6px; background: #cf222e; color: #fff; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#meldung.sichtbar { opacity: 1; }
+.dialog-hintergrund { position: fixed; inset: 0; background: rgba(0,0,0,.3); display: grid; place-items: center; z-index: 10; }
+.dialog { background: #fff; border-radius: 8px; padding: 16px 20px; min-width: 380px; max-height: 90vh; overflow: auto; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+.dialog h2 { margin-top: 0; }
+.dialog .felder { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dialog fieldset { margin-top: 12px; border: 1px solid var(--rand); border-radius: 6px; }
+.dialog .fehler { color: #cf222e; min-height: 1.2em; }
+.dialog .knoepfe { display: flex; justify-content: flex-end; gap: 8px; }
+@media print { .kopf .aktionen, #pool, #meldung { display: none; } }

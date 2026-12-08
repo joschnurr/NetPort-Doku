@@ -84,3 +84,19 @@ test('entferneTyp', () => {
   assert.equal(pool.typen.length, 13);
   assert.ok(!pool.typen.some((t) => t.name === 'Webcam'));
 });
+
+test('normalisierePorts: Text-Ports, Kleinbuchstaben, leere Bezeichnung → Standardname', async () => {
+  const { normalisierePorts } = await import('../src/core/pool.js');
+  assert.deepEqual(normalisierePorts([{ port: '443', protokoll: 'tcp', bezeichnung: '' }, { port: 4840, protokoll: 'TCP' }]),
+    { ports: [{ port: 443, protokoll: 'TCP', bezeichnung: 'HTTPS' }, { port: 4840, protokoll: 'TCP', bezeichnung: '' }] });
+  assert.match(normalisierePorts([{ port: '0' }]).error, /Ungültiger Port „0“/);
+  assert.match(normalisierePorts([{ port: 22, protokoll: 'ICMP' }]).error, /Ungültiges Protokoll/);
+});
+
+test('dienstName: Bezeichnung am Zielport, sonst bekannter Name, sonst leer', async () => {
+  const { dienstName } = await import('../src/core/pool.js');
+  const ports = [{ port: 2001, protokoll: 'TCP', bezeichnung: 'Produktion' }];
+  assert.equal(dienstName(ports, 2001, 'TCP'), 'Produktion');
+  assert.equal(dienstName(ports, 2001, 'UDP'), '');
+  assert.equal(dienstName(ports, 443, 'TCP'), 'HTTPS');
+});

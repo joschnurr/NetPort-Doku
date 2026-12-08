@@ -1,0 +1,31 @@
+// Lädt die gebaute Seite in jsdom – Ersatz für den Browser in automatischen Tests.
+import { JSDOM } from 'jsdom';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build } from '../build.mjs';
+
+let html;
+export async function ladeSeite({ url = 'http://localhost/netzplan.html', vorher } = {}) {
+  html ??= await build(join(mkdtempSync(join(tmpdir(), 'netzplan-ui-')), 'netzplan.html'));
+  const dom = new JSDOM(html, {
+    url, runScripts: 'dangerously', pretendToBeVisual: true,
+    beforeParse(window) {
+      // jsdom fehlt structuredClone (Chrome/Edge haben es seit Version 98) – aus Node durchreichen.
+      window.structuredClone ??= globalThis.structuredClone;
+      vorher?.(window);
+    },
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  const w = dom.window;
+  const $ = (sel) => w.document.querySelector(sel);
+  const $$ = (sel) => [...w.document.querySelectorAll(sel)];
+  const klick = (el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  const setze = (el, wert) => {
+    el.value = wert;
+    el.dispatchEvent(new w.Event('input', { bubbles: true }));
+    el.dispatchEvent(new w.Event('change', { bubbles: true }));
+  };
+  const taste = (key, opts = {}) => w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true, ...opts }));
+  return { dom, w, $, $$, klick, setze, taste };
+}

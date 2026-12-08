@@ -1,0 +1,107 @@
+// Modale Dialoge: Gerät, Verbindung, Gerätetyp. Ein Dialog schließt nur bei Erfolg –
+// Fehler aus Modell/Pool erscheinen im Dialog, damit keine Eingabe verloren geht.
+import { T, esc } from './texte.js';
+import { PROTOKOLLE, updateDevice, updateConnection } from '../core/model.js';
+import { normalisierePorts, setzeTyp } from '../core/pool.js';
+
+let meldungsTimer;
+export function zeigeFehler(text) {
+  const el = document.getElementById('meldung');
+  if (!el) return;
+  el.textContent = text;
+  el.classList.add('sichtbar');
+  clearTimeout(meldungsTimer);
+  meldungsTimer = setTimeout(() => el.classList.remove('sichtbar'), 6000);
+}
+
+const protokollAuswahl = (wert) => `<select name="protokoll">${PROTOKOLLE.map((p) => `<option${p === wert ? ' selected' : ''}>${p}</option>`).join('')}</select>`;
+
+const portZeile = (p = { port: '', protokoll: 'TCP', bezeichnung: '' }) => `<tr class="portzeile">
+  <td><input name="port" inputmode="numeric" size="6" value="${esc(p.port)}"></td>
+  <td>${protokollAuswahl(p.protokoll)}</td>
+  <td><input name="bezeichnung" value="${esc(p.bezeichnung)}"></td>
+  <td><button type="button" data-aktion="port-weg" title="${T.loeschen}">×</button></td></tr>`;
+
+const portListe = (ports) => `<fieldset><legend>${T.eingangsports}</legend>
+  <table class="ports-tabelle"><thead><tr><th>${T.port}</th><th>${T.protokoll}</th><th>${T.bezeichnung}</th><th></th></tr></thead>
+  <tbody>${ports.map(portZeile).join('')}</tbody></table>
+  <button type="button" data-aktion="port-plus">${T.portPlus}</button></fieldset>`;
+
+// Ports aus dem Formular lesen; Zeilen ohne Port sind „nicht ausgefüllt“, kein Fehler.
+const lesePorts = (dlg) => normalisierePorts([...dlg.querySelectorAll('.portzeile')]
+  .map((z) => ({ port: z.querySelector('[name="port"]').value, protokoll: z.querySelector('[name="protokoll"]').value, bezeichnung: z.querySelector('[name="bezeichnung"]').value.trim() }))
+  .filter((p) => p.port.trim() !== ''));
+
+// Öffnet einen Dialog; beiOk(dlg) liefert {error} (bleibt offen) oder nichts (schließt).
+function oeffne(titel, inhalt, beiOk) {
+  const hinter = document.createElement('div');
+  hinter.className = 'dialog-hintergrund';
+  hinter.innerHTML = `<form class="dialog" role="dialog" aria-modal="true"><h2>${esc(titel)}</h2>${inhalt}
+    <p class="fehler" role="alert"></p>
+    <div class="knoepfe"><button type="submit" data-aktion="ok">${T.ok}</button><button type="button" data-aktion="abbrechen">${T.abbrechen}</button></div></form>`;
+  const dlg = hinter.querySelector('.dialog');
+  const schliessen = () => hinter.remove();
+  const bestaetigen = (e) => {
+    e?.preventDefault();
+    const r = beiOk(dlg);
+    if (r?.error) dlg.querySelector('.fehler').textContent = r.error;
+    else schliessen();
+  };
+  dlg.addEventListener('submit', bestaetigen);
+  dlg.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-aktion]')?.dataset.aktion;
+    if (a === 'ok') bestaetigen(e);
+    else if (a === 'abbrechen') schliessen();
+    else if (a === 'port-plus') {
+      dlg.querySelector('.ports-tabelle tbody').insertAdjacentHTML('beforeend', portZeile());
+      dlg.querySelector('.ports-tabelle tbody tr:last-child [name="port"]').focus();
+    } else if (a === 'port-weg') e.target.closest('tr').remove();
+  });
+  dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') schliessen(); e.stopPropagation(); });
+  document.body.append(hinter);
+  dlg.querySelector('input, select')?.focus();
+  return dlg;
+}
+
+const feld = (name, label, wert, extra = '') => `<label>${label}<input name="${name}" value="${esc(wert)}" ${extra}></label>`;
+const wert = (dlg, name) => dlg.querySelector(`[name="${name}"]`).value.trim();
+
+export function bearbeiteGeraet(store, id) {
+  const d = store.get().project.devices.find((x) => x.id === id);
+  if (!d) return;
+  const typen = store.get().pool.typen.map((t) => `<option value="${esc(t.name)}">`).join('');
+  oeffne(T.dlgGeraet, `<div class="felder">${feld('name', T.name, d.name)}${feld('typ', T.typ, d.typ, 'list="dlg-typen"')}<datalist id="dlg-typen">${typen}</datalist>
+    ${feld('ip', T.ip, d.ip)}${feld('zone', T.zone, d.zone)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${portListe(d.ports)}`, (dlg) => {
+    const ports = lesePorts(dlg);
+    if (ports.error) return ports;
+    return store.apply((p) => updateDevice(p, id, {
+      name: wert(dlg, 'name'), typ: wert(dlg, 'typ'), ip: wert(dlg, 'ip'), zone: wert(dlg, 'zone'), bemerkung: wert(dlg, 'bemerkung'), ports: ports.ports,
+    }));
+  });
+}
+
+export function bearbeiteVerbindung(store, id) {
+  const { project } = store.get();
+  const c = project.connections.find((x) => x.id === id);
+  if (!c) return;
+  const auswahl = (name, gewaehlt) => `<label>${name === 'von' ? T.quelle : T.ziel}<select name="${name}">${project.devices
+    .map((d) => `<option value="${esc(d.id)}"${d.id === gewaehlt ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>`;
+  oeffne(T.dlgVerbindung, `<div class="felder">${auswahl('von', c.von)}${auswahl('nach', c.nach)}${feld('port', T.port, c.port, 'inputmode="numeric"')}
+    <label>${T.protokoll}${protokollAuswahl(c.protokoll)}</label>${feld('zweck', T.zweck, c.zweck)}${feld('bemerkung', T.bemerkung, c.bemerkung)}</div>`,
+  (dlg) => store.apply((p) => updateConnection(p, id, {
+    von: wert(dlg, 'von'), nach: wert(dlg, 'nach'), port: wert(dlg, 'port'), protokoll: wert(dlg, 'protokoll'), zweck: wert(dlg, 'zweck'), bemerkung: wert(dlg, 'bemerkung'),
+  })));
+}
+
+export function bearbeiteTyp(store, name) {
+  const t = name === undefined ? { name: '', ports: [] } : store.get().pool.typen.find((x) => x.name === name);
+  if (!t) return;
+  oeffne(name === undefined ? T.dlgTypNeu : T.dlgTyp, `<div class="felder">${feld('name', T.name, t.name)}</div>${portListe(t.ports)}`, (dlg) => {
+    const ports = lesePorts(dlg);
+    if (ports.error) return ports;
+    const neu = setzeTyp(store.get().pool, { name: wert(dlg, 'name'), ports: ports.ports }, name);
+    if (neu.error) return neu;
+    store.setPool(neu);
+    return undefined;
+  });
+}

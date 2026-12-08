@@ -71,21 +71,33 @@ export function portsFuerTyp(pool, name) {
   return structuredClone(pool.typen.find((t) => t.name === name)?.ports ?? []);
 }
 
+// Eingangsports aus Formular oder Datei prüfen; leere Bezeichnung → bekannter Dienstname.
+export function normalisierePorts(liste) {
+  const ports = [];
+  for (const p of liste) {
+    const port = normalizePort(p?.port);
+    if (port === null) return { error: `Ungültiger Port „${p?.port ?? ''}“ – erlaubt sind 1 bis 65535.` };
+    const protokoll = normalizeProtokoll(p.protokoll);
+    if (protokoll === null) return { error: `Ungültiges Protokoll „${p.protokoll}“ – erlaubt sind TCP und UDP.` };
+    ports.push({ port, protokoll, bezeichnung: String(p.bezeichnung || PORT_NAMEN[port] || '') });
+  }
+  return { ports };
+}
+
+// Dienst einer Verbindung: Bezeichnung des passenden Eingangsports am Ziel, sonst Standardname.
+export function dienstName(zielPorts, port, protokoll) {
+  return zielPorts.find((p) => p.port === port && p.protokoll === protokoll)?.bezeichnung || PORT_NAMEN[port] || '';
+}
+
 export function setzeTyp(pool, eingabe, alterName) {
   const name = String(eingabe?.name ?? '').trim();
   if (!name) return { error: 'Der Gerätetyp braucht einen Namen.' };
   if (pool.typen.some((t) => t.name === name && t.name !== alterName)) {
     return { error: `Einen Gerätetyp „${name}“ gibt es schon.` };
   }
-  const ports = [];
-  for (const p of eingabe.ports ?? []) {
-    const port = normalizePort(p?.port);
-    if (port === null) return { error: `Ungültiger Port „${p?.port ?? ''}“ – erlaubt sind 1 bis 65535.` };
-    const protokoll = normalizeProtokoll(p.protokoll);
-    if (protokoll === null) return { error: `Ungültiges Protokoll „${p.protokoll}“ – erlaubt sind TCP und UDP.` };
-    ports.push({ port, protokoll, bezeichnung: String(p.bezeichnung ?? PORT_NAMEN[port] ?? '') });
-  }
-  const neu = { name, ports };
+  const geprueft = normalisierePorts(eingabe.ports ?? []);
+  if (geprueft.error) return geprueft;
+  const neu = { name, ports: geprueft.ports };
   const vorhanden = alterName !== undefined && pool.typen.some((t) => t.name === alterName);
   const typen = vorhanden ? pool.typen.map((t) => (t.name === alterName ? neu : t)) : [...pool.typen, neu];
   return { ...pool, typen };
