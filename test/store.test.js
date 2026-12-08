@@ -84,6 +84,23 @@ test('Notfallkopie wird geschrieben und gelesen', () => {
   assert.equal(s2.holeNotfallkopie(), null);
 });
 
+test('Notfallkopie gibt es nur bei ungespeicherten Änderungen', () => {
+  const storage = fakeStorage();
+  const s = createStore({ storage });
+  mitZweiGeraeten(s);
+  // Öffnen/Neu: der Stand steht in einer Datei – keine Kopie, keine Frage beim nächsten Start.
+  s.ersetzeProjekt(s.get().project);
+  assert.equal(s.holeNotfallkopie(), null);
+  s.apply((p) => updateDevice(p, p.devices[0].id, { name: 'X' }));
+  assert.equal(s.holeNotfallkopie().devices[0].name, 'X');
+  // Rückgängig bis zum gespeicherten Stand: wieder nichts Ungesichertes.
+  s.undo();
+  assert.equal(s.holeNotfallkopie(), null);
+  s.redo();
+  s.markSaved();
+  assert.equal(s.holeNotfallkopie(), null);
+});
+
 test('Storage, das wirft, bringt den Store nicht zum Absturz', () => {
   const kaputt = { getItem() { throw new Error('gesperrt'); }, setItem() { throw new Error('voll'); }, removeItem() { throw new Error('x'); } };
   const s = createStore({ storage: kaputt });

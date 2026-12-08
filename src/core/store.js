@@ -37,9 +37,16 @@ export function createStore({ storage = standardStorage(), project, pool } = {})
     return liste.some((x) => x.id === auswahl.id) ? auswahl : null;
   };
 
+  // Die Notfallkopie hält nur, was in keiner Datei steht: entspricht der Stand dem zuletzt
+  // geöffneten/gespeicherten, wird sie gelöscht – sonst käme nach bloßem Öffnen beim nächsten
+  // Start die Frage „Letzten Stand wiederherstellen?“.
+  const sichereNotfallkopie = () => sicher(() => (zustand.project === gespeichert
+    ? storage?.removeItem(KEY_NOTFALL)
+    : storage?.setItem(KEY_NOTFALL, serializeProject(zustand.project))));
+
   const setzeProjekt = (p) => {
     zustand = { ...zustand, project: p, auswahl: auswahlNochGueltig(zustand.auswahl, p) };
-    sicher(() => storage?.setItem(KEY_NOTFALL, serializeProject(p)));
+    sichereNotfallkopie();
     melden();
   };
 
@@ -96,7 +103,7 @@ export function createStore({ storage = standardStorage(), project, pool } = {})
     },
 
     isDirty: () => zustand.project !== gespeichert,
-    markSaved() { gespeichert = zustand.project; melden(); },
+    markSaved() { gespeichert = zustand.project; sichereNotfallkopie(); melden(); },
 
     subscribe(h) {
       hoerer.add(h);
