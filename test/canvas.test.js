@@ -135,3 +135,14 @@ test('Mausrad zoomt das Blatt', async () => {
   svg.dispatchEvent(new s.w.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100, clientX: 0, clientY: 0 }));
   assert.match(s.$('#blatt g.welt').getAttribute('transform'), /scale\((?!1\))/);
 });
+
+test('Klick aufs Blatt nimmt den Fokus aus Tabellenfeldern – Entf löscht dann das Gerät, nicht Text', async () => {
+  const s = await zweiGeraete();
+  const feld = s.$('[data-rolle="neue-verbindung"] [name="zweck"]');
+  feld.focus();
+  maus(s, geraet(s, 'SPS').querySelector('rect'), 'mousedown', 1, 1);
+  maus(s, s.w.document, 'mouseup', 1, 1);
+  assert.notEqual(s.w.document.activeElement, feld);
+  s.taste('Delete');
+  assert.equal(s.$$('li[data-device]').length, 1);
+});

@@ -84,6 +84,10 @@ export function mountCanvas(el, store) {
 
   svg.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
+    // preventDefault unten verhindert das normale Fokuswechseln – sonst bliebe ein Tabellenfeld
+    // fokussiert und Entf würde dort Text löschen statt das ausgewählte Gerät.
+    document.activeElement?.blur?.();
+    svg.focus?.({ preventScroll: true });
     const start = { clientX: e.clientX, clientY: e.clientY };
     const p0 = inWelt(e);
     const g = e.target.closest('[data-device]');
