@@ -1,0 +1,116 @@
+// Zentraler Zustand. Grafik und Tabelle lesen nur hier und ändern nur über apply() –
+// so können die beiden Ansichten nicht auseinanderlaufen.
+import { createProject } from './model.js';
+import { serializeProject, parseProject } from './io.js';
+import { STANDARD_POOL, parsePool, serializePool } from './pool.js';
+
+const UNDO_TIEFE = 100;
+const KEY_NOTFALL = 'netzplan.notfall';
+const KEY_POOL = 'netzplan.pool';
+
+// localStorage kann fehlen, gesperrt oder voll sein (privates Fenster, file://-Regeln):
+// jeder Zugriff ist abgesichert, der Store läuft dann eben ohne Notfallkopie.
+function sicher(fn, ersatz = null) {
+  try { return fn(); } catch { return ersatz; }
+}
+
+function standardStorage() {
+  return sicher(() => globalThis.localStorage ?? null);
+}
+
+export function createStore({ storage = standardStorage(), project, pool } = {}) {
+  const gemerkterPool = sicher(() => {
+    const t = storage?.getItem(KEY_POOL);
+    return t ? parsePool(t) : null;
+  });
+  let zustand = { project: project ?? createProject(), pool: pool ?? gemerkterPool ?? STANDARD_POOL, auswahl: null };
+  let zurueck = [];
+  let vor = [];
+  let gespeichert = zustand.project;
+  const hoerer = new Set();
+
+  const melden = () => { for (const h of [...hoerer]) h(zustand); };
+
+  const auswahlNochGueltig = (auswahl, p) => {
+    if (!auswahl) return null;
+    const liste = auswahl.art === 'device' ? p.devices : p.connections;
+    return liste.some((x) => x.id === auswahl.id) ? auswahl : null;
+  };
+
+  const setzeProjekt = (p) => {
+    zustand = { ...zustand, project: p, auswahl: auswahlNochGueltig(zustand.auswahl, p) };
+    sicher(() => storage?.setItem(KEY_NOTFALL, serializeProject(p)));
+    melden();
+  };
+
+  return {
+    get: () => zustand,
+
+    apply(fn) {
+      const r = fn(zustand.project);
+      if (r && r.error) return { error: r.error };
+      const neu = r && r.project ? r.project : r;
+      if (!neu || neu === zustand.project) return {};
+      zurueck = [...zurueck, zustand.project].slice(-UNDO_TIEFE);
+      vor = [];
+      setzeProjekt(neu);
+      return {};
+    },
+
+    undo() {
+      if (!zurueck.length) return;
+      vor = [...vor, zustand.project];
+      const p = zurueck[zurueck.length - 1];
+      zurueck = zurueck.slice(0, -1);
+      setzeProjekt(p);
+    },
+
+    redo() {
+      if (!vor.length) return;
+      zurueck = [...zurueck, zustand.project];
+      const p = vor[vor.length - 1];
+      vor = vor.slice(0, -1);
+      setzeProjekt(p);
+    },
+
+    canUndo: () => zurueck.length > 0,
+    canRedo: () => vor.length > 0,
+
+    // Öffnen/Neu: anderer Stand, alter Verlauf passt nicht mehr dazu.
+    ersetzeProjekt(p) {
+      zurueck = [];
+      vor = [];
+      gespeichert = p;
+      setzeProjekt(p);
+    },
+
+    setPool(neuerPool) {
+      zustand = { ...zustand, pool: neuerPool };
+      sicher(() => storage?.setItem(KEY_POOL, serializePool(neuerPool)));
+      melden();
+    },
+
+    setAuswahl(auswahl) {
+      zustand = { ...zustand, auswahl: auswahlNochGueltig(auswahl, zustand.project) };
+      melden();
+    },
+
+    isDirty: () => zustand.project !== gespeichert,
+    markSaved() { gespeichert = zustand.project; melden(); },
+
+    subscribe(h) {
+      hoerer.add(h);
+      return () => hoerer.delete(h);
+    },
+
+    holeNotfallkopie() {
+      const t = sicher(() => storage?.getItem(KEY_NOTFALL));
+      if (!t) return null;
+      return parseProject(t).project ?? null;
+    },
+
+    verwerfeNotfallkopie() {
+      sicher(() => storage?.removeItem(KEY_NOTFALL));
+    },
+  };
+}
