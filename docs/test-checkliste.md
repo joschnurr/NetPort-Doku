@@ -1,0 +1,64 @@
+# Test-Checkliste (manuell, im Browser)
+
+Die automatischen Tests (`npm test`) prüfen die Abläufe in jsdom. Was jsdom nicht kann –
+echte Darstellung, Maus, Datei-Dialoge, Drucken – wird hier von Hand in **Chrome und Edge**
+geprüft, jeweils mit `dist/netzplan.html` direkt per Doppelklick geöffnet (`file://`).
+
+## Tabelle
+
+1. Pool-Leiste „+ Typ“: Typ „ProControl“ mit Port 5900 (Bezeichnung leer lassen) und 102 anlegen → erscheint im Pool, 5900 heißt automatisch „VNC“.
+2. „ProControl“ über ✎ wieder öffnen, Port 443 ergänzen, OK → Tooltip am Typ zeigt 5900, 102, 443.
+3. Typ mit Port 0 speichern wollen → Dialog bleibt offen, rote Meldung „Ungültiger Port“.
+4. Klick auf „Server“ → Gerät „Server“ in der Geräteliste mit 3389/TCP; zweiter Klick → „Server 2“.
+5. Gerät über ✎ öffnen, „+ Port“, 8080 eintragen, OK → Port steht unter dem Gerät.
+6. Klick auf „SPS“, in der Tabelle unten Quelle „Server“, Ziel „SPS“ wählen → Port-Feld schlägt 102 vor.
+7. Port 2001, Zweck „Produktion“, „Hinzufügen“ → Zeile erscheint, Dienst leer.
+8. Dieselbe Verbindung noch einmal → rote Meldung „gibt es schon“, keine zweite Zeile.
+9. Port 70000 → Meldung „Ungültiger Port“.
+10. Port in einer bestehenden Zeile auf „abc“ ändern → Meldung, alter Wert kommt zurück.
+11. In einer Zeile mit Tab durch Port → Zweck → Bemerkung springen und dabei ändern → Fokus bleibt erhalten.
+12. Klick auf Spaltenkopf „Port“ → aufsteigend (▲), nochmal → absteigend (▼).
+13. Strg+Z macht die letzte Änderung rückgängig, Strg+Y stellt sie wieder her; Knöpfe ↶/↷ ausgegraut, wenn nichts da ist.
+14. Gerät in der Liste anklicken, Entf → Gerät und seine Verbindungen sind weg. Entf in einem Eingabefeld löscht nur Text.
+15. Kopfleiste: Anlage/Kunde/Bearbeiter/Datum ändern → Strg+Z nimmt es zurück.
+16. Nach „Port“ sortieren, in der obersten Zeile den Port auf 9000 ändern und mit Tab weiter zu Zweck → Zeile bleibt oben, Cursor steht in „Zweck“; Klick aufs Blatt → Zeile rutscht ans Ende.
+
+## Blatt
+
+1. Typ „SPS“ aus dem Pool aufs Blatt ziehen → Gerät erscheint an der Abwurfstelle (Raster 10 px).
+2. Gerät mit der Maus verschieben, Pfeile wandern mit → Strg+Z setzt den ganzen Zug in einem Schritt zurück.
+3. Vom Kreis rechts an „Server“ auf „SPS“ ziehen → gestrichelte Vorschaulinie, dann Dialog „Server → SPS“; 102 ankreuzen, weiteren Port 2001 eintragen, OK → zwei Tabellenzeilen, ein Pfeil mit „102, 2001/TCP“.
+4. Dasselbe noch einmal mit 102 + 443 → Meldung „102/TCP: … gibt es schon“, 443 wird trotzdem angelegt.
+5. Gegenrichtung SPS → Server anlegen → zweiter Pfeil liegt parallel daneben, nicht darüber.
+6. Klick auf einen Pfeil → Pfeil und Tabellenzeile blau; Klick in eine Tabellenzeile → passender Pfeil blau. Klick auf ein Gerät → Kasten und Eintrag in der Geräteliste blau.
+7. Doppelklick auf Gerät → Gerätedialog; Doppelklick auf Pfeil → Verbindungsdialog.
+7a. Pfeil mit „102, 2001/TCP“: Klick auf „2001“ → diese Zahl fett/blau, Tabellenzeile 2001 blau; Klick auf „102“ → wechselt; Doppelklick auf „2001“ → Dialog mit Port 2001; Klick auf die Linie lässt die Auswahl stehen.
+8. Gerät mit Verbindungen auswählen, Entf → Kasten, Pfeile und Zeilen weg; Strg+Z holt alles zurück.
+9. Mausrad zoomt um den Mauszeiger, Ziehen auf leerer Fläche verschiebt das Blatt; Klick auf leere Fläche hebt die Auswahl auf.
+
+## Touch (Tablet/Touch-Laptop, Chrome oder Edge)
+
+1. Gerät mit dem Finger verschieben → folgt dem Finger, Seite scrollt dabei nicht mit.
+2. Vom Kreis rechts am Gerät mit dem Finger auf ein anderes Gerät ziehen → Vorschaulinie, dann Verbindungsdialog.
+3. Mit einem Finger auf leerer Fläche ziehen → Blatt verschiebt sich.
+4. Zwei Finger auseinander/zusammen → Blatt zoomt um die Fingermitte; setzt der zweite Finger während eines Gerätezugs auf, bleibt das Gerät an seinem Platz.
+5. Doppeltipp auf Gerät → Gerätedialog (genau einer); Doppeltipp auf eine Portnummer am Pfeil → Verbindungsdialog dieser Verbindung.
+6. Tipp auf Pool-Typ → Gerät wird angelegt (Ziehen aus dem Pool geht mit dem Finger nicht – dafür der Tipp).
+
+## Dateien/Ausgaben
+
+Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine** Anfrage erscheinen.
+
+1. Speichern → `<Anlage>.netzplan.json` im Download-Ordner; Neu → leer; Öffnen derselben Datei → gleicher Stand (Geräte, Positionen, Verbindungen, Kopfdaten).
+2. Änderung machen, Neu bzw. Öffnen → Rückfrage „ungespeicherte Änderungen“; Abbrechen lässt alles stehen.
+3. PortCheck-`AutoRules.json` über „Öffnen“ wählen → Meldung, dass es ein Gerätepool ist; Stand unverändert.
+4. Pool → „Pool laden“ mit derselben AutoRules-Datei → deren Typen erscheinen; „Pool speichern“ → Datei; „Standard-Pool wiederherstellen“ → 14 Typen.
+5. Ausgabe → CSV, in Excel öffnen: Umlaute korrekt, ein Gerät mit „;“ im Namen steht in einer Zelle.
+6. Ausgabe → PNG: alle Geräte und Pfeile sichtbar, keine blaue Auswahl, weißer Hintergrund, scharf.
+7. Ausgabe → je Druckansicht (Übersicht, Freigabeliste, Dokumentation) „Als PDF speichern“: Kopfzeile mit Anlage/Kunde/Bearbeiter/Datum, „Erstellt mit Netzplan“, Querformat, Tabellenkopf wiederholt sich auf Folgeseiten.
+8. Nach dem Drucken ist die normale Ansicht wieder da.
+9. Mit ungespeicherter Änderung den Tab schließen → Browser warnt.
+10. Ohne zu speichern schließen, Datei neu öffnen → Frage „Letzten Stand wiederherstellen?“; Ja → Stand da; Nein → leer, beim nächsten Start keine Frage mehr.
+11. Gespeichert schließen und neu öffnen → keine Frage.
+12. Datei über „Öffnen“ laden, nichts ändern, Tab schließen, netzplan.html neu öffnen → keine Frage.
+13. Änderung machen, mit Strg+Z bis zum geöffneten Stand zurück, schließen und neu öffnen → keine Frage.

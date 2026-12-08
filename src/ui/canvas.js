@@ -1,0 +1,250 @@
+// Blatt: Geräte als Kästen, Verbindungen als Pfeile (eine Linie je Richtung und Gerätepaar).
+// Grafische Eingabe: Gerät ziehen = verschieben, vom Anschluss (Kreis rechts) auf ein anderes
+// Gerät ziehen = Verbindung, Pool-Typ fallen lassen = Gerät, Rad/leere Fläche = Zoom/Verschieben.
+// Alles läuft über den Store – die Tabelle zeigt dieselben Daten.
+import { esc } from './texte.js';
+import { updateDevice } from '../core/model.js';
+import { geraetRechteck, geraetZeilen, gruppiereVerbindungen, kantenPunkte, GERAET_BREITE } from '../core/geometry.js';
+import { legeGeraetAn } from './pool-panel.js';
+import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete } from './dialogs.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+const RASTER = 10;
+const GEGENVERSATZ = 7;
+const raster = (v) => Math.round(v / RASTER) * RASTER;
+
+export function mountCanvas(el, store) {
+  el.innerHTML = `<svg xmlns="${NS}" class="blatt" tabindex="-1">
+    <defs><marker id="pfeil" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker></defs>
+    <g class="welt"><g class="kanten"></g><g class="geraete"></g><line class="vorschau" visibility="hidden" marker-end="url(#pfeil)"/></g></svg>`;
+  const svg = el.querySelector('svg');
+  const welt = svg.querySelector('.welt');
+  const vorschau = svg.querySelector('.vorschau');
+  const ansicht = { x: 0, y: 0, k: 1 };
+  let verschoben = null; // { id, x, y } während eines Zugs – erst beim Loslassen in den Store
+
+  const setzeAnsicht = () => welt.setAttribute('transform', `translate(${ansicht.x} ${ansicht.y}) scale(${ansicht.k})`);
+  const inWelt = (e) => {
+    const r = svg.getBoundingClientRect();
+    return { x: (e.clientX - r.left - ansicht.x) / ansicht.k, y: (e.clientY - r.top - ansicht.y) / ansicht.k };
+  };
+  const mitZug = (d) => (verschoben?.id === d.id ? { ...d, x: verschoben.x, y: verschoben.y } : d);
+
+  const zeichne = () => {
+    const { project, auswahl } = store.get();
+    const devices = project.devices.map(mitZug);
+    const rechtecke = new Map(devices.map((d) => [d.id, geraetRechteck(d)]));
+    const gruppen = gruppiereVerbindungen(project);
+    const paare = new Set(gruppen.map((g) => `${g.von}\u0000${g.nach}`));
+
+    svg.querySelector('.kanten').innerHTML = gruppen.filter((g) => rechtecke.has(g.von) && rechtecke.has(g.nach)).map((g) => {
+      const versatz = paare.has(`${g.nach}\u0000${g.von}`) ? GEGENVERSATZ : 0;
+      const k = kantenPunkte(rechtecke.get(g.von), rechtecke.get(g.nach), versatz);
+      const breite = g.label.length * 6.6 + 8;
+      const aus = auswahl?.art === 'connection' && g.ids.includes(auswahl.id);
+      // Jeder Port ist ein eigenes tspan mit der Verbindungs-ID: Klick wählt genau diese
+      // Verbindung (bei mehreren Ports an einem Pfeil), Doppelklick bearbeitet sie.
+      const teile = g.teile.map((t) => `<tspan class="teil${aus && auswahl.id === t.id ? ' ausgewaehlt' : ''}" data-connection="${esc(t.id)}">${esc(t.text)}</tspan>`).join(', ');
+      return `<g class="kante${aus ? ' ausgewaehlt' : ''}" data-gruppe="${esc(g.ids[0])}" data-ids="${esc(g.ids.join(' '))}">
+        <line class="treffer" x1="${k.x1}" y1="${k.y1}" x2="${k.x2}" y2="${k.y2}"/>
+        <line class="strich" x1="${k.x1}" y1="${k.y1}" x2="${k.x2}" y2="${k.y2}" marker-end="url(#pfeil)"/>
+        <rect class="label-hg" x="${k.lx - breite / 2}" y="${k.ly - 9}" width="${breite}" height="18" rx="3"/>
+        <text class="label" x="${k.lx}" y="${k.ly + 4}" text-anchor="middle">${teile}${esc(g.suffix)}</text></g>`;
+    }).join('');
+
+    svg.querySelector('.geraete').innerHTML = devices.map((d) => {
+      const r = rechtecke.get(d.id);
+      const aus = auswahl?.art === 'device' && auswahl.id === d.id;
+      const zeilen = geraetZeilen(d).map((t, i) => `<text class="${i ? 'zeile' : 'name'}" x="${r.x + 10}" y="${r.y + 22 + i * 16}">${esc(t)}</text>`).join('');
+      return `<g class="geraet${aus ? ' ausgewaehlt' : ''}" data-device="${esc(d.id)}">
+        <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="5"/>${zeilen}
+        <circle data-anschluss="1" cx="${r.x + r.w}" cy="${r.y + r.h / 2}" r="6"><title>Ziehen = Verbindung</title></circle></g>`;
+    }).join('');
+  };
+
+  const treffer = (punkt, ausser) => store.get().project.devices.find((d) => {
+    if (d.id === ausser) return false;
+    const r = geraetRechteck(d);
+    return punkt.x >= r.x && punkt.x <= r.x + r.w && punkt.y >= r.y && punkt.y <= r.y + r.h;
+  });
+
+  // Ein Zug (pointerdown → pointermove … → pointerup) eines Zeigers – Maus, Finger oder Stift.
+  // fertig(bewegt, e) entscheidet am Ende; abbruch() räumt auf, wenn ein zweiter Finger
+  // dazukommt (dann wird gezoomt) oder der Browser den Zeiger abbricht.
+  let laufenderZug = null;
+  const SCHWELLE = { mouse: 2, pen: 4, touch: 8 }; // Finger zittern mehr als die Maus
+  const zug = (start, bewegen, fertig, abbruch = () => {}) => {
+    let bewegt = false;
+    const gleicherZeiger = (e) => e.pointerId === start.pointerId;
+    const move = (e) => {
+      if (!gleicherZeiger(e)) return;
+      if (Math.abs(e.clientX - start.clientX) + Math.abs(e.clientY - start.clientY) > (SCHWELLE[start.pointerType] ?? 2)) bewegt = true;
+      if (bewegt) bewegen(e);
+    };
+    const ende = () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      document.removeEventListener('pointercancel', cancel);
+      laufenderZug = null;
+    };
+    const up = (e) => { if (gleicherZeiger(e)) { ende(); fertig(bewegt, e); } };
+    const cancel = (e) => { if (gleicherZeiger(e)) { ende(); abbruch(); } };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', cancel);
+    laufenderZug = { abbrechen: () => { ende(); abbruch(); } };
+  };
+
+  // Zwei Finger: zoomen (Abstand) und verschieben (Mittelpunkt). Startet, sobald der zweite
+  // Finger aufsetzt; ein laufender Zug des ersten Fingers wird dann abgebrochen.
+  const finger = new Map(); // pointerId → { x, y } in Bildschirmkoordinaten relativ zum Blatt
+  let zweiFinger = null;
+  const relativ = (e) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const fingerLage = () => {
+    const [a, b] = [...finger.values()];
+    return { abstand: Math.hypot(b.x - a.x, b.y - a.y) || 1, mitte: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+  };
+  document.addEventListener('pointermove', (e) => {
+    if (!finger.has(e.pointerId)) return;
+    finger.set(e.pointerId, relativ(e));
+    if (!zweiFinger || finger.size !== 2) return;
+    const { abstand, mitte } = fingerLage();
+    const k = Math.min(4, Math.max(0.2, zweiFinger.k * (abstand / zweiFinger.abstand)));
+    ansicht.k = k;
+    ansicht.x = mitte.x - zweiFinger.welt.x * k;
+    ansicht.y = mitte.y - zweiFinger.welt.y * k;
+    setzeAnsicht();
+  });
+  const fingerWeg = (e) => {
+    finger.delete(e.pointerId);
+    if (finger.size < 2) zweiFinger = null;
+  };
+  document.addEventListener('pointerup', fingerWeg);
+  document.addEventListener('pointercancel', fingerWeg);
+
+  // Doppeltipp mit dem Finger = Doppelklick. Manche Browser melden zusätzlich ein dblclick –
+  // das wird kurz danach ignoriert, damit der Dialog nicht zweimal aufgeht.
+  let letzterTipp = null;
+  let dblclickIgnorierenBis = 0;
+  const tippStart = new Map(); // pointerId → { x, y, zeit }
+  svg.addEventListener('pointerup', (e) => {
+    const s = tippStart.get(e.pointerId);
+    tippStart.delete(e.pointerId);
+    if (e.pointerType !== 'touch' || !s || Math.hypot(e.clientX - s.x, e.clientY - s.y) > SCHWELLE.touch) return;
+    const jetzt = Date.now();
+    if (letzterTipp && jetzt - letzterTipp.zeit < 400 && Math.hypot(e.clientX - letzterTipp.x, e.clientY - letzterTipp.y) < 30) {
+      letzterTipp = null;
+      dblclickIgnorierenBis = jetzt + 700;
+      doppelt(e.target);
+    } else letzterTipp = { x: e.clientX, y: e.clientY, zeit: jetzt };
+  });
+
+  svg.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    if (e.pointerType === 'touch') {
+      tippStart.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      finger.set(e.pointerId, relativ(e));
+      if (finger.size >= 2) {
+        e.preventDefault();
+        laufenderZug?.abbrechen();
+        if (finger.size === 2) {
+          const { abstand, mitte } = fingerLage();
+          zweiFinger = { abstand, k: ansicht.k, welt: { x: (mitte.x - ansicht.x) / ansicht.k, y: (mitte.y - ansicht.y) / ansicht.k } };
+        }
+        return;
+      }
+    }
+    // preventDefault unten verhindert das normale Fokuswechseln – sonst bliebe ein Tabellenfeld
+    // fokussiert und Entf würde dort Text löschen statt das ausgewählte Gerät.
+    document.activeElement?.blur?.();
+    svg.focus?.({ preventScroll: true });
+    const start = { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType };
+    const p0 = inWelt(e);
+    const g = e.target.closest('[data-device]');
+    if (e.target.closest('[data-anschluss]') && g) {
+      e.preventDefault();
+      const von = g.dataset.device;
+      const r = geraetRechteck(store.get().project.devices.find((d) => d.id === von));
+      const ax = r.x + r.w; const ay = r.y + r.h / 2;
+      zug(start, (ev) => {
+        const p = inWelt(ev);
+        for (const [k, v] of Object.entries({ x1: ax, y1: ay, x2: p.x, y2: p.y })) vorschau.setAttribute(k, v);
+        vorschau.setAttribute('visibility', 'visible');
+      }, (bewegt, ev) => {
+        vorschau.setAttribute('visibility', 'hidden');
+        const ziel = bewegt && treffer(inWelt(ev), von);
+        if (ziel) verbindeGeraete(store, von, ziel.id);
+      }, () => vorschau.setAttribute('visibility', 'hidden'));
+    } else if (g) {
+      e.preventDefault();
+      const id = g.dataset.device;
+      const d = store.get().project.devices.find((x) => x.id === id);
+      zug(start, (ev) => {
+        const p = inWelt(ev);
+        verschoben = { id, x: raster(d.x + p.x - p0.x), y: raster(d.y + p.y - p0.y) };
+        zeichne();
+      }, (bewegt) => {
+        const ziel = verschoben;
+        verschoben = null;
+        if (bewegt && ziel && (ziel.x !== d.x || ziel.y !== d.y)) store.apply((p) => updateDevice(p, id, { x: ziel.x, y: ziel.y }));
+        else zeichne();
+        store.setAuswahl({ art: 'device', id });
+      }, () => { verschoben = null; zeichne(); });
+    } else if (!e.target.closest('[data-gruppe]')) {
+      const a0 = { x: ansicht.x, y: ansicht.y };
+      zug(start, (ev) => {
+        ansicht.x = a0.x + ev.clientX - start.clientX;
+        ansicht.y = a0.y + ev.clientY - start.clientY;
+        setzeAnsicht();
+      }, (bewegt) => { if (!bewegt) store.setAuswahl(null); });
+    }
+  });
+
+  // Welche Verbindung eines Pfeils gemeint ist: der angeklickte Port; sonst die schon
+  // gewählte, wenn sie zu diesem Pfeil gehört; sonst die erste.
+  const verbindungAmPfeil = (ziel) => {
+    const kante = ziel.closest('[data-gruppe]');
+    if (!kante) return null;
+    const teil = ziel.closest('[data-connection]');
+    if (teil) return teil.dataset.connection;
+    const a = store.get().auswahl;
+    return a?.art === 'connection' && kante.dataset.ids.split(' ').includes(a.id) ? a.id : kante.dataset.gruppe;
+  };
+
+  svg.addEventListener('click', (e) => {
+    const id = verbindungAmPfeil(e.target);
+    if (id) store.setAuswahl({ art: 'connection', id });
+  });
+  const doppelt = (ziel) => {
+    const id = verbindungAmPfeil(ziel);
+    const g = ziel.closest('[data-device]');
+    if (id) bearbeiteVerbindung(store, id);
+    else if (g) bearbeiteGeraet(store, g.dataset.device);
+  };
+  svg.addEventListener('dblclick', (e) => { if (Date.now() >= dblclickIgnorierenBis) doppelt(e.target); });
+
+  svg.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const p = inWelt(e);
+    const k = Math.min(4, Math.max(0.2, ansicht.k * 1.1 ** (-e.deltaY / 100)));
+    ansicht.x += (ansicht.k - k) * p.x;
+    ansicht.y += (ansicht.k - k) * p.y;
+    ansicht.k = k;
+    setzeAnsicht();
+  }, { passive: false });
+
+  svg.addEventListener('dragover', (e) => e.preventDefault());
+  svg.addEventListener('drop', (e) => {
+    const typ = e.dataTransfer?.getData('text/x-netzplan-typ');
+    if (!typ) return;
+    e.preventDefault();
+    const p = inWelt(e);
+    legeGeraetAn(store, typ, { x: raster(p.x - GERAET_BREITE / 2), y: raster(p.y - 20) });
+  });
+
+  setzeAnsicht();
+  store.subscribe(zeichne);
+  zeichne();
+  return { svgElement: () => svg };
+}
