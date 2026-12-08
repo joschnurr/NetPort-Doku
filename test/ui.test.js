@@ -102,6 +102,23 @@ test('Sortieren nach Port per Klick auf den Spaltenkopf', async () => {
   assert.deepEqual(s.$$('tr[data-connection] [name="port"]').map((i) => i.value), ['2001', '443', '102']);
 });
 
+test('Sortierte Spalte ändern und weitertabben: Zeile bleibt stehen, Fokus geht nicht verloren', async () => {
+  const s = await mitZweiGeraeten();
+  for (const port of ['443', '102', '2001']) neueVerbindung(s, { von: geraetId(s, 'Server'), nach: geraetId(s, 'SPS'), port });
+  s.klick(s.$('th[data-sort="port"]'));
+  const ports = () => s.$$('tr[data-connection] [name="port"]').map((i) => i.value);
+  const feld = s.$('tr[data-connection] [name="port"]');
+  feld.focus();
+  s.setze(feld, '9000'); // gehört jetzt ans Ende
+  const zweck = feld.closest('tr').querySelector('[name="zweck"]');
+  zweck.focus(); // Tab ins nächste Feld derselben Zeile
+  assert.equal(feld.isConnected, true, 'Zeile wurde nicht neu gebaut');
+  assert.equal(s.w.document.activeElement, zweck);
+  assert.deepEqual(ports(), ['9000', '443', '2001'], 'Reihenfolge bleibt beim Bearbeiten stehen');
+  zweck.blur(); // Fokus verlässt die Tabelle: jetzt neu sortieren
+  assert.deepEqual(ports(), ['443', '2001', '9000']);
+});
+
 test('Typ-Dialog legt ProControl mit 5900 und 102 an', async () => {
   const s = await ladeSeite();
   s.klick(s.$('[data-aktion="typ-neu"]'));

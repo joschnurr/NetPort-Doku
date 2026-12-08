@@ -73,12 +73,33 @@ export function mountTable(el, store) {
     }
   };
 
+  // Ändert ein Wert in der sortierten Spalte nur die Reihenfolge, während jemand in der
+  // Tabelle tippt, bleibt die Zeile stehen: ein Neubau würde das Feld unter dem Cursor
+  // zerstören, Tab liefe ins Leere. Neu sortiert wird, sobald der Fokus die Tabelle verlässt.
+  let nachsortieren = false;
+  const bearbeitetGerade = () => el.contains(el.ownerDocument.activeElement) && el.ownerDocument.activeElement.closest('tbody');
+
   const render = () => {
     const { project } = store.get();
-    const struktur = JSON.stringify([sortiert().map((c) => c.id), project.devices.map((d) => [d.id, d.name, d.ports]), sortierung]);
-    if (struktur === letzteStruktur) aktualisiere();
-    else { letzteStruktur = struktur; baue(); }
+    const reihenfolge = sortiert().map((c) => c.id);
+    const rest = [project.devices.map((d) => [d.id, d.name, d.ports]), sortierung];
+    const struktur = JSON.stringify([reihenfolge, ...rest]);
+    if (struktur === letzteStruktur) return void aktualisiere();
+    const vorher = letzteStruktur ? JSON.parse(letzteStruktur) : null;
+    const nurUmsortiert = vorher && JSON.stringify(vorher.slice(1)) === JSON.stringify(rest)
+      && JSON.stringify([...vorher[0]].sort()) === JSON.stringify([...reihenfolge].sort());
+    if (nurUmsortiert && bearbeitetGerade()) {
+      nachsortieren = true;
+      return void aktualisiere();
+    }
+    nachsortieren = false;
+    letzteStruktur = struktur;
+    baue();
   };
+
+  el.addEventListener('focusout', (e) => {
+    if (nachsortieren && !el.contains(e.relatedTarget)) render();
+  });
 
   el.addEventListener('change', (e) => {
     const f = e.target;
