@@ -13,6 +13,15 @@ export async function ladeSeite({ url = 'http://localhost/netzplan.html', vorher
     beforeParse(window) {
       // jsdom fehlt structuredClone (Chrome/Edge haben es seit Version 98) – aus Node durchreichen.
       window.structuredClone ??= globalThis.structuredClone;
+      // jsdom kennt keine Pointer-Events (Chrome/Edge seit Version 55) – schmaler Ersatz.
+      window.PointerEvent ??= class PointerEvent extends window.MouseEvent {
+        constructor(typ, init = {}) {
+          super(typ, init);
+          this.pointerId = init.pointerId ?? 1;
+          this.pointerType = init.pointerType ?? 'mouse';
+          this.isPrimary = init.isPrimary ?? true;
+        }
+      };
       vorher?.(window);
     },
   });

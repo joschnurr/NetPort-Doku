@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import { ladeSeite } from './helfer-ui.js';
 
 // Maus auf dem Blatt: getBoundingClientRect liefert in jsdom 0/0, Zoom 1 → Bildschirm = Welt.
-function maus(s, el, typ, x, y) {
-  el.dispatchEvent(new s.w.MouseEvent(typ, { bubbles: true, clientX: x, clientY: y, button: 0 }));
+// Das Blatt hört auf Pointer-Events (Maus, Finger, Stift); 'mousedown' usw. werden umgesetzt.
+const ZEIGER = { mousedown: 'pointerdown', mousemove: 'pointermove', mouseup: 'pointerup' };
+function maus(s, el, typ, x, y, { pointerId = 1, pointerType = 'mouse' } = {}) {
+  el.dispatchEvent(new s.w.PointerEvent(ZEIGER[typ] ?? typ, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, pointerId, pointerType }));
 }
+const finger = (s, el, typ, x, y, pointerId = 1) => maus(s, el, typ, x, y, { pointerId, pointerType: 'touch' });
 function zieh(s, el, [x1, y1], [x2, y2]) {
   maus(s, el, 'mousedown', x1, y1);
   maus(s, s.w.document, 'mousemove', (x1 + x2) / 2, (y1 + y2) / 2);
@@ -152,6 +155,45 @@ test('Gerät mit Verbindung löschen nimmt Pfeil und Zeile mit, Strg+Z holt beid
   s.taste('z', { ctrlKey: true });
   assert.equal(s.$$('#blatt [data-gruppe]').length, 1);
   assert.equal(s.$$('tr[data-connection]').length, 1);
+});
+
+test('Touch: Gerät mit einem Finger ziehen verschiebt es', async () => {
+  const s = await zweiGeraete();
+  const vorher = rechteck(geraet(s, 'Server'));
+  const rect = geraet(s, 'Server').querySelector('rect');
+  finger(s, rect, 'pointerdown', vorher.x + 20, vorher.y + 10);
+  finger(s, s.w.document, 'pointermove', vorher.x + 70, vorher.y + 60);
+  finger(s, s.w.document, 'pointermove', vorher.x + 120, vorher.y + 110);
+  finger(s, s.w.document, 'pointerup', vorher.x + 120, vorher.y + 110);
+  assert.deepEqual(rechteck(geraet(s, 'Server')), { x: vorher.x + 100, y: vorher.y + 100 });
+});
+
+test('Touch: zwei Finger auseinander zoomen das Blatt, ein Gerätezug bricht dabei ab', async () => {
+  const s = await zweiGeraete();
+  const svg = s.$('#blatt svg');
+  const vorher = rechteck(geraet(s, 'Server'));
+  finger(s, geraet(s, 'Server').querySelector('rect'), 'pointerdown', vorher.x + 20, vorher.y + 10, 1);
+  finger(s, svg, 'pointerdown', vorher.x + 120, vorher.y + 10, 2); // zweiter Finger: jetzt Zoom
+  finger(s, s.w.document, 'pointermove', vorher.x - 30, vorher.y + 10, 1);
+  finger(s, s.w.document, 'pointermove', vorher.x + 170, vorher.y + 10, 2); // Abstand 100 → 200
+  finger(s, s.w.document, 'pointerup', vorher.x - 30, vorher.y + 10, 1);
+  finger(s, s.w.document, 'pointerup', vorher.x + 170, vorher.y + 10, 2);
+  assert.match(s.$('#blatt g.welt').getAttribute('transform'), /scale\(2\)/);
+  assert.deepEqual(rechteck(geraet(s, 'Server')), vorher, 'Gerät nicht verschoben');
+});
+
+test('Touch: Doppeltipp auf ein Gerät öffnet den Gerätedialog', async () => {
+  const s = await zweiGeraete();
+  const tippe = () => {
+    const rect = geraet(s, 'SPS').querySelector('rect'); // wird nach jedem Tipp neu gezeichnet
+    finger(s, rect, 'pointerdown', 5, 5);
+    finger(s, rect, 'pointerup', 5, 5);
+  };
+  tippe();
+  assert.equal(s.$('.dialog'), null, 'ein Tipp wählt nur aus');
+  tippe();
+  assert.ok(s.$('.dialog'), 'zweiter Tipp öffnet den Dialog');
+  assert.equal(s.$('.dialog [name="name"]').value, 'SPS');
 });
 
 test('Mausrad zoomt das Blatt', async () => {

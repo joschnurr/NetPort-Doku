@@ -21,6 +21,7 @@ geprüft, jeweils mit `dist/netzplan.html` direkt per Doppelklick geöffnet (`fi
 13. Strg+Z macht die letzte Änderung rückgängig, Strg+Y stellt sie wieder her; Knöpfe ↶/↷ ausgegraut, wenn nichts da ist.
 14. Gerät in der Liste anklicken, Entf → Gerät und seine Verbindungen sind weg. Entf in einem Eingabefeld löscht nur Text.
 15. Kopfleiste: Anlage/Kunde/Bearbeiter/Datum ändern → Strg+Z nimmt es zurück.
+16. Nach „Port“ sortieren, in der obersten Zeile den Port auf 9000 ändern und mit Tab weiter zu Zweck → Zeile bleibt oben, Cursor steht in „Zweck“; Klick aufs Blatt → Zeile rutscht ans Ende.
 
 ## Blatt
 
@@ -31,8 +32,18 @@ geprüft, jeweils mit `dist/netzplan.html` direkt per Doppelklick geöffnet (`fi
 5. Gegenrichtung SPS → Server anlegen → zweiter Pfeil liegt parallel daneben, nicht darüber.
 6. Klick auf einen Pfeil → Pfeil und Tabellenzeile blau; Klick in eine Tabellenzeile → passender Pfeil blau. Klick auf ein Gerät → Kasten und Eintrag in der Geräteliste blau.
 7. Doppelklick auf Gerät → Gerätedialog; Doppelklick auf Pfeil → Verbindungsdialog.
+7a. Pfeil mit „102, 2001/TCP“: Klick auf „2001“ → diese Zahl fett/blau, Tabellenzeile 2001 blau; Klick auf „102“ → wechselt; Doppelklick auf „2001“ → Dialog mit Port 2001; Klick auf die Linie lässt die Auswahl stehen.
 8. Gerät mit Verbindungen auswählen, Entf → Kasten, Pfeile und Zeilen weg; Strg+Z holt alles zurück.
 9. Mausrad zoomt um den Mauszeiger, Ziehen auf leerer Fläche verschiebt das Blatt; Klick auf leere Fläche hebt die Auswahl auf.
+
+## Touch (Tablet/Touch-Laptop, Chrome oder Edge)
+
+1. Gerät mit dem Finger verschieben → folgt dem Finger, Seite scrollt dabei nicht mit.
+2. Vom Kreis rechts am Gerät mit dem Finger auf ein anderes Gerät ziehen → Vorschaulinie, dann Verbindungsdialog.
+3. Mit einem Finger auf leerer Fläche ziehen → Blatt verschiebt sich.
+4. Zwei Finger auseinander/zusammen → Blatt zoomt um die Fingermitte; setzt der zweite Finger während eines Gerätezugs auf, bleibt das Gerät an seinem Platz.
+5. Doppeltipp auf Gerät → Gerätedialog (genau einer); Doppeltipp auf eine Portnummer am Pfeil → Verbindungsdialog dieser Verbindung.
+6. Tipp auf Pool-Typ → Gerät wird angelegt (Ziehen aus dem Pool geht mit dem Finger nicht – dafür der Tipp).
 
 ## Dateien/Ausgaben
 
@@ -49,3 +60,5 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 9. Mit ungespeicherter Änderung den Tab schließen → Browser warnt.
 10. Ohne zu speichern schließen, Datei neu öffnen → Frage „Letzten Stand wiederherstellen?“; Ja → Stand da; Nein → leer, beim nächsten Start keine Frage mehr.
 11. Gespeichert schließen und neu öffnen → keine Frage.
+12. Datei über „Öffnen“ laden, nichts ändern, Tab schließen, netzplan.html neu öffnen → keine Frage.
+13. Änderung machen, mit Strg+Z bis zum geöffneten Stand zurück, schließen und neu öffnen → keine Frage.
