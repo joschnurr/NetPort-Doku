@@ -112,6 +112,31 @@ test('Klick auf Gerät wählt es aus – auch in der Geräteliste; Klick auf Pfe
   assert.ok(s.$('#blatt [data-gruppe]').classList.contains('ausgewaehlt'));
 });
 
+test('Mehrere Ports an einem Pfeil: Klick auf eine Portnummer wählt genau diese Verbindung', async () => {
+  const s = await zweiGeraete();
+  for (const port of ['102', '2001']) {
+    const zeile = s.$('[data-rolle="neue-verbindung"]'); // wird nach jedem Hinzufügen neu gebaut
+    s.setze(zeile.querySelector('[name="von"]'), geraet(s, 'Server').dataset.device);
+    s.setze(zeile.querySelector('[name="nach"]'), geraet(s, 'SPS').dataset.device);
+    s.setze(zeile.querySelector('[name="port"]'), port);
+    s.klick(zeile.querySelector('[data-aktion="verbindung-hinzufuegen"]'));
+  }
+  assert.equal(s.$$('#blatt [data-gruppe]').length, 1, 'ein Pfeil für beide');
+  const teil = (text) => s.$$('#blatt [data-gruppe] [data-connection]').find((t) => t.textContent === text);
+  const zeileMitPort = (port) => s.$$('tr[data-connection]').find((tr) => tr.querySelector('[name="port"]').value === port);
+
+  s.klick(teil('2001'));
+  assert.ok(zeileMitPort('2001').classList.contains('ausgewaehlt'));
+  assert.ok(!zeileMitPort('102').classList.contains('ausgewaehlt'));
+  assert.ok(teil('2001').classList.contains('ausgewaehlt'), 'gewählter Port hervorgehoben');
+
+  s.klick(s.$('#blatt [data-gruppe] .treffer')); // Linie: Auswahl innerhalb des Pfeils bleibt
+  assert.ok(zeileMitPort('2001').classList.contains('ausgewaehlt'));
+
+  teil('2001').dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
+  assert.equal(s.$('.dialog [name="port"]').value, '2001');
+});
+
 test('Gerät mit Verbindung löschen nimmt Pfeil und Zeile mit, Strg+Z holt beides zurück', async () => {
   const s = await zweiGeraete();
   const zeile = s.$('[data-rolle="neue-verbindung"]');

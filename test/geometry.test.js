@@ -29,6 +29,17 @@ test('gruppiereVerbindungen: gemischte Protokolle werden je Port beschriftet', (
   ({ project: p } = addConnection(p, { von: ids.Genubox, nach: ids.SPS, port: 161, protokoll: 'UDP' }));
   const g = gruppiereVerbindungen(p).find((x) => x.von === ids.Genubox && x.nach === ids.SPS);
   assert.equal(g.label, '102/TCP, 161/UDP, 443/TCP');
+  assert.deepEqual(g.teile.map((t) => t.text), ['102/TCP', '161/UDP', '443/TCP']);
+  assert.equal(g.suffix, '');
+});
+
+test('gruppiereVerbindungen: Beschriftung in Teile je Verbindung zerlegt (anklickbar)', () => {
+  const { p, ids } = anlage();
+  const g = gruppiereVerbindungen(p).find((x) => x.von === ids.Genubox && x.nach === ids.SPS);
+  assert.deepEqual(g.teile.map((t) => t.text), ['102', '443']);
+  assert.equal(g.suffix, '/TCP');
+  assert.deepEqual(g.teile.map((t) => t.id), g.ids);
+  assert.equal(g.teile.map((t) => t.text).join(', ') + g.suffix, g.label);
 });
 
 test('kantenPunkte: nebeneinander → rechter Rand von a bis linker Rand von b', () => {

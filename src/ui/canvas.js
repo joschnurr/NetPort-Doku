@@ -43,11 +43,14 @@ export function mountCanvas(el, store) {
       const k = kantenPunkte(rechtecke.get(g.von), rechtecke.get(g.nach), versatz);
       const breite = g.label.length * 6.6 + 8;
       const aus = auswahl?.art === 'connection' && g.ids.includes(auswahl.id);
+      // Jeder Port ist ein eigenes tspan mit der Verbindungs-ID: Klick wählt genau diese
+      // Verbindung (bei mehreren Ports an einem Pfeil), Doppelklick bearbeitet sie.
+      const teile = g.teile.map((t) => `<tspan class="teil${aus && auswahl.id === t.id ? ' ausgewaehlt' : ''}" data-connection="${esc(t.id)}">${esc(t.text)}</tspan>`).join(', ');
       return `<g class="kante${aus ? ' ausgewaehlt' : ''}" data-gruppe="${esc(g.ids[0])}" data-ids="${esc(g.ids.join(' '))}">
         <line class="treffer" x1="${k.x1}" y1="${k.y1}" x2="${k.x2}" y2="${k.y2}"/>
         <line class="strich" x1="${k.x1}" y1="${k.y1}" x2="${k.x2}" y2="${k.y2}" marker-end="url(#pfeil)"/>
         <rect class="label-hg" x="${k.lx - breite / 2}" y="${k.ly - 9}" width="${breite}" height="18" rx="3"/>
-        <text class="label" x="${k.lx}" y="${k.ly + 4}" text-anchor="middle">${esc(g.label)}</text></g>`;
+        <text class="label" x="${k.lx}" y="${k.ly + 4}" text-anchor="middle">${teile}${esc(g.suffix)}</text></g>`;
     }).join('');
 
     svg.querySelector('.geraete').innerHTML = devices.map((d) => {
@@ -130,16 +133,28 @@ export function mountCanvas(el, store) {
     }
   });
 
+  // Welche Verbindung eines Pfeils gemeint ist: der angeklickte Port; sonst die schon
+  // gewählte, wenn sie zu diesem Pfeil gehört; sonst die erste.
+  const verbindungAmPfeil = (ziel) => {
+    const kante = ziel.closest('[data-gruppe]');
+    if (!kante) return null;
+    const teil = ziel.closest('[data-connection]');
+    if (teil) return teil.dataset.connection;
+    const a = store.get().auswahl;
+    return a?.art === 'connection' && kante.dataset.ids.split(' ').includes(a.id) ? a.id : kante.dataset.gruppe;
+  };
+
   svg.addEventListener('click', (e) => {
-    const g = e.target.closest('[data-gruppe]');
-    if (g) store.setAuswahl({ art: 'connection', id: g.dataset.gruppe });
+    const id = verbindungAmPfeil(e.target);
+    if (id) store.setAuswahl({ art: 'connection', id });
   });
-  svg.addEventListener('dblclick', (e) => {
-    const kante = e.target.closest('[data-gruppe]');
-    const g = e.target.closest('[data-device]');
-    if (kante) bearbeiteVerbindung(store, kante.dataset.gruppe);
+  const doppelt = (ziel) => {
+    const id = verbindungAmPfeil(ziel);
+    const g = ziel.closest('[data-device]');
+    if (id) bearbeiteVerbindung(store, id);
     else if (g) bearbeiteGeraet(store, g.dataset.device);
-  });
+  };
+  svg.addEventListener('dblclick', (e) => doppelt(e.target));
 
   svg.addEventListener('wheel', (e) => {
     e.preventDefault();

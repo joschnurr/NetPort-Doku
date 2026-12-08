@@ -34,6 +34,10 @@ svg.blatt { width: 100%; height: 100%; display: block; cursor: grab; background-
 .kante .treffer { stroke: transparent; stroke-width: 12; cursor: pointer; }
 .kante .label-hg { fill: #fff; stroke: #d0d7de; }
 .kante .label { font-size: 11px; fill: var(--text); pointer-events: none; }
+/* Ports in der Beschriftung einzeln anklickbar (Text selbst bleibt sonst durchlässig). */
+.kante .label .teil { pointer-events: auto; cursor: pointer; }
+.kante .label .teil:hover { text-decoration: underline; }
+.kante .label .teil.ausgewaehlt { fill: var(--akzent); font-weight: 700; }
 .kante.ausgewaehlt .strich { stroke: var(--akzent); stroke-width: 2.5; }
 .kante.ausgewaehlt .label-hg { stroke: var(--akzent); }
 .dialog .haken { flex-direction: row; gap: 6px; align-items: center; font-size: 13px; color: var(--text); }

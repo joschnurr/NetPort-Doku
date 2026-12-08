@@ -15,7 +15,9 @@ export function geraetRechteck(d) {
 }
 
 // Eine Gruppe je geordnetem Paar (A→B und B→A getrennt); Beschriftung „102, 443/TCP“,
-// bei gemischten Protokollen „102/TCP, 161/UDP“.
+// bei gemischten Protokollen „102/TCP, 161/UDP“. `teile` zerlegt die Beschriftung je
+// Verbindung (das Blatt macht jeden Port einzeln anklickbar), `suffix` ist das gemeinsame
+// Protokoll dahinter: label === teile.map(text).join(', ') + suffix.
 export function gruppiereVerbindungen(project) {
   const gruppen = new Map();
   for (const c of project.connections) {
@@ -25,11 +27,11 @@ export function gruppiereVerbindungen(project) {
   }
   return [...gruppen.values()].map(({ von, nach, verbindungen }) => {
     const v = [...verbindungen].sort((a, b) => a.port - b.port || a.protokoll.localeCompare(b.protokoll));
-    const protokolle = new Set(v.map((c) => c.protokoll));
-    const label = protokolle.size === 1
-      ? `${v.map((c) => c.port).join(', ')}/${v[0].protokoll}`
-      : v.map((c) => `${c.port}/${c.protokoll}`).join(', ');
-    return { von, nach, ids: v.map((c) => c.id), label };
+    const einProtokoll = new Set(v.map((c) => c.protokoll)).size === 1;
+    const teile = v.map((c) => ({ id: c.id, text: einProtokoll ? String(c.port) : `${c.port}/${c.protokoll}` }));
+    const suffix = einProtokoll ? `/${v[0].protokoll}` : '';
+    const label = teile.map((t) => t.text).join(', ') + suffix;
+    return { von, nach, ids: v.map((c) => c.id), label, teile, suffix };
   });
 }
 
