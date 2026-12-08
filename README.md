@@ -5,10 +5,23 @@ grafisch und als Tabelle zu erfassen und daraus Übersichtsbild, Firewall-Freiga
 Dokumentation zu erzeugen. Ergebnis ist **eine einzige HTML-Datei**, die per Doppelklick offline
 im Browser läuft – ohne Installation und ohne Internet.
 
+## Bedienung
+
+1. `netzplan.html` per Doppelklick öffnen (Chrome oder Edge), oben Anlage, Kunde, Bearbeiter, Datum eintragen.
+2. Geräte anlegen: Typ in der linken Pool-Leiste anklicken oder aufs Blatt ziehen; ✎ ändert Name, IP, Zone und Eingangsports.
+3. Verbindungen: vom Kreis rechts am Gerät auf das Zielgerät ziehen und Ports ankreuzen – oder unten in der Tabelle eintragen.
+4. Pfeil, Gerät oder Tabellenzeile anklicken wählt aus, Entf löscht, Doppelklick bearbeitet, Strg+Z/Strg+Y.
+5. Mausrad zoomt, Ziehen auf leerer Fläche verschiebt das Blatt.
+6. **Speichern** lädt `<Anlage>.netzplan.json` herunter, **Öffnen** lädt sie wieder; ungespeicherter Stand wird beim nächsten Start angeboten.
+7. **Pool**: eigene Gerätetypen speichern/laden, auch die `AutoRules.json` aus PortCheck.
+8. **Ausgabe**: Freigabeliste als CSV (Excel), Grafik als PNG, Druckansichten Übersicht/Freigabeliste/Dokumentation – PDF über „Als PDF speichern“ im Druckdialog.
+9. Die Datei schickt nichts ins Netz; alles bleibt auf dem Rechner.
+10. Manuelle Prüfliste für neue Versionen: `docs/test-checkliste.md`.
+
 ## Entwickeln
 
 ```bash
-npm install      # einmalig: esbuild
+npm install      # einmalig: esbuild, jsdom (nur für Tests)
 npm test         # Tests (node --test)
 npm run build    # erzeugt dist/netzplan.html
 ```

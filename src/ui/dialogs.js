@@ -5,14 +5,17 @@ import { PROTOKOLLE, updateDevice, updateConnection, addConnection } from '../co
 import { normalisierePorts, setzeTyp } from '../core/pool.js';
 
 let meldungsTimer;
-export function zeigeFehler(text) {
+export function zeigeFehler(text, art = 'fehler') {
   const el = document.getElementById('meldung');
   if (!el) return;
   el.textContent = text;
+  el.classList.toggle('hinweis', art === 'hinweis');
   el.classList.add('sichtbar');
   clearTimeout(meldungsTimer);
   meldungsTimer = setTimeout(() => el.classList.remove('sichtbar'), 6000);
 }
+
+export const zeigeHinweis = (text) => zeigeFehler(text, 'hinweis');
 
 const protokollAuswahl = (wert) => `<select name="protokoll">${PROTOKOLLE.map((p) => `<option${p === wert ? ' selected' : ''}>${p}</option>`).join('')}</select>`;
 

@@ -5,6 +5,8 @@ import { removeDevice, removeConnection } from './core/model.js';
 import { mountPoolPanel } from './ui/pool-panel.js';
 import { mountTable } from './ui/table.js';
 import { mountCanvas } from './ui/canvas.js';
+import { speichere, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
+import { druckansicht } from './ui/print.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
 const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['pool', T.pool], ['ausgabe', T.ausgabe]];
@@ -40,10 +42,42 @@ kopf.addEventListener('change', (e) => {
   const wert = e.target.value.trim();
   store.apply((p) => (p.meta[k] === wert ? p : { ...p, meta: { ...p.meta, [k]: wert } }));
 });
+// Kleines Aufklappmenü unter einem Knopf; schließt bei Auswahl oder Klick daneben.
+function zeigeMenue(knopf, eintraege) {
+  document.querySelector('.menue')?.remove();
+  const m = document.createElement('div');
+  m.className = 'menue';
+  m.innerHTML = eintraege.map(([k, l]) => `<button data-menue="${k}">${esc(l)}</button>`).join('');
+  const r = knopf.getBoundingClientRect();
+  Object.assign(m.style, { left: `${r.left}px`, top: `${r.bottom + 2}px` });
+  const zu = (e) => { if (!m.contains(e.target) && e.target !== knopf) { m.remove(); document.removeEventListener('mousedown', zu); } };
+  m.addEventListener('click', (e) => {
+    const k = e.target.closest('[data-menue]')?.dataset.menue;
+    if (!k) return;
+    m.remove();
+    document.removeEventListener('mousedown', zu);
+    eintraege.find((x) => x[0] === k)[2]();
+  });
+  document.addEventListener('mousedown', zu);
+  document.body.append(m);
+}
+
+const svg = () => blatt.svgElement();
+const AKTIONEN = {
+  undo: () => store.undo(),
+  redo: () => store.redo(),
+  neu: () => neu(store),
+  oeffnen: () => oeffne(store),
+  speichern: () => speichere(store),
+  pool: (k) => zeigeMenue(k, [['laden', T.poolLaden, () => poolLaden(store)], ['speichern', T.poolSpeichern, () => poolSpeichern(store)],
+    ['standard', T.poolStandard, () => poolStandard(store)]]),
+  ausgabe: (k) => zeigeMenue(k, [['csv', T.csv, () => exportCsv(store)], ['png', T.png, () => exportPng(store, svg())],
+    ['uebersicht', T.druckUebersicht, () => druckansicht(store, 'uebersicht', svg())], ['freigabe', T.druckFreigabe, () => druckansicht(store, 'freigabe', svg())],
+    ['doku', T.druckDoku, () => druckansicht(store, 'doku', svg())]]),
+};
 kopf.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-aktion]')?.dataset.aktion;
-  if (a === 'undo') store.undo();
-  else if (a === 'redo') store.redo();
+  const knopf = e.target.closest('[data-aktion]');
+  AKTIONEN[knopf?.dataset.aktion]?.(knopf);
 });
 store.subscribe(zeigeKopf);
 zeigeKopf();
@@ -63,5 +97,13 @@ document.addEventListener('keydown', (e) => {
   else if (strg && !imFeld && (taste === 'y' || (taste === 'z' && e.shiftKey))) { e.preventDefault(); store.redo(); }
   else if (e.key === 'Delete' && !imFeld) { e.preventDefault(); loescheAuswahl(); }
 });
+
+window.addEventListener('beforeunload', (e) => {
+  if (!store.isDirty()) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
+
+notfallkopieAnbieten(store);
 
 export { store, blatt };

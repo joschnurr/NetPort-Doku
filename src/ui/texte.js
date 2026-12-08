@@ -13,6 +13,14 @@ export const T = {
   dlgGeraet: 'Gerät bearbeiten', dlgVerbindung: 'Verbindung bearbeiten', dlgTypNeu: 'Gerätetyp anlegen', dlgTyp: 'Gerätetyp bearbeiten',
   portsDesZiels: 'Eingangsports des Ziels', zielOhnePorts: 'Das Ziel hat keine Eingangsports – Port unten eintragen.', weitererPort: 'Weiterer Port',
   keinPortGewaehlt: 'Bitte mindestens einen Port ankreuzen oder eintragen.',
+  poolLaden: 'Pool laden (Netzplan-Pool oder PortCheck-AutoRules) …', poolSpeichern: 'Pool speichern', poolStandard: 'Standard-Pool wiederherstellen',
+  csv: 'Freigabeliste als CSV (Excel)', png: 'Grafik als PNG', druckUebersicht: 'Drucken/PDF: Übersicht', druckFreigabe: 'Drucken/PDF: Freigabeliste', druckDoku: 'Drucken/PDF: Dokumentation (beides)',
+  verwerfenFrage: 'Es gibt ungespeicherte Änderungen. Trotzdem verwerfen?',
+  poolStandardFrage: 'Eigenen Pool durch den Standard-Pool ersetzen? Vorhandene Geräte behalten ihre Ports.',
+  wiederherstellenFrage: (n) => `Letzten Stand${n ? ` („${n}“)` : ''} aus dem Browser wiederherstellen? Er wurde nicht als Datei gespeichert.`,
+  dateiNichtLesbar: 'Die Datei konnte nicht gelesen werden.', pngFehler: 'Das PNG konnte nicht erzeugt werden.',
+  ohneName: 'Anlage ohne Namen', erstelltMit: 'Erstellt mit Netzplan', freigaben: 'Firewall-Freigaben',
+  pdfHinweis: 'Für ein PDF im Druckdialog „Als PDF speichern“ bzw. „Microsoft Print to PDF“ wählen.',
   typLoeschenFrage: (n) => `Gerätetyp „${n}“ aus dem Pool löschen? Vorhandene Geräte behalten ihre Ports.`,
 };
 

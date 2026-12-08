@@ -33,3 +33,19 @@ geprüft, jeweils mit `dist/netzplan.html` direkt per Doppelklick geöffnet (`fi
 7. Doppelklick auf Gerät → Gerätedialog; Doppelklick auf Pfeil → Verbindungsdialog.
 8. Gerät mit Verbindungen auswählen, Entf → Kasten, Pfeile und Zeilen weg; Strg+Z holt alles zurück.
 9. Mausrad zoomt um den Mauszeiger, Ziehen auf leerer Fläche verschiebt das Blatt; Klick auf leere Fläche hebt die Auswahl auf.
+
+## Dateien/Ausgaben
+
+Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine** Anfrage erscheinen.
+
+1. Speichern → `<Anlage>.netzplan.json` im Download-Ordner; Neu → leer; Öffnen derselben Datei → gleicher Stand (Geräte, Positionen, Verbindungen, Kopfdaten).
+2. Änderung machen, Neu bzw. Öffnen → Rückfrage „ungespeicherte Änderungen“; Abbrechen lässt alles stehen.
+3. PortCheck-`AutoRules.json` über „Öffnen“ wählen → Meldung, dass es ein Gerätepool ist; Stand unverändert.
+4. Pool → „Pool laden“ mit derselben AutoRules-Datei → deren Typen erscheinen; „Pool speichern“ → Datei; „Standard-Pool wiederherstellen“ → 14 Typen.
+5. Ausgabe → CSV, in Excel öffnen: Umlaute korrekt, ein Gerät mit „;“ im Namen steht in einer Zelle.
+6. Ausgabe → PNG: alle Geräte und Pfeile sichtbar, keine blaue Auswahl, weißer Hintergrund, scharf.
+7. Ausgabe → je Druckansicht (Übersicht, Freigabeliste, Dokumentation) „Als PDF speichern“: Kopfzeile mit Anlage/Kunde/Bearbeiter/Datum, „Erstellt mit Netzplan“, Querformat, Tabellenkopf wiederholt sich auf Folgeseiten.
+8. Nach dem Drucken ist die normale Ansicht wieder da.
+9. Mit ungespeicherter Änderung den Tab schließen → Browser warnt.
+10. Ohne zu speichern schließen, Datei neu öffnen → Frage „Letzten Stand wiederherstellen?“; Ja → Stand da; Nein → leer, beim nächsten Start keine Frage mehr.
+11. Gespeichert schließen und neu öffnen → keine Frage.

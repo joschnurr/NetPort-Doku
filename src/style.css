@@ -52,4 +52,21 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
 .dialog fieldset { margin-top: 12px; border: 1px solid var(--rand); border-radius: 6px; }
 .dialog .fehler { color: #cf222e; min-height: 1.2em; }
 .dialog .knoepfe { display: flex; justify-content: flex-end; gap: 8px; }
-@media print { .kopf .aktionen, #pool, #meldung { display: none; } }
+#meldung.hinweis { background: #1f2328; }
+.menue { position: fixed; z-index: 20; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--rand); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.15); padding: 4px; }
+.menue button { border: 0; text-align: left; padding: 6px 10px; }
+.menue button:hover { background: #ddf4ff; }
+#druck { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  body.druckt #app, body.druckt #meldung, body.druckt .menue { display: none; }
+  body.druckt #druck { display: block; color: #000; background: #fff; }
+  .druckkopf h1 { font-size: 18pt; margin: 0 0 4pt; }
+  .druckkopf p { margin: 0 0 2pt; }
+  .druckkopf .erstellt { color: #57606a; font-size: 9pt; }
+  .druckbild svg { width: 100%; height: auto; max-height: 160mm; margin: 8pt 0; }
+  table.freigabe { border-collapse: collapse; width: 100%; font-size: 9pt; }
+  .freigabe th, .freigabe td { border: 1px solid #999; padding: 2pt 4pt; text-align: left; }
+  .freigabe thead { display: table-header-group; }
+  .freigabe tr { break-inside: avoid; }
+}
