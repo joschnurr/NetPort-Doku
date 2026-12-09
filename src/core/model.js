@@ -1,6 +1,7 @@
 // Fachmodell: Projekt, Geräte, Verbindungen. Alle Funktionen sind rein – sie geben ein
 // neues Projekt zurück und verändern die Eingabe nicht (Grundlage für Rückgängig).
 import { newId } from './ids.js';
+import { mitZweckFarben } from './zwecke.js';
 
 export const FORMAT_VERSION = 1;
 export const PROTOKOLLE = ['TCP', 'UDP'];
@@ -21,7 +22,14 @@ export function createProject(meta = {}) {
     meta: { name: '', kunde: '', bearbeiter: '', datum: heute(), ...meta },
     devices: [],
     connections: [],
+    zweckFarben: {},
   };
+}
+
+// Alle verwendeten Zonen (ohne leere, ohne Doppelte) als Vorschlagsliste – wie bei den Zwecken.
+export function zonenListe(project) {
+  return [...new Set(project.devices.map((d) => String(d.zone ?? '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true }));
 }
 
 export function normalizePort(p) {
@@ -46,8 +54,29 @@ export function addDevice(project, felder) {
     x: felder.x ?? 40,
     y: felder.y ?? 40,
     ports: structuredClone(felder.ports ?? []),
+    ausgangsports: structuredClone(felder.ausgangsports ?? []),
+    symbol: felder.symbol ?? '',
   };
   return { project: { ...project, devices: [...project.devices, geraet] }, id };
+}
+
+// „Server“, „Server 2“, „Server 3“ … – Namen bleiben in der Freigabeliste unterscheidbar.
+export function freierName(devices, basis) {
+  const namen = new Set(devices.map((d) => d.name));
+  if (!namen.has(basis)) return basis;
+  let n = 2;
+  while (namen.has(`${basis} ${n}`)) n += 1;
+  return `${basis} ${n}`;
+}
+
+// Kopie eines Geräts (Typ, Ports, Symbol …) leicht versetzt, ohne Verbindungen und ohne IP –
+// eine doppelte IP wäre in der Freigabeliste ein stiller Fehler.
+export function dupliziereGeraet(project, id) {
+  const d = project.devices.find((x) => x.id === id);
+  if (!d) return { error: 'Das Gerät gibt es nicht mehr.' };
+  const basis = d.name.replace(/ \d+$/, '') || d.typ || 'Gerät';
+  const { id: _alt, ...rest } = d;
+  return addDevice(project, { ...rest, name: freierName(project.devices, basis), ip: '', x: d.x + 30, y: d.y + 30 });
 }
 
 export function updateDevice(project, id, patch) {
@@ -95,7 +124,7 @@ export function addConnection(project, felder) {
     zweck: felder.zweck ?? '',
     bemerkung: felder.bemerkung ?? '',
   };
-  return { project: { ...project, connections: [...project.connections, verbindung] }, id };
+  return { project: mitZweckFarben({ ...project, connections: [...project.connections, verbindung] }), id };
 }
 
 export function updateConnection(project, id, patch) {
@@ -106,7 +135,7 @@ export function updateConnection(project, id, patch) {
   const geprueft = pruefeVerbindung(project, neu, id);
   if (geprueft.error) return geprueft;
   const fertig = { ...neu, port: geprueft.port, protokoll: geprueft.protokoll };
-  return { ...project, connections: project.connections.map((c) => (c.id === id ? fertig : c)) };
+  return mitZweckFarben({ ...project, connections: project.connections.map((c) => (c.id === id ? fertig : c)) });
 }
 
 export function removeConnection(project, id) {

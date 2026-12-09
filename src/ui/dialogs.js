@@ -1,8 +1,11 @@
 // Modale Dialoge: Gerät, Verbindung, Gerätetyp. Ein Dialog schließt nur bei Erfolg –
 // Fehler aus Modell/Pool erscheinen im Dialog, damit keine Eingabe verloren geht.
 import { T, esc } from './texte.js';
-import { PROTOKOLLE, updateDevice, updateConnection, addConnection } from '../core/model.js';
-import { normalisierePorts, setzeTyp } from '../core/pool.js';
+import { PROTOKOLLE, updateDevice, updateConnection, addConnection, zonenListe } from '../core/model.js';
+import { normalisierePorts, setzeTyp, portVorschlaege } from '../core/pool.js';
+import { zweckListe, zweckFarbe } from '../core/zwecke.js';
+import { anordnungsWahl, gruppen, waehleAnordnung, ABSTAENDE } from '../core/anordnung.js';
+import { symbolWahl, leseSymbol, verdrahteSymbolWahl } from './symbolwahl.js';
 
 let meldungsTimer;
 export function zeigeFehler(text, art = 'fehler') {
@@ -25,23 +28,25 @@ const portZeile = (p = { port: '', protokoll: 'TCP', bezeichnung: '' }) => `<tr 
   <td><input name="bezeichnung" value="${esc(p.bezeichnung)}"></td>
   <td><button type="button" data-aktion="port-weg" title="${T.loeschen}">×</button></td></tr>`;
 
-const portListe = (ports) => `<fieldset><legend>${T.eingangsports}</legend>
-  <table class="ports-tabelle"><thead><tr><th>${T.port}</th><th>${T.protokoll}</th><th>${T.bezeichnung}</th><th></th></tr></thead>
+// art 'ein' = Eingangsports (darauf wird zugegriffen), 'aus' = Ausgangsports (das Gerät
+// baut selbst Verbindungen dorthin auf, z. B. nach außen).
+const portListe = (ports = [], art = 'ein') => `<fieldset data-ports="${art}"><legend>${art === 'aus' ? T.ausgangsports : T.eingangsports}</legend>
+  ${art === 'aus' ? `<p class="leer">${T.ausgangsportsHinweis}</p>` : ''}<table class="ports-tabelle"><thead><tr><th>${T.port}</th><th>${T.protokoll}</th><th>${T.bezeichnung}</th><th></th></tr></thead>
   <tbody>${ports.map(portZeile).join('')}</tbody></table>
   <button type="button" data-aktion="port-plus">${T.portPlus}</button></fieldset>`;
 
 // Ports aus dem Formular lesen; Zeilen ohne Port sind „nicht ausgefüllt“, kein Fehler.
-const lesePorts = (dlg) => normalisierePorts([...dlg.querySelectorAll('.portzeile')]
+const lesePorts = (dlg, art = 'ein') => normalisierePorts([...dlg.querySelectorAll(`[data-ports="${art}"] .portzeile`)]
   .map((z) => ({ port: z.querySelector('[name="port"]').value, protokoll: z.querySelector('[name="protokoll"]').value, bezeichnung: z.querySelector('[name="bezeichnung"]').value.trim() }))
   .filter((p) => p.port.trim() !== ''));
 
 // Öffnet einen Dialog; beiOk(dlg) liefert {error} (bleibt offen) oder nichts (schließt).
-function oeffne(titel, inhalt, beiOk) {
+function oeffne(titel, inhalt, beiOk, extraKnoepfe = '') {
   const hinter = document.createElement('div');
   hinter.className = 'dialog-hintergrund';
   hinter.innerHTML = `<form class="dialog" role="dialog" aria-modal="true"><h2>${esc(titel)}</h2>${inhalt}
     <p class="fehler" role="alert"></p>
-    <div class="knoepfe"><button type="submit" data-aktion="ok">${T.ok}</button><button type="button" data-aktion="abbrechen">${T.abbrechen}</button></div></form>`;
+    <div class="knoepfe">${extraKnoepfe}<span class="luecke"></span><button type="submit" data-aktion="ok">${T.ok}</button><button type="button" data-aktion="abbrechen">${T.abbrechen}</button></div></form>`;
   const dlg = hinter.querySelector('.dialog');
   const schliessen = () => hinter.remove();
   const bestaetigen = (e) => {
@@ -56,31 +61,64 @@ function oeffne(titel, inhalt, beiOk) {
     if (a === 'ok') bestaetigen(e);
     else if (a === 'abbrechen') schliessen();
     else if (a === 'port-plus') {
-      dlg.querySelector('.ports-tabelle tbody').insertAdjacentHTML('beforeend', portZeile());
-      dlg.querySelector('.ports-tabelle tbody tr:last-child [name="port"]').focus();
+      const tbody = e.target.closest('fieldset').querySelector('.ports-tabelle tbody');
+      tbody.insertAdjacentHTML('beforeend', portZeile());
+      tbody.querySelector('tr:last-child [name="port"]').focus();
     } else if (a === 'port-weg') e.target.closest('tr').remove();
   });
   dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') schliessen(); e.stopPropagation(); });
   document.body.append(hinter);
+  verdrahteSymbolWahl(dlg);
   dlg.querySelector('input, select')?.focus();
   return dlg;
 }
 
 const feld = (name, label, wert, extra = '') => `<label>${label}<input name="${name}" value="${esc(wert)}" ${extra}></label>`;
 const wert = (dlg, name) => dlg.querySelector(`[name="${name}"]`).value.trim();
+// Zweck-Feld mit den im Projekt schon verwendeten Zwecken als Auswahl (freier Text bleibt möglich).
+const zweckFeld = (project, wert0) => `${feld('zweck', T.zweck, wert0, 'list="dlg-zwecke"')}<datalist id="dlg-zwecke">${zweckListe(project)
+  .map((z) => `<option value="${esc(z)}">`).join('')}</datalist>`;
+// Zone-Feld ebenso mit den schon verwendeten Zonen.
+const zoneFeld = (project, wert0) => `${feld('zone', T.zone, wert0, 'list="dlg-zonen"')}<datalist id="dlg-zonen">${zonenListe(project)
+  .map((z) => `<option value="${esc(z)}">`).join('')}</datalist>`;
 
 export function bearbeiteGeraet(store, id) {
   const d = store.get().project.devices.find((x) => x.id === id);
   if (!d) return;
   const typen = store.get().pool.typen.map((t) => `<option value="${esc(t.name)}">`).join('');
-  oeffne(T.dlgGeraet, `<div class="felder">${feld('name', T.name, d.name)}${feld('typ', T.typ, d.typ, 'list="dlg-typen"')}<datalist id="dlg-typen">${typen}</datalist>
-    ${feld('ip', T.ip, d.ip)}${feld('zone', T.zone, d.zone)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${portListe(d.ports)}`, (dlg) => {
+  const dlg = oeffne(T.dlgGeraet, `<div class="felder">${feld('name', T.name, d.name)}${feld('typ', T.typ, d.typ, 'list="dlg-typen"')}<datalist id="dlg-typen">${typen}</datalist>
+    ${feld('ip', T.ip, d.ip)}${zoneFeld(store.get().project, d.zone)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol)}${portListe(d.ports)}${portListe(d.ausgangsports, 'aus')}`, (dlg) => {
     const ports = lesePorts(dlg);
     if (ports.error) return ports;
+    const aus = lesePorts(dlg, 'aus');
+    if (aus.error) return aus;
     return store.apply((p) => updateDevice(p, id, {
-      name: wert(dlg, 'name'), typ: wert(dlg, 'typ'), ip: wert(dlg, 'ip'), zone: wert(dlg, 'zone'), bemerkung: wert(dlg, 'bemerkung'), ports: ports.ports,
+      name: wert(dlg, 'name'), typ: wert(dlg, 'typ'), ip: wert(dlg, 'ip'), zone: wert(dlg, 'zone'), bemerkung: wert(dlg, 'bemerkung'), ports: ports.ports, ausgangsports: aus.ports, symbol: leseSymbol(dlg),
     }));
+  }, `<button type="button" data-aktion="als-typ" title="${T.alsTypTitel}">${T.alsTyp}</button>`);
+  dlg.querySelector('[data-aktion="als-typ"]').addEventListener('click', () => {
+    const r = alsTypSpeichern(store, dlg);
+    dlg.querySelector('.fehler').textContent = r?.error ?? '';
   });
+}
+
+// Formularstand (Ports, Symbol) als Gerätetyp in den Pool – Name aus „Typ“, sonst Gerätename.
+// Gibt es den Typ schon, wird vorher gefragt.
+function alsTypSpeichern(store, dlg) {
+  const ports = lesePorts(dlg);
+  if (ports.error) return ports;
+  const aus = lesePorts(dlg, 'aus');
+  if (aus.error) return aus;
+  const name = wert(dlg, 'typ') || wert(dlg, 'name');
+  const { pool } = store.get();
+  const vorhanden = pool.typen.some((t) => t.name === name);
+  if (vorhanden && !window.confirm(T.typUeberschreibenFrage(name))) return undefined;
+  const neu = setzeTyp(pool, { name, ports: ports.ports, ausgangsports: aus.ports, symbol: leseSymbol(dlg) }, vorhanden ? name : undefined);
+  if (neu.error) return neu;
+  store.setPool(neu);
+  if (!wert(dlg, 'typ')) dlg.querySelector('[name="typ"]').value = name;
+  zeigeHinweis(T.alsTypGespeichert(name));
+  return undefined;
 }
 
 export function bearbeiteVerbindung(store, id) {
@@ -90,37 +128,41 @@ export function bearbeiteVerbindung(store, id) {
   const auswahl = (name, gewaehlt) => `<label>${name === 'von' ? T.quelle : T.ziel}<select name="${name}">${project.devices
     .map((d) => `<option value="${esc(d.id)}"${d.id === gewaehlt ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>`;
   oeffne(T.dlgVerbindung, `<div class="felder">${auswahl('von', c.von)}${auswahl('nach', c.nach)}${feld('port', T.port, c.port, 'inputmode="numeric"')}
-    <label>${T.protokoll}${protokollAuswahl(c.protokoll)}</label>${feld('zweck', T.zweck, c.zweck)}${feld('bemerkung', T.bemerkung, c.bemerkung)}</div>`,
+    <label>${T.protokoll}${protokollAuswahl(c.protokoll)}</label>${zweckFeld(project, c.zweck)}${feld('bemerkung', T.bemerkung, c.bemerkung)}</div>`,
   (dlg) => store.apply((p) => updateConnection(p, id, {
     von: wert(dlg, 'von'), nach: wert(dlg, 'nach'), port: wert(dlg, 'port'), protokoll: wert(dlg, 'protokoll'), zweck: wert(dlg, 'zweck'), bemerkung: wert(dlg, 'bemerkung'),
   })));
 }
 
 export function bearbeiteTyp(store, name) {
-  const t = name === undefined ? { name: '', ports: [] } : store.get().pool.typen.find((x) => x.name === name);
+  const t = name === undefined ? { name: '', ports: [], ausgangsports: [], symbol: '' } : store.get().pool.typen.find((x) => x.name === name);
   if (!t) return;
-  oeffne(name === undefined ? T.dlgTypNeu : T.dlgTyp, `<div class="felder">${feld('name', T.name, t.name)}</div>${portListe(t.ports)}`, (dlg) => {
+  oeffne(name === undefined ? T.dlgTypNeu : T.dlgTyp, `<div class="felder">${feld('name', T.name, t.name)}</div>${symbolWahl(t.symbol)}${portListe(t.ports)}${portListe(t.ausgangsports, 'aus')}`, (dlg) => {
     const ports = lesePorts(dlg);
     if (ports.error) return ports;
-    const neu = setzeTyp(store.get().pool, { name: wert(dlg, 'name'), ports: ports.ports }, name);
+    const aus = lesePorts(dlg, 'aus');
+    if (aus.error) return aus;
+    const neu = setzeTyp(store.get().pool, { name: wert(dlg, 'name'), ports: ports.ports, ausgangsports: aus.ports, symbol: leseSymbol(dlg) }, name);
     if (neu.error) return neu;
     store.setPool(neu);
     return undefined;
   });
 }
 
-// Nach dem Ziehen von Gerät zu Gerät: Eingangsports des Ziels zum Ankreuzen + ein freier Port.
+// Nach dem Ziehen von Gerät zu Gerät: Eingangsports des Ziels und Ausgangsports der Quelle
+// zum Ankreuzen + ein freier Port.
 // Je Port eine Verbindung; was das Modell ablehnt (z. B. Duplikat), wird einzeln gemeldet.
 export function verbindeGeraete(store, von, nach) {
-  const { devices } = store.get().project;
+  const { project } = store.get();
+  const { devices } = project;
   const quelle = devices.find((d) => d.id === von);
   const ziel = devices.find((d) => d.id === nach);
   if (!quelle || !ziel) return;
-  const haken = ziel.ports.map((p) => `<label class="haken"><input type="checkbox" value="${p.port}" data-protokoll="${p.protokoll}">
-    ${p.port}/${p.protokoll}${p.bezeichnung ? ` – ${esc(p.bezeichnung)}` : ''}</label>`).join('');
+  const haken = portVorschlaege(quelle, ziel).map((p) => `<label class="haken"><input type="checkbox" value="${p.port}" data-protokoll="${p.protokoll}">
+    ${p.port}/${p.protokoll}${p.bezeichnung ? ` – ${esc(p.bezeichnung)}` : ''}${p.herkunft === 'quelle' ? ` <span class="herkunft">(${T.ausgangVonQuelle})</span>` : ''}</label>`).join('');
   oeffne(`${quelle.name} → ${ziel.name}`, `<fieldset><legend>${T.portsDesZiels}</legend>${haken || `<p class="leer">${T.zielOhnePorts}</p>`}
     <div class="felder">${feld('freierPort', T.weitererPort, '', 'inputmode="numeric"')}<label>${T.protokoll}${protokollAuswahl('TCP')}</label></div></fieldset>
-    <div class="felder">${feld('zweck', T.zweck, '')}</div>`, (dlg) => {
+    <div class="felder">${zweckFeld(project, '')}</div>`, (dlg) => {
     const gewaehlt = [...dlg.querySelectorAll('input[type="checkbox"]:checked')].map((h) => ({ port: Number(h.value), protokoll: h.dataset.protokoll }));
     const frei = wert(dlg, 'freierPort');
     if (frei) {
@@ -136,5 +178,44 @@ export function verbindeGeraete(store, von, nach) {
     }
     if (fehler.length) zeigeFehler(fehler.join(' · '));
     return undefined;
+  });
+}
+
+// Reihenfolge der Gruppen (Zonen bzw. Zwecke) für das Anordnen festlegen; OK übernimmt sie
+// und ordnet sofort neu an (ein Rückgängig-Schritt).
+export function bearbeiteReihenfolge(store, danach) {
+  const project = store.get().project;
+  const wahl = anordnungsWahl(project);
+  if (wahl.gruppe === 'keine') return void zeigeHinweis(T.ersteGruppenWaehlen);
+  const nach = wahl.gruppe;
+  const ohne = nach === 'zone' ? T.ohneZone : T.ohneZweck;
+  const eintrag = (g) => {
+    const farbe = nach === 'zweck' && g ? zweckFarbe(project, g) : null;
+    return `<li data-gruppe="${esc(g)}">${farbe ? `<span class="farbe" style="background:${esc(farbe)}"></span>` : ''}<span class="name">${esc(g || ohne)}</span>
+      <button type="button" data-schiebe="-1" title="${T.hoch}">↑</button><button type="button" data-schiebe="1" title="${T.runter}">↓</button></li>`;
+  };
+  const dlg = oeffne(T.dlgReihenfolge, `<p class="leer">${T.reihenfolgeHinweis}${nach === 'zweck' ? ` ${T.reihenfolgeZweckHinweis}` : ''}</p>
+    <ol class="reihenfolge">${gruppen(project, nach, wahl).gruppen.map(eintrag).join('')}</ol>
+    <div class="felder abstaende">${Object.entries(ABSTAENDE).map(([k, b]) => `<label>${T[k]}<input name="${k}" type="number" min="${b.min}" max="${b.max}" step="10" value="${wahl[k]}"></label>`).join('')}</div>
+    <p class="leer">${T.abstaendeHinweis}</p>`, (d) => {
+    const reihenfolge = [...d.querySelectorAll('.reihenfolge li')].map((li) => li.dataset.gruppe);
+    const zahlen = {};
+    for (const [k, b] of Object.entries(ABSTAENDE)) {
+      const v = Number(wert(d, k));
+      if (!Number.isInteger(v) || v < b.min || v > b.max) return { error: T.abstandFehler(T[k], b.min, b.max) };
+      zahlen[k] = v;
+    }
+    if (!store.get().project.devices.length) return undefined;
+    store.apply((p) => waehleAnordnung(p, { reihenfolge: { [nach]: reihenfolge }, ...zahlen }));
+    danach?.();
+    return undefined;
+  });
+  dlg.addEventListener('click', (e) => {
+    const knopf = e.target.closest('[data-schiebe]');
+    if (!knopf) return;
+    const li = knopf.closest('li');
+    if (knopf.dataset.schiebe === '-1') li.previousElementSibling?.before(li);
+    else li.nextElementSibling?.after(li);
+    knopf.focus();
   });
 }

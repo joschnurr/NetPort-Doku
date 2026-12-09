@@ -21,9 +21,9 @@ function neueVerbindung(s, { von, nach, port, protokoll = 'TCP', zweck = '' }) {
 
 const geraetId = (s, name) => s.$$('li[data-device]').find((li) => li.querySelector('.name').textContent === name).dataset.device;
 
-test('Pool-Leiste zeigt die 14 Standard-Typen', async () => {
+test('Pool-Leiste zeigt die 18 Standard-Typen', async () => {
   const s = await ladeSeite();
-  assert.equal(s.$$('[data-typ]').length, 14);
+  assert.equal(s.$$('[data-typ]').length, 18);
 });
 
 test('Klick auf Pool-Typ legt Gerät mit dessen Ports an, zweites bekommt eine Nummer', async () => {
@@ -175,4 +175,168 @@ test('läuft auch unter file://', async () => {
   const s = await ladeSeite({ url: 'file:///C:/Temp/netzplan.html' });
   s.klick(s.$('[data-typ="Server"]'));
   assert.equal(s.$$('li[data-device]').length, 1);
+});
+
+test('Zweck: bereits verwendete Zwecke werden in Tabelle und Dialog vorgeschlagen', async () => {
+  const s = await mitZweiGeraeten();
+  neueVerbindung(s, { von: geraetId(s, 'Server'), nach: geraetId(s, 'SPS'), port: '2001', zweck: 'Fernwartung' });
+  neueVerbindung(s, { von: geraetId(s, 'SPS'), nach: geraetId(s, 'Server'), port: '3389', zweck: 'Backup' });
+  const feld = s.$('[data-rolle="neue-verbindung"] [name="zweck"]');
+  const liste = s.w.document.getElementById(feld.getAttribute('list'));
+  assert.deepEqual([...liste.options].map((o) => o.value), ['Backup', 'Fernwartung']);
+  s.klick(s.$('tr[data-connection]'));
+  s.$('tr[data-connection]').dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
+  const dlgFeld = s.$('.dialog [name="zweck"]');
+  const dlgListe = s.$('.dialog').querySelector(`#${dlgFeld.getAttribute('list')}`);
+  assert.deepEqual([...dlgListe.options].map((o) => o.value), ['Backup', 'Fernwartung']);
+});
+
+test('Zweck-Farbe: Pfeil gefärbt, Legende zeigt Zweck, Farbfeld ändert die Farbe (rückgängig möglich)', async () => {
+  const s = await mitZweiGeraeten();
+  assert.equal(s.$('.legende').hidden, true);
+  neueVerbindung(s, { von: geraetId(s, 'Server'), nach: geraetId(s, 'SPS'), port: '2001', zweck: 'Fernwartung' });
+  const kante = s.$('#blatt .kante');
+  const farbe = kante.style.getPropertyValue('--farbe');
+  assert.match(farbe, /^#[0-9a-f]{6}$/);
+  assert.equal(s.w.document.getElementById(kante.querySelector('.strich').getAttribute('marker-end').slice(5, -1)).querySelector('path').getAttribute('fill'), farbe);
+  assert.equal(s.$('.legende').hidden, false);
+  const wahl = s.$('.legende input[type="color"]');
+  assert.equal(wahl.dataset.zweck, 'Fernwartung');
+  s.setze(wahl, '#00ff00');
+  assert.equal(s.$('#blatt .kante').style.getPropertyValue('--farbe'), '#00ff00');
+  s.taste('z', { ctrlKey: true });
+  assert.equal(s.$('#blatt .kante').style.getPropertyValue('--farbe'), farbe);
+});
+
+test('Gemischte Zwecke an einem Pfeil: Linie neutral, Ports einzeln gefärbt', async () => {
+  const s = await mitZweiGeraeten();
+  neueVerbindung(s, { von: geraetId(s, 'Server'), nach: geraetId(s, 'SPS'), port: '102', zweck: 'Visu' });
+  neueVerbindung(s, { von: geraetId(s, 'Server'), nach: geraetId(s, 'SPS'), port: '443', zweck: 'Update' });
+  const kante = s.$('#blatt .kante');
+  assert.equal(kante.style.getPropertyValue('--farbe'), '');
+  const fuellung = [...kante.querySelectorAll('.teil')].map((t) => t.getAttribute('fill'));
+  assert.equal(new Set(fuellung).size, 2);
+});
+
+test('Hell/Dunkel: Menü setzt das Thema und merkt es sich', async () => {
+  const s = await ladeSeite();
+  assert.equal(s.w.document.documentElement.dataset.thema, 'hell');
+  s.klick(s.$('[data-aktion="thema"]'));
+  s.klick(s.$('[data-menue="dunkel"]'));
+  assert.equal(s.w.document.documentElement.dataset.thema, 'dunkel');
+  assert.equal(s.w.localStorage.getItem('netzplan.thema'), 'dunkel');
+  const s2 = await ladeSeite({ vorher: (w) => w.localStorage.setItem('netzplan.thema', 'dunkel') });
+  assert.equal(s2.w.document.documentElement.dataset.thema, 'dunkel');
+});
+
+test('Hell/Dunkel „wie das System“ folgt prefers-color-scheme', async () => {
+  const s = await ladeSeite({
+    vorher: (w) => { w.matchMedia = () => ({ matches: true, addEventListener() {} }); },
+  });
+  assert.equal(s.w.document.documentElement.dataset.thema, 'dunkel');
+});
+
+const geraeteNamen = (s) => s.$$('li[data-device] .name').map((n) => n.textContent);
+
+test('Liste links: Duplizieren und Löschen am Eintrag, Strg+Z holt das Gerät zurück', async () => {
+  const s = await mitZweiGeraeten();
+  s.klick(s.$(`li[data-device="${geraetId(s, 'SPS')}"] [data-aktion="duplizieren"]`));
+  assert.deepEqual(geraeteNamen(s), ['Server', 'SPS', 'SPS 2']);
+  assert.equal(s.$('li.ausgewaehlt .name').textContent, 'SPS 2');
+  s.klick(s.$(`li[data-device="${geraetId(s, 'Server')}"] [data-aktion="loeschen"]`));
+  assert.deepEqual(geraeteNamen(s), ['SPS', 'SPS 2']);
+  s.taste('z', { ctrlKey: true });
+  assert.deepEqual(geraeteNamen(s), ['Server', 'SPS', 'SPS 2']);
+});
+
+test('Liste links: Doppelklick auf den Namen benennt direkt um (Enter übernimmt, Esc bricht ab)', async () => {
+  const s = await mitZweiGeraeten();
+  const dbl = (el) => el.dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
+  dbl(s.$(`li[data-device="${geraetId(s, 'SPS')}"] .name`));
+  assert.equal(s.$('.dialog'), null);
+  const feld = s.$('#pool input.umbenennen');
+  feld.value = 'SPS Halle 1';
+  feld.dispatchEvent(new s.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  assert.deepEqual(geraeteNamen(s), ['Server', 'SPS Halle 1']);
+  assert.ok(s.$$('#blatt .geraet text.name').map((t) => t.textContent).includes('SPS Halle 1'));
+  dbl(s.$(`li[data-device="${geraetId(s, 'Server')}"] .name`));
+  const f2 = s.$('#pool input.umbenennen');
+  f2.value = 'egal';
+  f2.dispatchEvent(new s.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.deepEqual(geraeteNamen(s), ['Server', 'SPS Halle 1']);
+});
+
+test('Pool: Typ duplizieren; Typen und Geräte zeigen ihr Symbol', async () => {
+  const s = await ladeSeite();
+  s.klick(s.$('[data-aktion="typ-duplizieren"][data-name="Router"]'));
+  assert.ok(s.$('[data-typ="Router (Kopie)"]'));
+  assert.ok(s.$('[data-typ="Router"] svg.icon .symbol'));
+  s.klick(s.$('[data-typ="Router"]'));
+  assert.ok(s.$('li[data-device] svg.icon .symbol'));
+  assert.ok(s.$('#blatt .geraet .symbol'));
+  assert.notEqual(s.$('#blatt .geraet text.name').getAttribute('x'), String(Number(s.$('#blatt .geraet rect').getAttribute('x')) + 10));
+});
+
+test('Gerätedialog: Symbol wählen und „Als Gerätetyp speichern“', async () => {
+  const s = await mitZweiGeraeten();
+  s.$(`li[data-device="${geraetId(s, 'SPS')}"]`).dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
+  const dlg = s.$('.dialog');
+  assert.equal(dlg.querySelector('[name="symbol"]:checked').value, 'sps');
+  dlg.querySelector('[name="symbol"][value="kamera"]').checked = true;
+  s.setze(dlg.querySelector('[name="typ"]'), 'Neuer Typ');
+  s.klick(dlg.querySelector('[data-aktion="als-typ"]'));
+  assert.ok(s.$('[data-typ="Neuer Typ"]'));
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.equal(s.$('.dialog'), null);
+  assert.ok(s.$('#blatt .geraet .symbol path[d^="m16 10"]'));
+  s.klick(s.$('[data-typ="Neuer Typ"]'));
+  assert.equal(s.$$('#blatt .geraet .symbol path[d^="m16 10"]').length, 2);
+});
+
+test('Gerätedialog: eigenes Bild hochladen wird als Symbol übernommen', async () => {
+  const s = await ladeSeite({ vorher: (w) => { w.HTMLCanvasElement.prototype.getContext = () => null; } });
+  s.klick(s.$('[data-typ="Server"]'));
+  s.$('li[data-device]').dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
+  const dlg = s.$('.dialog');
+  const input = dlg.querySelector('.bild-laden input');
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>';
+  Object.defineProperty(input, 'files', { value: [new s.w.File([svg], 'logo.svg', { type: 'image/svg+xml' })], configurable: true });
+  input.dispatchEvent(new s.w.Event('change', { bubbles: true }));
+  for (let i = 0; i < 100 && !dlg.querySelector('[name="symbol"][value^="data:"]'); i += 1) await new Promise((r) => setTimeout(r, 10));
+  assert.match(dlg.querySelector('[name="symbol"]:checked').value, /^data:image\/svg\+xml;base64,/);
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.match(s.$('#blatt .geraet image.symbol-bild').getAttribute('href'), /^data:image\/svg\+xml;base64,/);
+});
+
+test('Gerätetabelle: Reiter, Werte in Zellen ändern, sortieren, hinzufügen, löschen', async () => {
+  const s = await mitZweiGeraeten();
+  s.klick(s.$('[data-reiter="geraete"]'));
+  assert.equal(s.$('#tab-geraete').hidden, false);
+  assert.equal(s.$('#tab-verbindungen').hidden, true);
+  const zeile = (name) => s.$$('#tab-geraete tr[data-device]').find((tr) => tr.querySelector('[name="name"]').value === name);
+  s.setze(zeile('SPS').querySelector('[name="ip"]'), ' 10.0.0.7 ');
+  assert.equal(s.$(`li[data-device="${geraetId(s, 'SPS')}"] .ip`).textContent, '10.0.0.7');
+  s.setze(zeile('Server').querySelector('[name="name"]'), '');
+  assert.ok(geraeteNamen(s).includes('Server'));
+  s.klick(s.$('#tab-geraete th[data-sort="name"]'));
+  s.klick(s.$('#tab-geraete th[data-sort="name"]'));
+  assert.deepEqual(s.$$('#tab-geraete tbody [name="name"]').map((f) => f.value), ['SPS', 'Server']);
+  s.setze(s.$('#tab-geraete [name="neuer-typ"]'), 'Webcam');
+  s.klick(s.$('#tab-geraete [data-aktion="geraet-hinzufuegen"]'));
+  assert.equal(s.$$('#tab-geraete tr[data-device]').length, 3);
+  s.klick(zeile('Webcam').querySelector('[data-aktion="loeschen"]'));
+  assert.equal(s.$$('#tab-geraete tr[data-device]').length, 2);
+  // Zone: schon verwendete Zonen stehen als Vorschlag bereit – in der Tabelle und im Dialog.
+  const zoneFeld = zeile('SPS').querySelector('[name="zone"]');
+  zoneFeld.focus();
+  s.setze(zoneFeld, 'Produktion');
+  assert.equal(s.w.document.activeElement, zoneFeld, 'Fokus bleibt im Zonenfeld');
+  assert.equal(zeile('Server').querySelector('[name="zone"]').getAttribute('list'), 'geraete-zonen');
+  assert.deepEqual(s.$$('#geraete-zonen option').map((o) => o.value), ['Produktion']);
+  s.klick(zeile('Server').querySelector('[data-aktion="bearbeiten"]'));
+  assert.deepEqual(s.$$('.dialog #dlg-zonen option').map((o) => o.value), ['Produktion']);
+  assert.equal(s.$('.dialog [name="zone"]').getAttribute('list'), 'dlg-zonen');
+  s.klick(s.$('.dialog [data-aktion="abbrechen"]'));
+  s.klick(s.$('[data-reiter="verbindungen"]'));
+  assert.equal(s.$('#tab-verbindungen').hidden, false);
 });

@@ -2,7 +2,8 @@
 // das auch der PNG-Export nutzt. „PDF“ = im Druckdialog „Als PDF speichern“.
 import { T, esc } from './texte.js';
 import { SPALTEN, freigabeZeilen } from '../core/exports.js';
-import { geraetRechteck } from '../core/geometry.js';
+import { belegteRechtecke } from '../core/anordnung.js';
+import { zweckListe, zweckFarbe } from '../core/zwecke.js';
 import { zeigeHinweis } from './dialogs.js';
 
 const RAND = 30;
@@ -12,10 +13,32 @@ text { font-family: "Segoe UI", system-ui, sans-serif; }
 .geraet rect { fill: #fff; stroke: #57606a; stroke-width: 1.2; }
 .geraet text { font-size: 12px; fill: #57606a; }
 .geraet text.name { font-size: 13px; font-weight: 600; fill: #1d2125; }
+.geraet .symbol { stroke: #57606a; }
 .geraet circle, .vorschau, .treffer { display: none; }
-.kante .strich { stroke: #57606a; stroke-width: 1.6; fill: none; }
-.kante .label-hg { fill: #fff; stroke: #d0d7de; }
-.kante .label { font-size: 11px; fill: #1d2125; }`;
+.kante .strich { stroke: var(--farbe, #57606a); stroke-width: 1.6; fill: none; stroke-linejoin: round; }
+.spitze { fill: #57606a; }
+.kante .label-hg { fill: #fff; stroke: var(--farbe, #d0d7de); }
+.kante .label { font-size: 11px; fill: #1d2125; }
+.gruppe-rahmen rect { fill: var(--farbe, #57606a); fill-opacity: .05; stroke: var(--farbe, #8c959f); stroke-width: 1.2; stroke-dasharray: 6 4; }
+.gruppe-rahmen text { font-size: 12px; font-weight: 600; fill: var(--farbe, #57606a); }
+.bild-legende text { font-size: 11px; fill: #1d2125; }
+.bild-legende .titel { font-weight: 600; fill: #57606a; }`;
+
+// Legende der Zweck-Farben als Zeile(n) unter dem Bild – nur wenn es Zwecke gibt.
+const LEGENDE_ZEILE = 18;
+function legendeSvg(project, x0, y0, breite) {
+  const eintraege = zweckListe(project).map((z) => [z, zweckFarbe(project, z) ?? '#57606a']);
+  if (!eintraege.length) return { svg: '', hoehe: 0 };
+  const teile = [`<text class="titel" x="${x0}" y="${y0 + 12}">${esc(T.legende)}:</text>`];
+  let x = x0 + 60; let y = y0;
+  for (const [z, f] of eintraege) {
+    const w = 26 + z.length * 6.4;
+    if (x + w > x0 + breite && x > x0 + 60) { x = x0 + 60; y += LEGENDE_ZEILE; }
+    teile.push(`<line x1="${x}" y1="${y + 8}" x2="${x + 16}" y2="${y + 8}" stroke="${f}" stroke-width="3"/><text x="${x + 21}" y="${y + 12}">${esc(z)}</text>`);
+    x += w + 12;
+  }
+  return { svg: `<g class="bild-legende">${teile.join('')}</g>`, hoehe: y - y0 + LEGENDE_ZEILE + 8 };
+}
 
 // Klon des Blatts ohne Zoom/Verschiebung und Auswahl, zugeschnitten auf die Geräte.
 export function bildSvg(project, svg) {
@@ -23,11 +46,14 @@ export function bildSvg(project, svg) {
   klon.querySelector('.welt')?.removeAttribute('transform');
   klon.querySelector('.vorschau')?.remove();
   for (const el of klon.querySelectorAll('.ausgewaehlt')) el.classList.remove('ausgewaehlt');
-  const r = project.devices.map(geraetRechteck);
+  const r = belegteRechtecke(project);
   const x0 = r.length ? Math.min(...r.map((q) => q.x)) - RAND : 0;
   const y0 = r.length ? Math.min(...r.map((q) => q.y)) - RAND : 0;
   const breite = r.length ? Math.max(...r.map((q) => q.x + q.w)) + RAND - x0 : 200;
-  const hoehe = r.length ? Math.max(...r.map((q) => q.y + q.h)) + RAND - y0 : 100;
+  const unten = r.length ? Math.max(...r.map((q) => q.y + q.h)) + RAND : y0 + 100;
+  const leg = legendeSvg(project, x0 + RAND, unten, Math.max(breite - 2 * RAND, 300));
+  if (leg.svg) klon.querySelector('.welt')?.insertAdjacentHTML('beforeend', leg.svg);
+  const hoehe = unten - y0 + leg.hoehe;
   klon.setAttribute('viewBox', `${x0} ${y0} ${breite} ${hoehe}`);
   klon.setAttribute('width', breite);
   klon.setAttribute('height', hoehe);

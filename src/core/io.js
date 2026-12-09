@@ -1,6 +1,9 @@
 // Projektdatei (<Anlage>.netzplan.json) lesen und schreiben. Beim Lesen wird gründlich
 // geprüft, damit eine falsche oder beschädigte Datei den aktuellen Stand nie überschreibt.
 import { FORMAT_VERSION, createProject, normalizePort, normalizeProtokoll } from './model.js';
+import { leseZweckFarben, mitZweckFarben } from './zwecke.js';
+import { normalisiereSymbol } from './symbole.js';
+import { leseAnordnung } from './anordnung.js';
 
 const KEIN_PROJEKT = 'Das ist keine gültige Netzplan-Datei.';
 const text = (v) => (v === undefined || v === null ? '' : String(v));
@@ -53,6 +56,8 @@ export function parseProject(eingabe) {
     x: zahl(d.x, 40),
     y: zahl(d.y, 40),
     ports: ports(d.ports),
+    ausgangsports: ports(d.ausgangsports),
+    symbol: normalisiereSymbol(d.symbol ?? ''),
   }));
   const ids = new Set(devices.map((d) => d.id));
 
@@ -71,7 +76,11 @@ export function parseProject(eingabe) {
   if (verbindungenVerworfen) hinweise.push(`${verbindungenVerworfen} Verbindung(en) waren unvollständig oder zeigten auf fehlende Geräte und wurden weggelassen.`);
   if (portsVerworfen) hinweise.push(`${portsVerworfen} ungültige(r) Port-Eintrag/Einträge an Geräten wurde(n) weggelassen.`);
 
-  const project = { formatVersion: FORMAT_VERSION, meta, devices, connections };
+  // zweckFarben ist ein Zusatzfeld (gleiche formatVersion): ältere Dateien bekommen hier Farben.
+  const project = mitZweckFarben({ formatVersion: FORMAT_VERSION, meta, devices, connections, zweckFarben: leseZweckFarben(daten.zweckFarben) });
+  // anordnung (Gruppierung und Reihenfolge der Gruppen) ist ebenfalls ein Zusatzfeld.
+  const anordnung = leseAnordnung(daten.anordnung);
+  if (anordnung) project.anordnung = anordnung;
   return hinweise.length ? { project, warnung: hinweise.join(' ') } : { project };
 }
 

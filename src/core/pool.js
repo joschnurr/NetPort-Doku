@@ -1,31 +1,42 @@
-// Gerätepool: Gerätetypen mit vorbelegten Eingangsports. Der Standard-Pool entspricht den
-// AutoRules von PortCheck (resources/AutoRules.default.json) plus „Extern/Internet“.
+// Gerätepool: Gerätetypen mit vorbelegten Eingangs- und Ausgangsports (ausgehende Verbindungen).
+// Der Standard-Pool ging aus den AutoRules von PortCheck hervor und ist mit dem gepflegten
+// Gerätepool abgeglichen (zusätzliche Typen, Ports, Ausgangsports, Symbole).
 import { FORMAT_VERSION, normalizePort, normalizeProtokoll } from './model.js';
+import { normalisiereSymbol, rateSymbol } from './symbole.js';
 
 export const PORT_NAMEN = {
   22: 'SSH', 80: 'HTTP', 102: 'S7', 443: 'HTTPS', 3389: 'RDP', 5631: 'pcAnywhere', 5900: 'VNC', 10010: 'PNOZ',
 };
 
 const tcp = (port) => ({ port, protokoll: 'TCP', bezeichnung: PORT_NAMEN[port] ?? '' });
-const typ = (name, ports) => ({ name, ports: ports.map(tcp) });
+const typ = (name, ports, symbol = rateSymbol(name)) => ({ name, symbol, ports: ports.map(tcp), ausgangsports: [] });
+
+// Standard-Pool: abgeglichen mit dem gepflegten Gerätepool (Stand 2026-12). Ports je Typ als
+// [Port, Bezeichnung], alle TCP; Ausgangsports = Verbindungen, die das Gerät selbst aufbaut.
+const tcpMit = ([port, bezeichnung]) => ({ port, protokoll: 'TCP', bezeichnung });
+const standardTyp = (name, symbol, ports, aus = []) => ({ name, symbol, ports: ports.map(tcpMit), ausgangsports: aus.map(tcpMit) });
 
 export const STANDARD_POOL = Object.freeze({
   formatVersion: FORMAT_VERSION,
   typen: [
-    typ('EasyControl', [80, 102, 5900]),
-    typ('Genubox', [22, 443]),
-    typ('Grossenbacher', [102, 5900]),
-    typ('pnoz', [10010]),
-    typ('Pro / Exp Control', [102, 5900]),
-    typ('Server', [3389]),
-    typ('SPS', [102]),
-    typ('SPS-Tia', [102, 443]),
-    typ('TechnoControl', [102, 5631, 5900]),
-    typ('Terminal', [5900]),
-    typ('WallIE', [80, 102, 443]),
-    typ('Webcam', [80]),
-    typ('Router', [80, 443]),
-    typ('Extern/Internet', []),
+    standardTyp('EasyControl', 'sps', [[80, 'HTTP'], [102, 'S7'], [5900, 'VNC']]),
+    standardTyp('Genubox', 'fernwartung', [[22, 'SSH'], [443, 'HTTPS']], [[22, 'sshVPN'], [1022, 'autoupdate']]),
+    standardTyp('Grossenbacher', 'sonstiges', [[102, 'S7'], [5900, 'VNC']]),
+    standardTyp('pnoz', 'sensor', [[10010, 'PNOZ']]),
+    standardTyp('Pro / Exp Control', 'sps', [[102, 'S7'], [5900, 'VNC']]),
+    standardTyp('Server', 'server', [[3389, 'RDP'], [445, 'SMB'], [6001, 'IPC'], [6201, 'RPC'], [8081, 'WPF']]),
+    standardTyp('SPS', 'sps', [[102, 'S7']]),
+    standardTyp('SPS-Tia', 'sps', [[102, 'S7'], [443, 'HTTPS']]),
+    standardTyp('TechnoControl', 'sps', [[102, 'S7'], [5631, 'pcAnywhere'], [5900, 'VNC']]),
+    standardTyp('Terminal', 'panel', [[5900, 'VNC']]),
+    standardTyp('WallIE', 'panel', [[80, 'HTTP'], [102, 'S7'], [443, 'HTTPS']]),
+    standardTyp('Webcam', 'kamera', [[80, 'HTTP']]),
+    standardTyp('Router', 'router', [[80, 'HTTP'], [443, 'HTTPS']]),
+    standardTyp('Extern/Internet', 'cloud', [[22, 'sshVPN'], [1022, 'autoupdate']]),
+    standardTyp('KASTO Genucenter', 'sonstiges', [[22, 'sshVPN'], [1022, 'Maintanance (Autoupdate)']]),
+    standardTyp('Oracel DB', 'datenbank', [[1521, 'Oracle.-TNS']]),
+    standardTyp('KASTO Dialog WPF', 'pc', [], [[445, 'SMB'], [6001, 'IPC'], [6201, 'RPC'], [8081, 'WPF'], [1521, 'Oracle Datenbank']]),
+    standardTyp('Operator', 'pc', [[443, 'Browser']]),
   ],
 });
 
@@ -67,8 +78,32 @@ export function serializePool(pool) {
   return JSON.stringify(pool, null, 2);
 }
 
+export function symbolFuerTyp(pool, name) {
+  return pool.typen.find((t) => t.name === name)?.symbol ?? '';
+}
+
 export function portsFuerTyp(pool, name) {
   return structuredClone(pool.typen.find((t) => t.name === name)?.ports ?? []);
+}
+
+export function ausgangsportsFuerTyp(pool, name) {
+  return structuredClone(pool.typen.find((t) => t.name === name)?.ausgangsports ?? []);
+}
+
+// Port-Vorschläge für eine Verbindung Quelle → Ziel: Eingangsports des Ziels, dann
+// Ausgangsports der Quelle (gleicher Port/Protokoll nur einmal, das Ziel gewinnt).
+export function portVorschlaege(quelle, ziel) {
+  const liste = [
+    ...(ziel?.ports ?? []).map((p) => ({ ...p, herkunft: 'ziel' })),
+    ...(quelle?.ausgangsports ?? []).map((p) => ({ ...p, herkunft: 'quelle' })),
+  ];
+  const gesehen = new Set();
+  return liste.filter((p) => {
+    const k = `${p.port}/${p.protokoll}`;
+    if (gesehen.has(k)) return false;
+    gesehen.add(k);
+    return true;
+  });
 }
 
 // Eingangsports aus Formular oder Datei prüfen; leere Bezeichnung → bekannter Dienstname.
@@ -84,9 +119,11 @@ export function normalisierePorts(liste) {
   return { ports };
 }
 
-// Dienst einer Verbindung: Bezeichnung des passenden Eingangsports am Ziel, sonst Standardname.
-export function dienstName(zielPorts, port, protokoll) {
-  return zielPorts.find((p) => p.port === port && p.protokoll === protokoll)?.bezeichnung || PORT_NAMEN[port] || '';
+// Dienst einer Verbindung: Bezeichnung des passenden Eingangsports am Ziel, sonst des
+// Ausgangsports an der Quelle, sonst Standardname.
+export function dienstName(zielPorts, port, protokoll, quellAusgaenge = []) {
+  const passt = (p) => p.port === port && p.protokoll === protokoll && p.bezeichnung;
+  return zielPorts.find(passt)?.bezeichnung || quellAusgaenge.find(passt)?.bezeichnung || PORT_NAMEN[port] || '';
 }
 
 export function setzeTyp(pool, eingabe, alterName) {
@@ -97,9 +134,25 @@ export function setzeTyp(pool, eingabe, alterName) {
   }
   const geprueft = normalisierePorts(eingabe.ports ?? []);
   if (geprueft.error) return geprueft;
-  const neu = { name, ports: geprueft.ports };
+  const aus = normalisierePorts(eingabe.ausgangsports ?? []);
+  if (aus.error) return aus;
+  // Ohne Angabe (AutoRules, Pools von vor den Symbolen) wird das Symbol am Namen geraten.
+  const symbol = eingabe.symbol === undefined ? rateSymbol(name) : normalisiereSymbol(eingabe.symbol);
+  const neu = { name, symbol, ports: geprueft.ports, ausgangsports: aus.ports };
   const vorhanden = alterName !== undefined && pool.typen.some((t) => t.name === alterName);
   const typen = vorhanden ? pool.typen.map((t) => (t.name === alterName ? neu : t)) : [...pool.typen, neu];
+  return { ...pool, typen };
+}
+
+// Kopie eines Typs unter freiem Namen („SPS (Kopie)“, „SPS (Kopie 2)“ …), direkt dahinter.
+export function dupliziereTyp(pool, name) {
+  const i = pool.typen.findIndex((t) => t.name === name);
+  if (i < 0) return pool;
+  const namen = new Set(pool.typen.map((t) => t.name));
+  let neuName = `${name} (Kopie)`;
+  for (let n = 2; namen.has(neuName); n += 1) neuName = `${name} (Kopie ${n})`;
+  const typen = [...pool.typen];
+  typen.splice(i + 1, 0, { ...structuredClone(pool.typen[i]), name: neuName });
   return { ...pool, typen };
 }
 

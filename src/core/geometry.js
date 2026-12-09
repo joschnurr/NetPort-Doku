@@ -4,14 +4,58 @@ export const GERAET_BREITE = 160;
 const ZEILE = 16;
 const RAND = 10;
 
-// Textzeilen eines Geräts: Name, Typ, IP, Eingangsports (leere entfallen).
+// Ports kurz: „102, 443“, nur Nicht-TCP mit Protokoll („161/UDP“).
+export const portKurz = (ports) => (ports ?? []).map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ');
+
+// Textzeilen eines Geräts: Name, Typ, IP, Eingangsports (⇢), Ausgangsports (↗); leere entfallen.
 export function geraetZeilen(d) {
-  const ports = d.ports?.length ? `⇢ ${d.ports.map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ')}` : '';
-  return [d.name || '–', d.typ, d.ip, ports].filter(Boolean);
+  const ein = d.ports?.length ? `⇢ ${portKurz(d.ports)}` : '';
+  const aus = d.ausgangsports?.length ? `↗ ${portKurz(d.ausgangsports)}` : '';
+  return [d.name || '–', d.typ, d.ip, ein, aus].filter(Boolean);
+}
+
+// Breite wächst mit dem längsten Text (ohne DOM geschätzt: Zeichen × mittlere Breite der
+// Schrift) von GERAET_BREITE bis GERAET_MAX; was dann nicht passt, wird umgebrochen – Ports
+// nach dem Komma, Namen am Leerzeichen, sonst mitten im Wort.
+export const GERAET_MAX = 260;
+export const SYMBOL_EINZUG = 38; // Symbol 22 px + Ränder; ohne Symbol 10 px
+const RECHTS = 14; // Platz für den Anschlusskreis am rechten Rand
+const ZEICHEN = { name: 8, zeile: 7 };
+const textBreite = (t, art) => [...t].length * ZEICHEN[art];
+const einzug = (d) => (d.symbol ? SYMBOL_EINZUG : 10);
+
+function umbrechen(text, art, platz) {
+  if (textBreite(text, art) <= platz) return [text];
+  const teile = text.includes(', ') ? text.split(/(?<=, )/) : text.split(/(?<= )/);
+  const zeilen = [];
+  let aktuell = '';
+  for (let teil of teile) {
+    while (textBreite(teil, art) > platz) { // einzelnes Wort zu lang: hart trennen
+      if (aktuell) { zeilen.push(aktuell.trimEnd()); aktuell = ''; }
+      const n = Math.max(1, Math.floor(platz / ZEICHEN[art]));
+      zeilen.push([...teil].slice(0, n).join(''));
+      teil = [...teil].slice(n).join('');
+    }
+    if (aktuell && textBreite(aktuell + teil.trimEnd(), art) > platz) { zeilen.push(aktuell.trimEnd()); aktuell = ''; }
+    aktuell += teil;
+  }
+  if (aktuell.trim()) zeilen.push(aktuell.trimEnd());
+  return zeilen;
+}
+
+// Breite und fertig umbrochene Zeilen [{text, art: 'name' | 'zeile'}] eines Geräts.
+export function geraetLayout(d) {
+  const roh = geraetZeilen(d).map((text, i) => ({ text, art: i ? 'zeile' : 'name' }));
+  const rand = einzug(d) + RECHTS;
+  const natuerlich = Math.max(...roh.map((z) => textBreite(z.text, z.art))) + rand;
+  const w = Math.min(GERAET_MAX, Math.max(GERAET_BREITE, Math.ceil(natuerlich / 10) * 10));
+  const zeilen = roh.flatMap((z) => umbrechen(z.text, z.art, w - rand).map((text) => ({ text, art: z.art })));
+  return { w, zeilen, einzug: einzug(d) };
 }
 
 export function geraetRechteck(d) {
-  return { x: d.x, y: d.y, w: GERAET_BREITE, h: RAND * 2 + geraetZeilen(d).length * ZEILE };
+  const { w, zeilen } = geraetLayout(d);
+  return { x: d.x, y: d.y, w, h: RAND * 2 + zeilen.length * ZEILE };
 }
 
 // Eine Gruppe je geordnetem Paar (A→B und B→A getrennt); Beschriftung „102, 443/TCP“,
@@ -50,4 +94,43 @@ export function kantenPunkte(a, b, versatz = 0) {
   const x1 = r(ax + ox + dx * ta); const y1 = r(ay + oy + dy * ta);
   const x2 = r(bx + ox - dx * tb); const y2 = r(by + oy - dy * tb);
   return { x1, y1, x2, y2, lx: r((x1 + x2) / 2), ly: r((y1 + y2) / 2) };
+}
+
+// Rechtwinklige Linie (nur waagerechte und senkrechte Stücke) von Rand zu Rand.
+// Liegen die Kästen nebeneinander, geht sie seitlich heraus, knickt in der Mitte der Lücke
+// senkrecht ab und läuft waagerecht ins Ziel (höchstens zwei Ecken); überlappen sich die
+// Kästen in der Höhe genug, bleibt es eine gerade waagerechte Linie. Übereinander genauso,
+// um 90° gedreht. versatz trennt A→B und B→A wie bei kantenPunkte. Überlappen sich die
+// Kästen selbst, gibt es keine sinnvolle Lücke – dann die gerade Linie.
+// Ergebnis: {punkte: [[x, y], …], lx, ly} – Beschriftung mitten auf dem Mittelstück.
+const MIN_UEBERLAPPUNG = 16;
+export function eckigePunkte(a, b, versatz = 0) {
+  const r = (z) => Math.round(z * 100) / 100;
+  const lueckeX = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
+  const lueckeY = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
+  if (lueckeX <= 0 && lueckeY <= 0) {
+    const k = kantenPunkte(a, b, versatz);
+    return { punkte: [[k.x1, k.y1], [k.x2, k.y2]], lx: k.lx, ly: k.ly };
+  }
+  const waagerecht = lueckeX >= lueckeY;
+  // Achsen tauschen, damit beide Fälle dieselbe Rechnung nutzen: h = Laufrichtung, q = quer.
+  const h = waagerecht ? (q) => ({ p: q.x, l: q.w, qp: q.y, ql: q.h }) : (q) => ({ p: q.y, l: q.h, qp: q.x, ql: q.w });
+  const A = h(a); const B = h(b);
+  const richtung = B.p + B.l / 2 >= A.p + A.l / 2 ? 1 : -1;
+  const o = (waagerecht ? richtung : -richtung) * versatz; // „links von der Fahrtrichtung“
+  const p1 = richtung > 0 ? A.p + A.l : A.p;
+  const p2 = richtung > 0 ? B.p : B.p + B.l;
+  const von = Math.max(A.qp, B.qp); const bis = Math.min(A.qp + A.ql, B.qp + B.ql);
+  let roh;
+  if (bis - von >= MIN_UEBERLAPPUNG + 2 * Math.abs(versatz)) {
+    const q = (von + bis) / 2 + o;
+    roh = [[p1, q], [p2, q]];
+  } else {
+    const q1 = A.qp + A.ql / 2 + o; const q2 = B.qp + B.ql / 2 + o;
+    const mitte = (p1 + p2) / 2 + o; // Gegenrichtung knickt auf der anderen Seite ab
+    roh = [[p1, q1], [mitte, q1], [mitte, q2], [p2, q2]];
+  }
+  const punkte = roh.map(([p, q]) => (waagerecht ? [r(p), r(q)] : [r(q), r(p)]));
+  const m = punkte.length === 2 ? [punkte[0], punkte[1]] : [punkte[1], punkte[2]];
+  return { punkte, lx: r((m[0][0] + m[1][0]) / 2), ly: r((m[0][1] + m[1][1]) / 2) };
 }

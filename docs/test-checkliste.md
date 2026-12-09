@@ -62,3 +62,80 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 11. Gespeichert schließen und neu öffnen → keine Frage.
 12. Datei über „Öffnen“ laden, nichts ändern, Tab schließen, netzplan.html neu öffnen → keine Frage.
 13. Änderung machen, mit Strg+Z bis zum geöffneten Stand zurück, schließen und neu öffnen → keine Frage.
+
+## Hell/Dunkel, Zwecke, Farben
+
+1. Knopf ◐ oben rechts → „Dunkel“: Kopf, Pool, Blatt (Punkte), Geräte, Tabelle, Dialoge, Menüs und Meldungen dunkel und gut lesbar; Eingabefelder und Auswahllisten ebenfalls dunkel.
+2. Neu laden → Thema bleibt; „Wie das System“ → folgt der Windows-Einstellung (Einstellungen → Personalisierung → Farben), Umschalten im System wirkt ohne Neuladen.
+3. Im Dunkelmodus Ausgabe → PNG und Druckansicht: trotzdem hell (weißer Hintergrund, dunkle Schrift).
+4. Zwei Verbindungen mit Zweck „Fernwartung“ und „Backup“ anlegen; bei einer dritten im Zweck-Feld (Tabelle, Verbindungsdialog, Dialog nach dem Ziehen) → beide Zwecke werden zur Auswahl angeboten, freier Text geht weiterhin.
+5. Pfeile sind je Zweck verschieden gefärbt, Pfeilspitze in derselben Farbe; Legende „Zwecke“ unten links auf dem Blatt.
+6. Farbfeld in der Legende anklicken, andere Farbe wählen → Pfeile ändern sich; Strg+Z nimmt es zurück; Speichern/Öffnen → Farbe bleibt.
+7. Zwei Ports mit verschiedenem Zweck am selben Pfeil → Linie grau, Portnummern in ihrer jeweiligen Farbe.
+8. Ausgewählter Pfeil ist trotz Farbe deutlich als ausgewählt erkennbar (blau, dicker).
+9. PNG und Druckansicht zeigen die Farben und unter dem Bild eine Legende der Zwecke.
+
+## Geräteliste, Gerätetabelle, Symbole
+
+1. Pool-Typen und Geräte zeigen ein Symbol; auf dem Blatt steht es links oben im Kasten, der Text rückt ein und bleibt im Kasten.
+2. Liste links: ⧉ legt „SPS 2“ versetzt daneben an (ohne IP, ohne Verbindungen); × löscht sofort, Strg+Z holt das Gerät samt Verbindungen zurück.
+3. Doppelklick auf den Gerätenamen links → Eingabefeld; Enter übernimmt, Esc bricht ab, Klick daneben übernimmt. Doppelklick neben den Namen → Gerätedialog.
+4. Pool: ⧉ an einem Typ legt „<Typ> (Kopie)“ direkt darunter an.
+5. Reiter „Geräte“ unter dem Blatt: Name/Typ/IP/Zone/Bemerkung direkt ändern, mit Tab durch die Felder ohne Fokusverlust; Spaltenkopf sortiert; leerer Name wird abgelehnt; „Gerät hinzufügen“ mit gewähltem Typ; ⧉/×/✎ je Zeile.
+6. Gerätedialog: Symbol anklicken (blauer Rahmen) → OK → Blatt, Liste und Tabelle zeigen das neue Symbol.
+7. „Eigenes Bild …“: ein großes Foto (JPG, mehrere MB) → wird klein übernommen; ein SVG-Logo → scharf; eine Textdatei → Fehlermeldung im Dialog.
+8. „Als Gerätetyp speichern“ mit neuem Namen im Feld „Typ“ → Typ erscheint im Pool; mit vorhandenem Namen → Rückfrage vor dem Überschreiben.
+9. Speichern/Öffnen und Pool speichern/laden → Symbole (auch eigene Bilder) bleiben; PNG und Druck zeigen die Symbole.
+10. Im Dunkelmodus: Symbole hell auf dunklem Kasten, Symbolauswahl und Reiter gut erkennbar.
+
+## Ausgangsports, Anordnen
+
+1. Gerätedialog: zweite Liste „Ausgangsports (ausgehend)“; 443 eintragen → Kasten zeigt „↗ 443“, Liste links „↗ 443/TCP“, Gerätetabelle Spalte „Ausgang“.
+2. Von diesem Gerät auf „Extern/Internet“ ziehen → 443 wird angeboten mit „(Ausgang der Quelle)“; ankreuzen → Verbindung, Dienst in Tabelle und Freigabeliste „HTTPS“ bzw. die eigene Bezeichnung.
+3. In der Tabelle Quelle = dieses Gerät, Ziel = Internet → Port-Feld schlägt 443 vor.
+4. Pool-Typ mit Ausgangsport anlegen → neues Gerät dieses Typs hat ihn; Pool speichern/laden behält ihn.
+5. Anlage mit ca. 10 Geräten: Anordnen → jede der fünf Arten; Kästen überlappen nicht, Beschriftungen der Pfeile haben Platz, die Ansicht zeigt danach alle Geräte. Strg+Z stellt die vorige Anordnung wieder her.
+6. „Datenfluss links → rechts“: Internet/Router links, Server in der Mitte, SPSen rechts.
+7. „Spalten je Gruppe“ ohne Gruppen: eine Spalte je Zone (Zone im Gerätedialog oder in der Gerätetabelle setzen), Geräte ohne Zone ganz rechts.
+8. „Ansicht einpassen“ nach starkem Zoomen/Verschieben → alle Geräte wieder sichtbar.
+
+## Zonen-Vorschläge, Gruppen beim Anordnen
+
+1. Zone „Produktion“ an einem Gerät setzen → im Gerätedialog eines anderen Geräts und in der Gerätetabelle wird „Produktion“ im Zonenfeld vorgeschlagen; beim Tippen in der Tabelle bleibt der Fokus im Feld.
+2. Anordnen → „Gruppen nach Zweck“ (Häkchen): mit „Datenfluss links → rechts“ stehen Geräte mit Zweck „Production“ in einem Band, „Support“ in einem eigenen Band darunter; Pfeilrichtung bleibt links → rechts. Geräte ohne Zweck zuletzt.
+3. „Reihenfolge der Gruppen …“ → Liste der Zwecke (mit Farbpunkt), ↑/↓ verschieben, OK → sofort neu angeordnet; Strg+Z stellt die vorige Lage wieder her.
+4. „Gruppen nach Zone“ mit „Datenfluss oben → unten“: je Zone ein Band nebeneinander; mit „Spalten je Gruppe“ eine Spalte je Zone in der gewählten Reihenfolge; Raster: jede Zone beginnt eine neue Zeile; Kreis: jede Zone ein zusammenhängender Bogen.
+5. Speichern und neu öffnen → Gruppierung und Reihenfolge sind noch eingestellt (Häkchen im Menü, Reihenfolge im Dialog).
+6. „Reihenfolge der Gruppen …“ bei „Ohne Gruppen“ → Hinweis, erst Gruppen zu wählen.
+7. „Rahmen um Gruppen anzeigen“ (Häkchen): gestrichelter Rahmen mit Namen um jede Zone bzw. jeden Zweck (bei Zweck in dessen Farbe), Geräte ohne Zone/Zweck ohne Rahmen; Gerät ziehen → Rahmen wächst mit; hell und dunkel lesbar.
+8. Rahmen in PNG und Druckansicht Übersicht sichtbar und nicht abgeschnitten; „Ansicht einpassen“ zeigt die Rahmen ganz.
+9. Ausschalten → Rahmen weg, Geräte bleiben stehen; Strg+Z schaltet wieder ein. Speichern/Öffnen behält die Einstellung.
+10. „Gruppen: Reihenfolge und Abstände …“: „Abstand zwischen Gruppen“ auf 200 → Gruppen rücken weiter auseinander; „Abstand Gerät – Rahmen“ auf 40 → Rahmen weiter um die Geräte; 5 oder 999 eingeben → Fehlermeldung im Dialog. Speichern/Öffnen behält die Werte.
+11. Pool → „Standardpool“: 18 Typen, u. a. KASTO Genucenter, Oracel DB (Symbol Datenbank), KASTO Dialog WPF (nur Ausgangsports), Operator; Server mit 3389, 445, 6001, 6201, 8081.
+
+## Rechtwinklige Linien
+
+1. Anordnen → „Rechtwinklige Linien (mit Ecken)“ (Häkchen): Pfeile laufen nur waagerecht/senkrecht mit möglichst wenigen Ecken; ohne Hindernis auf gleicher Höhe bleibt die Linie gerade.
+2. A→B und B→A: beide Linien laufen getrennt nebeneinander, auch durch die Ecken.
+3. Pfeilspitze zeigt ins Ziel, Beschriftung sitzt auf dem längsten Stück; Klick auf Linie/Port wählt wie gewohnt.
+4. Gerät ziehen → seine Pfeile laufen währenddessen einfach rechtwinklig; nach dem Loslassen werden alle Pfeile neu geführt und weichen dem Gerät aus.
+5. PNG und Druckansicht zeigen die eckigen Linien; Ausschalten → wieder gerade; Speichern/Öffnen behält die Einstellung.
+6. Ausweichen: drei Geräte in einer Reihe, Pfeil vom linken zum rechten → die Linie läuft mit etwas Abstand um das mittlere Gerät herum, nie hindurch; eine Wand aus Geräten wird außen umgangen.
+7. Größere Anlage (ca. 30 Geräte) mit eckigen Linien: Loslassen nach dem Ziehen reagiert ohne spürbare Verzögerung.
+8. „Pfeile im selben Gang auffächern“ (nur zusammen mit rechtwinkligen Linien; sonst Hinweis): mehrere Pfeile von links in dasselbe Ziel → die gemeinsamen Stücke liegen nebeneinander statt übereinander, jeweils wenige Pixel Abstand, kein Pfeil rutscht in ein Gerät; Ausschalten → wieder übereinander.
+
+## Lange Texte in Geräte-Boxen
+
+1. Gerät „KASTO Dialog Stationen“ mit Ausgangsports 445, 6001, 6201, 8081, 1521 → Box wird breiter, alle Texte stehen innerhalb, Anschlusskreis rechts frei.
+2. Sehr langer Name oder sehr viele Ports → Box höchstens 260 px breit, Rest umgebrochen (Ports nach dem Komma, Namen am Leerzeichen), Box entsprechend höher.
+3. Danach Anordnen (Raster, Spalten, Kreis, Datenfluss) → keine Überlappung; Pfeile und Rahmen passen sich der größeren Box an; PNG/Druck ebenso.
+4. Bestehende Anlagen: Boxen wachsen nach rechts und können Nachbarn berühren – einmal Anordnen oder von Hand schieben.
+
+## Beschriftungen der Pfeile
+
+1. Mehrere Pfeile, die sich kreuzen oder nah beieinander laufen (gerade und rechtwinklige Linien) → keine zwei Beschriftungen überdecken sich; jede sitzt auf ihrem eigenen Pfeil (nur wenn dort kein Platz ist, knapp daneben).
+2. Hin- und Rückrichtung zwischen zwei Geräten → beide Beschriftungen lesbar nebeneinander bzw. versetzt.
+3. Beschriftungen verdecken keine Geräte-Boxen.
+6. Beschriftungen liegen nicht auf fremden Pfeillinien: an Kreuzungen rutscht das Schild auf seinem Pfeil weg von der fremden Linie (höchstens ca. 300 px von der Mitte); nur wenn nirgends Platz ist, bleibt die Stelle mit der geringsten Überdeckung.
+4. Gerät ziehen → Beschriftungen stehen während des Ziehens an der einfachen Stelle, nach dem Loslassen werden sie neu verteilt; Ziehen bleibt flüssig.
+5. PNG und Druck zeigen dieselbe Verteilung.

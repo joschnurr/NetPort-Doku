@@ -1,0 +1,89 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SYMBOLE, istSymbol, normalisiereSymbol, rateSymbol, symbolSvg, BILD_MAX } from '../src/core/symbole.js';
+import { STANDARD_POOL, parsePool, serializePool, setzeTyp, dupliziereTyp, symbolFuerTyp } from '../src/core/pool.js';
+import { createProject, addDevice, addConnection, dupliziereGeraet, freierName } from '../src/core/model.js';
+import { parseProject, serializeProject } from '../src/core/io.js';
+
+const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+
+test('istSymbol: eingebaut, leer, data:image-URL; sonst nicht', () => {
+  assert.ok(istSymbol('server') && istSymbol('') && istSymbol(PNG));
+  assert.ok(istSymbol('data:image/svg+xml;base64,PHN2Zy8+'));
+  for (const falsch of ['gibtsnicht', 'javascript:alert(1)', 'data:text/html;base64,PGgxPg==', 'data:image/png;base64,"><script>', `data:image/png;base64,${'A'.repeat(BILD_MAX)}`, 42, null, 'toString']) {
+    assert.equal(istSymbol(falsch), false, String(falsch).slice(0, 40));
+  }
+  assert.equal(normalisiereSymbol('kaputt'), '');
+});
+
+test('rateSymbol erkennt typische Namen', () => {
+  assert.equal(rateSymbol('Extern/Internet'), 'cloud');
+  assert.equal(rateSymbol('Webcam'), 'kamera');
+  assert.equal(rateSymbol('Terminal'), 'panel');
+  assert.equal(rateSymbol('SPS-Tia'), 'sps');
+  assert.equal(rateSymbol('Genubox'), 'fernwartung');
+  assert.equal(rateSymbol('OPC-Gerät'), 'sonstiges');
+  assert.equal(rateSymbol('Büro-PC'), 'pc');
+  assert.equal(rateSymbol('SQL-Server'), 'datenbank');
+  assert.equal(rateSymbol('Datenbank'), 'datenbank');
+  assert.equal(rateSymbol('Säge Halle 2'), 'maschine');
+  assert.equal(rateSymbol('Roboterzelle'), 'maschine');
+  assert.ok(SYMBOLE.maschine && SYMBOLE.datenbank);
+});
+
+test('symbolSvg: eingebaut als <svg>, Bild als <image>, sonst leer', () => {
+  assert.match(symbolSvg('router', 5, 6, 20), /^<svg class="symbol" x="5" y="6" width="20"/);
+  assert.match(symbolSvg(PNG, 0, 0, 20), /^<image [^>]*href="data:image\/png;base64,iVBORw0KGgo="/);
+  assert.equal(symbolSvg('', 0, 0, 20), '');
+  assert.equal(symbolSvg('<script>', 0, 0, 20), '');
+});
+
+test('Standard-Pool: jeder Typ hat ein eingebautes Symbol', () => {
+  for (const t of STANDARD_POOL.typen) assert.ok(Object.hasOwn(SYMBOLE, t.symbol), t.name);
+  assert.equal(symbolFuerTyp(STANDARD_POOL, 'Server'), 'server');
+  assert.equal(symbolFuerTyp(STANDARD_POOL, 'gibtsnicht'), '');
+});
+
+test('Pool: Symbol bleibt bei der Rundreise, alte Pools bekommen geratene Symbole, ungültige fallen weg', () => {
+  let pool = setzeTyp(STANDARD_POOL, { name: 'Eigen', ports: [], symbol: PNG });
+  pool = setzeTyp(pool, { name: 'Ohne', ports: [], symbol: '' });
+  const zurueck = parsePool(serializePool(pool));
+  assert.equal(symbolFuerTyp(zurueck, 'Eigen'), PNG);
+  assert.equal(symbolFuerTyp(zurueck, 'Ohne'), '');
+  const alt = parsePool(JSON.stringify({ formatVersion: 1, typen: [{ name: 'Router X', ports: [] }, { name: 'Y', ports: [], symbol: 'kaputt' }] }));
+  assert.equal(symbolFuerTyp(alt, 'Router X'), 'router');
+  assert.equal(symbolFuerTyp(alt, 'Y'), '');
+});
+
+test('dupliziereTyp: Kopie mit freiem Namen direkt dahinter', () => {
+  let pool = dupliziereTyp(STANDARD_POOL, 'SPS');
+  pool = dupliziereTyp(pool, 'SPS');
+  const namen = pool.typen.map((t) => t.name);
+  assert.deepEqual(namen.slice(namen.indexOf('SPS'), namen.indexOf('SPS') + 3), ['SPS', 'SPS (Kopie 2)', 'SPS (Kopie)']);
+  assert.deepEqual(pool.typen.find((t) => t.name === 'SPS (Kopie)').ports, STANDARD_POOL.typen.find((t) => t.name === 'SPS').ports);
+  assert.equal(dupliziereTyp(STANDARD_POOL, 'gibtsnicht'), STANDARD_POOL);
+});
+
+test('dupliziereGeraet: Kopie mit Ports und Symbol, ohne IP und Verbindungen, Name nummeriert', () => {
+  const a = addDevice(createProject(), { name: 'SPS', typ: 'SPS', ip: '10.0.0.5', symbol: 'sps', x: 100, y: 50, ports: [{ port: 102, protokoll: 'TCP', bezeichnung: 'S7' }] });
+  const b = addDevice(a.project, { name: 'Server' });
+  const p = addConnection(b.project, { von: b.id, nach: a.id, port: 102 }).project;
+  const r = dupliziereGeraet(p, a.id);
+  const kopie = r.project.devices.find((d) => d.id === r.id);
+  assert.deepEqual({ ...kopie, id: undefined }, { id: undefined, name: 'SPS 2', typ: 'SPS', ip: '', zone: '', bemerkung: '', x: 130, y: 80, ports: [{ port: 102, protokoll: 'TCP', bezeichnung: 'S7' }], ausgangsports: [], symbol: 'sps' });
+  assert.equal(r.project.connections.length, 1);
+  assert.equal(dupliziereGeraet(r.project, r.id).project.devices.at(-1).name, 'SPS 3');
+  assert.ok(dupliziereGeraet(p, 'weg').error);
+  assert.equal(freierName([{ name: 'A' }], 'B'), 'B');
+});
+
+test('Projektdatei: Symbol am Gerät bleibt, ungültiges wird leer', () => {
+  const a = addDevice(createProject(), { name: 'Kamera', symbol: PNG });
+  const p = addDevice(a.project, { name: 'X', symbol: 'router' }).project;
+  assert.deepEqual(parseProject(serializeProject(p)).project, p);
+  const roh = JSON.parse(serializeProject(p));
+  roh.devices[0].symbol = 'javascript:alert(1)';
+  delete roh.devices[1].symbol;
+  const r = parseProject(JSON.stringify(roh)).project;
+  assert.deepEqual(r.devices.map((d) => d.symbol), ['', '']);
+});

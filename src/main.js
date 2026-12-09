@@ -4,27 +4,45 @@ import { createStore } from './core/store.js';
 import { removeDevice, removeConnection } from './core/model.js';
 import { mountPoolPanel } from './ui/pool-panel.js';
 import { mountTable } from './ui/table.js';
+import { mountGeraeteTabelle } from './ui/geraete-tabelle.js';
 import { mountCanvas } from './ui/canvas.js';
 import { speichere, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
 import { druckansicht } from './ui/print.js';
+import { mountThema } from './ui/thema.js';
+import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung, setzeGruppenRahmen, setzeLinien, setzeAuffaechern } from './core/anordnung.js';
+import { zeigeHinweis, bearbeiteReihenfolge } from './ui/dialogs.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
-const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['pool', T.pool], ['ausgabe', T.ausgabe]];
+const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete]];
+const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['pool', T.pool], ['anordnen', T.anordnen], ['ausgabe', T.ausgabe]];
 
 document.getElementById('app').innerHTML = `
   <header class="kopf">
     <div class="meta">${META.map(([k, l]) => `<label>${l}<input data-meta="${k}"${k === 'datum' ? ' type="date"' : ''}></label>`).join('')}</div>
     <div class="aktionen">${KNOEPFE.map(([k, l]) => `<button data-aktion="${k}">${esc(l)}</button>`).join('')}
-      <button data-aktion="undo" title="${T.rueckgaengig}">↶</button><button data-aktion="redo" title="${T.wiederholen}">↷</button></div>
+      <button data-aktion="undo" title="${T.rueckgaengig}">↶</button><button data-aktion="redo" title="${T.wiederholen}">↷</button>
+      <button data-aktion="thema" title="${T.thema}"></button></div>
   </header>
   <aside id="pool"></aside>
   <main id="blatt"></main>
-  <section id="tabelle"></section>
+  <section id="tabelle">
+    <div class="reiter" role="tablist">${REITER.map(([k, l], i) => `<button role="tab" data-reiter="${k}" aria-selected="${i === 0}">${l}</button>`).join('')}</div>
+    <div id="tab-verbindungen" role="tabpanel"></div><div id="tab-geraete" role="tabpanel" hidden></div>
+  </section>
   <div id="meldung" role="status" aria-live="polite"></div>`;
 
+const thema = mountThema();
 const store = createStore();
 mountPoolPanel(document.getElementById('pool'), store);
-mountTable(document.getElementById('tabelle'), store);
+mountTable(document.getElementById('tab-verbindungen'), store);
+mountGeraeteTabelle(document.getElementById('tab-geraete'), store);
+// Reiter unter dem Blatt: Verbindungen | Geräte.
+document.querySelector('#tabelle .reiter').addEventListener('click', (e) => {
+  const k = e.target.closest('[data-reiter]')?.dataset.reiter;
+  if (!k) return;
+  for (const b of document.querySelectorAll('#tabelle [data-reiter]')) b.setAttribute('aria-selected', String(b.dataset.reiter === k));
+  for (const [r] of REITER) document.getElementById(`tab-${r}`).hidden = r !== k;
+});
 const blatt = mountCanvas(document.getElementById('blatt'), store);
 
 const kopf = document.querySelector('.kopf');
@@ -47,7 +65,7 @@ function zeigeMenue(knopf, eintraege) {
   document.querySelector('.menue')?.remove();
   const m = document.createElement('div');
   m.className = 'menue';
-  m.innerHTML = eintraege.map(([k, l]) => `<button data-menue="${k}">${esc(l)}</button>`).join('');
+  m.innerHTML = eintraege.map(([k, l, , aktiv]) => (k === '-' ? '<hr>' : `<button data-menue="${k}"${aktiv ? ' class="aktiv"' : ''}>${aktiv ? '✓ ' : ''}${esc(l)}</button>`)).join('');
   const r = knopf.getBoundingClientRect();
   Object.assign(m.style, { left: `${r.left}px`, top: `${r.bottom + 2}px` });
   const zu = (e) => { if (!m.contains(e.target) && e.target !== knopf) { m.remove(); document.removeEventListener('mousedown', zu); } };
@@ -63,6 +81,14 @@ function zeigeMenue(knopf, eintraege) {
 }
 
 const svg = () => blatt.svgElement();
+// Anordnen = ein Rückgängig-Schritt; danach die Ansicht auf alle Geräte einpassen.
+// aenderung: {art} oder {gruppe} – die übrige Wahl kommt aus dem Projekt.
+const ordne = (aenderung) => {
+  if (!store.get().project.devices.length) return void zeigeHinweis(T.keineGeraeteAnordnen);
+  store.apply((p) => waehleAnordnung(p, aenderung));
+  blatt.einpassen();
+  zeigeHinweis(T.angeordnet);
+};
 const AKTIONEN = {
   undo: () => store.undo(),
   redo: () => store.redo(),
@@ -74,6 +100,24 @@ const AKTIONEN = {
   ausgabe: (k) => zeigeMenue(k, [['csv', T.csv, () => exportCsv(store)], ['png', T.png, () => exportPng(store, svg())],
     ['uebersicht', T.druckUebersicht, () => druckansicht(store, 'uebersicht', svg())], ['freigabe', T.druckFreigabe, () => druckansicht(store, 'freigabe', svg())],
     ['doku', T.druckDoku, () => druckansicht(store, 'doku', svg())]]),
+  anordnen: (k) => {
+    const wahl = anordnungsWahl(store.get().project);
+    zeigeMenue(k, [...ANORDNUNGEN.map(([art, l]) => [art, l, () => ordne({ art })]), ['-'],
+      ...GRUPPIERUNGEN.map(([g, l]) => [`gruppe-${g}`, l, () => ordne({ gruppe: g }), wahl.gruppe === g]),
+      ['reihenfolge', T.gruppenReihenfolge, () => bearbeiteReihenfolge(store, () => { blatt.einpassen(); zeigeHinweis(T.angeordnet); })],
+      ['rahmen', T.gruppenRahmen, () => {
+        store.apply((p) => setzeGruppenRahmen(p, !wahl.rahmen));
+        if (!wahl.rahmen && wahl.gruppe === 'keine') zeigeHinweis(T.rahmenOhneGruppen);
+        else blatt.einpassen();
+      }, wahl.rahmen],
+      ['linien', T.linienEckig, () => store.apply((p) => setzeLinien(p, wahl.linien === 'eckig' ? 'gerade' : 'eckig')), wahl.linien === 'eckig'],
+      ['auffaechern', T.auffaechern, () => {
+        store.apply((p) => setzeAuffaechern(p, !wahl.auffaechern));
+        if (!wahl.auffaechern && wahl.linien !== 'eckig') zeigeHinweis(T.auffaechernNurEckig);
+      }, wahl.auffaechern], ['-'],
+      ['einpassen', T.einpassen, () => blatt.einpassen()]]);
+  },
+  thema: (k) => zeigeMenue(k, THEMA_MENUE.map(([w, l]) => [w, l, () => thema.setze(w), thema.wahl() === w])),
 };
 kopf.addEventListener('click', (e) => {
   const knopf = e.target.closest('[data-aktion]');
@@ -81,6 +125,11 @@ kopf.addEventListener('click', (e) => {
 });
 store.subscribe(zeigeKopf);
 zeigeKopf();
+
+const THEMA_MENUE = [['system', T.themaSystem, '◐'], ['hell', T.themaHell, '☀'], ['dunkel', T.themaDunkel, '☾']];
+const zeigeThema = () => { kopf.querySelector('[data-aktion="thema"]').textContent = THEMA_MENUE.find(([w]) => w === thema.wahl())[2]; };
+thema.subscribe(zeigeThema);
+zeigeThema();
 
 const loescheAuswahl = () => {
   const a = store.get().auswahl;

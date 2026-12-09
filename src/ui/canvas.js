@@ -2,27 +2,40 @@
 // Grafische Eingabe: Gerät ziehen = verschieben, vom Anschluss (Kreis rechts) auf ein anderes
 // Gerät ziehen = Verbindung, Pool-Typ fallen lassen = Gerät, Rad/leere Fläche = Zoom/Verschieben.
 // Alles läuft über den Store – die Tabelle zeigt dieselben Daten.
-import { esc } from './texte.js';
+import { T, esc } from './texte.js';
 import { updateDevice } from '../core/model.js';
-import { geraetRechteck, geraetZeilen, gruppiereVerbindungen, kantenPunkte, GERAET_BREITE } from '../core/geometry.js';
+import { zweckFarbe, zweckListe, setzeZweckFarbe } from '../core/zwecke.js';
+import { symbolSvg } from '../core/symbole.js';
+import { geraetRechteck, geraetLayout, gruppiereVerbindungen, kantenPunkte, eckigePunkte, GERAET_BREITE } from '../core/geometry.js';
+import { gruppenRahmen, belegteRechtecke, anordnungsWahl } from '../core/anordnung.js';
+import { umgehePunkte, faechereAuf } from '../core/linienfuehrung.js';
+import { platziereBeschriftungen } from '../core/beschriftung.js';
 import { legeGeraetAn } from './pool-panel.js';
-import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete } from './dialogs.js';
+import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler } from './dialogs.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const RASTER = 10;
 const GEGENVERSATZ = 7;
+const SYMBOL_GROESSE = 22;
 const raster = (v) => Math.round(v / RASTER) * RASTER;
+const spitzeId = (farbe) => `pfeil-${farbe.slice(1)}`;
 
 export function mountCanvas(el, store) {
   el.innerHTML = `<svg xmlns="${NS}" class="blatt" tabindex="-1">
     <defs><marker id="pfeil" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker></defs>
-    <g class="welt"><g class="kanten"></g><g class="geraete"></g><line class="vorschau" visibility="hidden" marker-end="url(#pfeil)"/></g></svg>`;
+      <path class="spitze" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+    <g class="welt"><g class="rahmen"></g><g class="kanten"></g><g class="geraete"></g><line class="vorschau" visibility="hidden" marker-end="url(#pfeil)"/></g></svg>
+    <div class="legende" hidden></div>`;
   const svg = el.querySelector('svg');
   const welt = svg.querySelector('.welt');
   const vorschau = svg.querySelector('.vorschau');
   const ansicht = { x: 0, y: 0, k: 1 };
   let verschoben = null; // { id, x, y } während eines Zugs – erst beim Loslassen in den Store
+  // Ausweichende Linien sind teurer: Wege je Lage aller Geräte zwischenspeichern. Während
+  // eines Zugs laufen die Pfeile des gezogenen Geräts einfach rechtwinklig; die übrigen
+  // behalten ihren Weg, bis das Gerät losgelassen ist.
+  let wege = { lage: '', karte: new Map() };
+  let schilderCache = { schluessel: '', plaetze: [] };
 
   const setzeAnsicht = () => welt.setAttribute('transform', `translate(${ansicht.x} ${ansicht.y}) scale(${ansicht.k})`);
   const inWelt = (e) => {
@@ -37,31 +50,105 @@ export function mountCanvas(el, store) {
     const rechtecke = new Map(devices.map((d) => [d.id, geraetRechteck(d)]));
     const gruppen = gruppiereVerbindungen(project);
     const paare = new Set(gruppen.map((g) => `${g.von}\u0000${g.nach}`));
+    const verbindung = new Map(project.connections.map((c) => [c.id, c]));
+    const farbeVon = (id) => zweckFarbe(project, verbindung.get(id)?.zweck);
+    // Pfeilspitzen erben die Linienfarbe nicht – je verwendeter Farbe ein eigener Marker.
+    const spitzen = new Set();
+    const wahl = anordnungsWahl(project);
+    const eckig = wahl.linien === 'eckig';
+    const lage = project.devices.map((d) => { const q = geraetRechteck(d); return `${q.x},${q.y},${q.w},${q.h}`; }).join(';');
+    if (eckig && !verschoben && wege.lage !== lage) wege = { lage, karte: new Map() };
+    const hindernisse = eckig ? [...rechtecke.values()] : [];
+    const linie = (a, b, versatz, g) => {
+      if (eckig) {
+        if (verschoben && (g.von === verschoben.id || g.nach === verschoben.id)) return eckigePunkte(a, b, versatz);
+        const schluessel = `${g.von}>${g.nach}>${versatz}`;
+        if (!wege.karte.has(schluessel) || (!verschoben && wege.lage !== lage)) wege.karte.set(schluessel, umgehePunkte(a, b, hindernisse, versatz));
+        return wege.karte.get(schluessel);
+      }
+      const k = kantenPunkte(a, b, versatz);
+      return { punkte: [[k.x1, k.y1], [k.x2, k.y2]], lx: k.lx, ly: k.ly };
+    };
 
-    svg.querySelector('.kanten').innerHTML = gruppen.filter((g) => rechtecke.has(g.von) && rechtecke.has(g.nach)).map((g) => {
-      const versatz = paare.has(`${g.nach}\u0000${g.von}`) ? GEGENVERSATZ : 0;
-      const k = kantenPunkte(rechtecke.get(g.von), rechtecke.get(g.nach), versatz);
+    const sichtbar = gruppen.filter((g) => rechtecke.has(g.von) && rechtecke.has(g.nach));
+    let verlaeufe = sichtbar.map((g) => linie(rechtecke.get(g.von), rechtecke.get(g.nach), paare.has(`${g.nach}\u0000${g.von}`) ? GEGENVERSATZ : 0, g));
+    if (eckig && wahl.auffaechern) verlaeufe = faechereAuf(verlaeufe);
+    // Beschriftungen gemeinsam platzieren: keine Überlappung untereinander und mit Geräten.
+    const breiteVon = (g) => g.label.length * 6.6 + 8;
+    // Während eines Zugs bleiben die Schilder an ihrer einfachen Stelle (flüssiges Ziehen);
+    // sonst wird nur neu gerechnet, wenn sich Linien, Texte oder Geräte geändert haben.
+    let plaetze;
+    if (verschoben) plaetze = verlaeufe.map((v) => ({ lx: v.lx, ly: v.ly }));
+    else {
+      const schluessel = JSON.stringify([verlaeufe.map((v) => [v.punkte, v.lx, v.ly]), sichtbar.map((g) => g.label), lage]);
+      if (schilderCache.schluessel !== schluessel) {
+        schilderCache = { schluessel, plaetze: platziereBeschriftungen(verlaeufe, sichtbar.map((g) => ({ breite: breiteVon(g), hoehe: 18 })), [...rechtecke.values()]) };
+      }
+      plaetze = schilderCache.plaetze;
+    }
+    const kanten = sichtbar.map((g, nr) => {
+      const k = { ...verlaeufe[nr], ...plaetze[nr] };
+      const punkte = k.punkte.map((p) => p.join(',')).join(' ');
       const breite = g.label.length * 6.6 + 8;
       const aus = auswahl?.art === 'connection' && g.ids.includes(auswahl.id);
       // Jeder Port ist ein eigenes tspan mit der Verbindungs-ID: Klick wählt genau diese
       // Verbindung (bei mehreren Ports an einem Pfeil), Doppelklick bearbeitet sie.
-      const teile = g.teile.map((t) => `<tspan class="teil${aus && auswahl.id === t.id ? ' ausgewaehlt' : ''}" data-connection="${esc(t.id)}">${esc(t.text)}</tspan>`).join(', ');
-      return `<g class="kante${aus ? ' ausgewaehlt' : ''}" data-gruppe="${esc(g.ids[0])}" data-ids="${esc(g.ids.join(' '))}">
-        <line class="treffer" x1="${k.x1}" y1="${k.y1}" x2="${k.x2}" y2="${k.y2}"/>
-        <line class="strich" x1="${k.x1}" y1="${k.y1}" x2="${k.x2}" y2="${k.y2}" marker-end="url(#pfeil)"/>
+      // Farbe des Pfeils: die gemeinsame Zweck-Farbe; bei gemischten Zwecken neutral, dann
+      // trägt jeder Port seine eigene Farbe.
+      const farben = new Set(g.ids.map(farbeVon));
+      const farbe = farben.size === 1 ? [...farben][0] : null;
+      if (farbe) spitzen.add(farbe);
+      const teile = g.teile.map((t) => {
+        const f = farbe ? null : farbeVon(t.id);
+        return `<tspan class="teil${aus && auswahl.id === t.id ? ' ausgewaehlt' : ''}" data-connection="${esc(t.id)}"${f ? ` fill="${f}"` : ''}>${esc(t.text)}</tspan>`;
+      }).join(', ');
+      return `<g class="kante${aus ? ' ausgewaehlt' : ''}" data-gruppe="${esc(g.ids[0])}" data-ids="${esc(g.ids.join(' '))}"${farbe ? ` style="--farbe:${farbe}"` : ''}>
+        <polyline class="treffer" points="${punkte}"/>
+        <polyline class="strich" points="${punkte}" marker-end="url(#${farbe ? spitzeId(farbe) : 'pfeil'})"/>
         <rect class="label-hg" x="${k.lx - breite / 2}" y="${k.ly - 9}" width="${breite}" height="18" rx="3"/>
         <text class="label" x="${k.lx}" y="${k.ly + 4}" text-anchor="middle">${teile}${esc(g.suffix)}</text></g>`;
     }).join('');
+    svg.querySelector('.kanten').innerHTML = `<defs>${[...spitzen].map((f) => `<marker id="${spitzeId(f)}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="${f}"/></marker>`).join('')}</defs>${kanten}`;
+    zeigeLegende(project);
+    // Gruppenrahmen hinter Pfeilen und Geräten; folgen auch einem Gerät, das gerade gezogen wird.
+    svg.querySelector('.rahmen').innerHTML = gruppenRahmen({ ...project, devices }).map((r) => `<g class="gruppe-rahmen"${r.farbe ? ` style="--farbe:${r.farbe}"` : ''}>
+      <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="8"/><text x="${r.x + 10}" y="${r.y + 15}">${esc(r.gruppe)}</text></g>`).join('');
 
     svg.querySelector('.geraete').innerHTML = devices.map((d) => {
       const r = rechtecke.get(d.id);
       const aus = auswahl?.art === 'device' && auswahl.id === d.id;
-      const zeilen = geraetZeilen(d).map((t, i) => `<text class="${i ? 'zeile' : 'name'}" x="${r.x + 10}" y="${r.y + 22 + i * 16}">${esc(t)}</text>`).join('');
+      // Mit Symbol links oben rücken die Textzeilen ein.
+      const symbol = symbolSvg(d.symbol, r.x + 8, r.y + 8, SYMBOL_GROESSE);
+      const layout = geraetLayout(d);
+      const tx = r.x + (symbol ? layout.einzug : 10);
+      const zeilen = layout.zeilen.map((z, i) => `<text class="${z.art}" x="${tx}" y="${r.y + 22 + i * 16}">${esc(z.text)}</text>`).join('');
       return `<g class="geraet${aus ? ' ausgewaehlt' : ''}" data-device="${esc(d.id)}">
-        <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="5"/>${zeilen}
+        <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="5"/>${symbol}${zeilen}
         <circle data-anschluss="1" cx="${r.x + r.w}" cy="${r.y + r.h / 2}" r="6"><title>Ziehen = Verbindung</title></circle></g>`;
     }).join('');
   };
+
+  // Legende: verwendete Zwecke mit Farbfeld; nur neu bauen, wenn sich etwas geändert hat,
+  // sonst schlösse sich ein offener Farbwähler bei jedem Neuzeichnen.
+  const legende = el.querySelector('.legende');
+  let letzteLegende = '';
+  const zeigeLegende = (project) => {
+    const eintraege = zweckListe(project).map((z) => [z, zweckFarbe(project, z) ?? '#57606a']);
+    const schluessel = JSON.stringify(eintraege);
+    if (schluessel === letzteLegende) return;
+    letzteLegende = schluessel;
+    legende.hidden = !eintraege.length;
+    legende.innerHTML = `<h3>${T.legende}</h3>${eintraege.map(([z, f]) => `<label title="${esc(T.farbeAendern(z))}">
+      <input type="color" value="${f}" data-zweck="${esc(z)}"> ${esc(z)}</label>`).join('')}`;
+  };
+  legende.addEventListener('change', (e) => {
+    const z = e.target.dataset?.zweck;
+    if (z === undefined) return;
+    const r = store.apply((p) => setzeZweckFarbe(p, z, e.target.value));
+    if (r.error) zeigeFehler(r.error);
+  });
+  legende.addEventListener('keydown', (e) => e.stopPropagation());
 
   const treffer = (punkt, ausser) => store.get().project.devices.find((d) => {
     if (d.id === ausser) return false;
@@ -243,8 +330,22 @@ export function mountCanvas(el, store) {
     legeGeraetAn(store, typ, { x: raster(p.x - GERAET_BREITE / 2), y: raster(p.y - 20) });
   });
 
+  // Ansicht so zoomen/verschieben, dass alle Geräte sichtbar sind (höchstens 100 %).
+  const einpassen = () => {
+    const r = belegteRechtecke(store.get().project);
+    const breite = svg.clientWidth; const hoehe = svg.clientHeight;
+    if (!r.length || !breite || !hoehe) return;
+    const x0 = Math.min(...r.map((q) => q.x)) - 30; const y0 = Math.min(...r.map((q) => q.y)) - 30;
+    const x1 = Math.max(...r.map((q) => q.x + q.w)) + 30; const y1 = Math.max(...r.map((q) => q.y + q.h)) + 30;
+    const k = Math.max(0.2, Math.min(1, breite / (x1 - x0), hoehe / (y1 - y0)));
+    ansicht.k = k;
+    ansicht.x = (breite - (x1 - x0) * k) / 2 - x0 * k;
+    ansicht.y = (hoehe - (y1 - y0) * k) / 2 - y0 * k;
+    setzeAnsicht();
+  };
+
   setzeAnsicht();
   store.subscribe(zeichne);
   zeichne();
-  return { svgElement: () => svg };
+  return { svgElement: () => svg, einpassen };
 }
