@@ -55,3 +55,42 @@ export function kantenPunkte(a, b, versatz = 0) {
   const x2 = r(bx + ox - dx * tb); const y2 = r(by + oy - dy * tb);
   return { x1, y1, x2, y2, lx: r((x1 + x2) / 2), ly: r((y1 + y2) / 2) };
 }
+
+// Rechtwinklige Linie (nur waagerechte und senkrechte Stücke) von Rand zu Rand.
+// Liegen die Kästen nebeneinander, geht sie seitlich heraus, knickt in der Mitte der Lücke
+// senkrecht ab und läuft waagerecht ins Ziel (höchstens zwei Ecken); überlappen sich die
+// Kästen in der Höhe genug, bleibt es eine gerade waagerechte Linie. Übereinander genauso,
+// um 90° gedreht. versatz trennt A→B und B→A wie bei kantenPunkte. Überlappen sich die
+// Kästen selbst, gibt es keine sinnvolle Lücke – dann die gerade Linie.
+// Ergebnis: {punkte: [[x, y], …], lx, ly} – Beschriftung mitten auf dem Mittelstück.
+const MIN_UEBERLAPPUNG = 16;
+export function eckigePunkte(a, b, versatz = 0) {
+  const r = (z) => Math.round(z * 100) / 100;
+  const lueckeX = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
+  const lueckeY = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
+  if (lueckeX <= 0 && lueckeY <= 0) {
+    const k = kantenPunkte(a, b, versatz);
+    return { punkte: [[k.x1, k.y1], [k.x2, k.y2]], lx: k.lx, ly: k.ly };
+  }
+  const waagerecht = lueckeX >= lueckeY;
+  // Achsen tauschen, damit beide Fälle dieselbe Rechnung nutzen: h = Laufrichtung, q = quer.
+  const h = waagerecht ? (q) => ({ p: q.x, l: q.w, qp: q.y, ql: q.h }) : (q) => ({ p: q.y, l: q.h, qp: q.x, ql: q.w });
+  const A = h(a); const B = h(b);
+  const richtung = B.p + B.l / 2 >= A.p + A.l / 2 ? 1 : -1;
+  const o = (waagerecht ? richtung : -richtung) * versatz; // „links von der Fahrtrichtung“
+  const p1 = richtung > 0 ? A.p + A.l : A.p;
+  const p2 = richtung > 0 ? B.p : B.p + B.l;
+  const von = Math.max(A.qp, B.qp); const bis = Math.min(A.qp + A.ql, B.qp + B.ql);
+  let roh;
+  if (bis - von >= MIN_UEBERLAPPUNG + 2 * Math.abs(versatz)) {
+    const q = (von + bis) / 2 + o;
+    roh = [[p1, q], [p2, q]];
+  } else {
+    const q1 = A.qp + A.ql / 2 + o; const q2 = B.qp + B.ql / 2 + o;
+    const mitte = (p1 + p2) / 2 + o; // Gegenrichtung knickt auf der anderen Seite ab
+    roh = [[p1, q1], [mitte, q1], [mitte, q2], [p2, q2]];
+  }
+  const punkte = roh.map(([p, q]) => (waagerecht ? [r(p), r(q)] : [r(q), r(p)]));
+  const m = punkte.length === 2 ? [punkte[0], punkte[1]] : [punkte[1], punkte[2]];
+  return { punkte, lx: r((m[0][0] + m[1][0]) / 2), ly: r((m[0][1] + m[1][1]) / 2) };
+}

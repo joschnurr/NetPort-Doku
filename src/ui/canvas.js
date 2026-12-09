@@ -6,8 +6,8 @@ import { T, esc } from './texte.js';
 import { updateDevice } from '../core/model.js';
 import { zweckFarbe, zweckListe, setzeZweckFarbe } from '../core/zwecke.js';
 import { symbolSvg } from '../core/symbole.js';
-import { geraetRechteck, geraetZeilen, gruppiereVerbindungen, kantenPunkte, GERAET_BREITE } from '../core/geometry.js';
-import { gruppenRahmen, belegteRechtecke } from '../core/anordnung.js';
+import { geraetRechteck, geraetZeilen, gruppiereVerbindungen, kantenPunkte, eckigePunkte, GERAET_BREITE } from '../core/geometry.js';
+import { gruppenRahmen, belegteRechtecke, anordnungsWahl } from '../core/anordnung.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler } from './dialogs.js';
 
@@ -47,10 +47,17 @@ export function mountCanvas(el, store) {
     const farbeVon = (id) => zweckFarbe(project, verbindung.get(id)?.zweck);
     // Pfeilspitzen erben die Linienfarbe nicht – je verwendeter Farbe ein eigener Marker.
     const spitzen = new Set();
+    const eckig = anordnungsWahl(project).linien === 'eckig';
+    const linie = (a, b, versatz) => {
+      if (eckig) return eckigePunkte(a, b, versatz);
+      const k = kantenPunkte(a, b, versatz);
+      return { punkte: [[k.x1, k.y1], [k.x2, k.y2]], lx: k.lx, ly: k.ly };
+    };
 
     const kanten = gruppen.filter((g) => rechtecke.has(g.von) && rechtecke.has(g.nach)).map((g) => {
       const versatz = paare.has(`${g.nach}\u0000${g.von}`) ? GEGENVERSATZ : 0;
-      const k = kantenPunkte(rechtecke.get(g.von), rechtecke.get(g.nach), versatz);
+      const k = linie(rechtecke.get(g.von), rechtecke.get(g.nach), versatz);
+      const punkte = k.punkte.map((p) => p.join(',')).join(' ');
       const breite = g.label.length * 6.6 + 8;
       const aus = auswahl?.art === 'connection' && g.ids.includes(auswahl.id);
       // Jeder Port ist ein eigenes tspan mit der Verbindungs-ID: Klick wählt genau diese
@@ -65,8 +72,8 @@ export function mountCanvas(el, store) {
         return `<tspan class="teil${aus && auswahl.id === t.id ? ' ausgewaehlt' : ''}" data-connection="${esc(t.id)}"${f ? ` fill="${f}"` : ''}>${esc(t.text)}</tspan>`;
       }).join(', ');
       return `<g class="kante${aus ? ' ausgewaehlt' : ''}" data-gruppe="${esc(g.ids[0])}" data-ids="${esc(g.ids.join(' '))}"${farbe ? ` style="--farbe:${farbe}"` : ''}>
-        <line class="treffer" x1="${k.x1}" y1="${k.y1}" x2="${k.x2}" y2="${k.y2}"/>
-        <line class="strich" x1="${k.x1}" y1="${k.y1}" x2="${k.x2}" y2="${k.y2}" marker-end="url(#${farbe ? spitzeId(farbe) : 'pfeil'})"/>
+        <polyline class="treffer" points="${punkte}"/>
+        <polyline class="strich" points="${punkte}" marker-end="url(#${farbe ? spitzeId(farbe) : 'pfeil'})"/>
         <rect class="label-hg" x="${k.lx - breite / 2}" y="${k.ly - 9}" width="${breite}" height="18" rx="3"/>
         <text class="label" x="${k.lx}" y="${k.ly + 4}" text-anchor="middle">${teile}${esc(g.suffix)}</text></g>`;
     }).join('');

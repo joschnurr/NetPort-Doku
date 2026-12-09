@@ -15,7 +15,7 @@ text { font-family: "Segoe UI", system-ui, sans-serif; }
 .geraet text.name { font-size: 13px; font-weight: 600; fill: #1d2125; }
 .geraet .symbol { stroke: #57606a; }
 .geraet circle, .vorschau, .treffer { display: none; }
-.kante .strich { stroke: var(--farbe, #57606a); stroke-width: 1.6; fill: none; }
+.kante .strich { stroke: var(--farbe, #57606a); stroke-width: 1.6; fill: none; stroke-linejoin: round; }
 .spitze { fill: #57606a; }
 .kante .label-hg { fill: #fff; stroke: var(--farbe, #d0d7de); }
 .kante .label { font-size: 11px; fill: #1d2125; }

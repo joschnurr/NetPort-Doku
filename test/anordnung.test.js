@@ -67,7 +67,7 @@ test('Oberfläche: Anordnen-Menü ordnet an, Strg+Z stellt die vorige Anordnung 
   const lage = () => [...s.w.document.querySelectorAll('#blatt .geraet rect')].map((r) => `${r.getAttribute('x')},${r.getAttribute('y')}`).join(' ');
   const vorher = lage();
   s.klick(s.$('.kopf [data-aktion="anordnen"]'));
-  assert.equal(s.w.document.querySelectorAll('.menue [data-menue]').length, 11);
+  assert.equal(s.w.document.querySelectorAll('.menue [data-menue]').length, 12);
   assert.ok(s.$('.menue [data-menue="gruppe-keine"]').classList.contains('aktiv'));
   s.klick(s.$('.menue [data-menue="fluss-ob"]'));
   assert.notEqual(lage(), vorher);
@@ -107,7 +107,7 @@ for (const [art] of ANORDNUNGEN) {
       const neu = waehleAnordnung(p, { art, gruppe });
       const r = neu.devices.map(geraetRechteck);
       for (let i = 0; i < r.length; i += 1) for (let j = i + 1; j < r.length; j += 1) assert.ok(!ueberlappen(r[i], r[j]), `${neu.devices[i].name} / ${neu.devices[j].name}`);
-      assert.deepEqual(neu.anordnung, { art, gruppe, reihenfolge: { zone: [], zweck: [] }, rahmen: false, gruppenAbstand: 80, rahmenRand: 14 });
+      assert.deepEqual(neu.anordnung, { art, gruppe, reihenfolge: { zone: [], zweck: [] }, rahmen: false, linien: 'gerade', gruppenAbstand: 80, rahmenRand: 14 });
       assert.equal(waehleAnordnung(neu, {}), neu);
     });
   }
@@ -134,10 +134,10 @@ test('Spalten nach Zone mit eigener Reihenfolge; Wahl wird gespeichert und wiede
   const x = (n) => neu.devices.find((d) => d.id === id[n]).x;
   assert.ok(x('Router') < x('Server') && x('Server') < x('SPS 1') && x('SPS 1') < x('Internet'));
   const gelesen = parseProject(serializeProject(neu)).project;
-  assert.deepEqual(anordnungsWahl(gelesen), { art: 'spalten', gruppe: 'zone', reihenfolge: { zone: ['DMZ', 'Büro'], zweck: [] }, rahmen: false, gruppenAbstand: 80, rahmenRand: 14 });
+  assert.deepEqual(anordnungsWahl(gelesen), { art: 'spalten', gruppe: 'zone', reihenfolge: { zone: ['DMZ', 'Büro'], zweck: [] }, rahmen: false, linien: 'gerade', gruppenAbstand: 80, rahmenRand: 14 });
   const kaputt = JSON.parse(serializeProject(neu));
   kaputt.anordnung = { art: 'quer', gruppe: 7, reihenfolge: { zone: 'x', zweck: [1, 'A', 'A'] } };
-  assert.deepEqual(parseProject(JSON.stringify(kaputt)).project.anordnung, { art: 'fluss-lr', gruppe: 'keine', reihenfolge: { zone: [], zweck: ['A'] }, rahmen: false, gruppenAbstand: 80, rahmenRand: 14 });
+  assert.deepEqual(parseProject(JSON.stringify(kaputt)).project.anordnung, { art: 'fluss-lr', gruppe: 'keine', reihenfolge: { zone: [], zweck: ['A'] }, rahmen: false, linien: 'gerade', gruppenAbstand: 80, rahmenRand: 14 });
   delete kaputt.anordnung;
   assert.equal('anordnung' in parseProject(JSON.stringify(kaputt)).project, false);
 });
@@ -276,4 +276,27 @@ test('Oberfläche: Abstände im Gruppen-Dialog setzen, ungültige Eingabe bleibt
   dlg = s.$('.dialog');
   assert.equal(dlg.querySelector('[name="gruppenAbstand"]').value, '180');
   assert.equal(dlg.querySelector('[name="rahmenRand"]').value, '14');
+});
+
+test('Oberfläche: rechtwinklige Linien ein- und ausschalten, gespeichert in der Anlage', async () => {
+  const s = await ladeSeite();
+  for (const t of ['Router', 'Server']) s.klick(s.$(`[data-typ="${t}"]`));
+  const ids = s.$$('li[data-device]').map((li) => li.dataset.device);
+  const zeile = s.$('[data-rolle="neue-verbindung"]');
+  s.setze(zeile.querySelector('[name="von"]'), ids[0]);
+  s.setze(zeile.querySelector('[name="nach"]'), ids[1]);
+  s.setze(zeile.querySelector('[name="port"]'), '443');
+  s.klick(zeile.querySelector('[data-aktion="verbindung-hinzufuegen"]'));
+  const menue = (k) => { s.klick(s.$('.kopf [data-aktion="anordnen"]')); s.klick(s.$(`.menue [data-menue="${k}"]`)); };
+  menue('fluss-ob'); // übereinander, seitlich etwas versetzt ist hier egal – die Linie hat 2 oder 4 Punkte
+  const punkte = () => s.$('#blatt .kante .strich').getAttribute('points').split(' ').map((p) => p.split(',').map(Number));
+  assert.equal(punkte().length, 2);
+  menue('linien');
+  const eckig = punkte();
+  assert.ok(eckig.slice(1).every(([x, y], i) => x === eckig[i][0] || y === eckig[i][1]), JSON.stringify(eckig));
+  s.klick(s.$('.kopf [data-aktion="anordnen"]'));
+  assert.ok(s.$('.menue [data-menue="linien"]').classList.contains('aktiv'));
+  s.klick(s.$('.menue [data-menue="linien"]'));
+  s.taste('z', { ctrlKey: true });
+  assert.ok(punkte().slice(1).every(([x, y], i) => x === punkte()[i][0] || y === punkte()[i][1]), 'Strg+Z → wieder rechtwinklig');
 });

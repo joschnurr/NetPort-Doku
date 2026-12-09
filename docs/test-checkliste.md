@@ -112,3 +112,11 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 9. Ausschalten → Rahmen weg, Geräte bleiben stehen; Strg+Z schaltet wieder ein. Speichern/Öffnen behält die Einstellung.
 10. „Gruppen: Reihenfolge und Abstände …“: „Abstand zwischen Gruppen“ auf 200 → Gruppen rücken weiter auseinander; „Abstand Gerät – Rahmen“ auf 40 → Rahmen weiter um die Geräte; 5 oder 999 eingeben → Fehlermeldung im Dialog. Speichern/Öffnen behält die Werte.
 11. Pool → „Standardpool“: 18 Typen, u. a. KASTO Genucenter, Oracel DB (Symbol Datenbank), KASTO Dialog WPF (nur Ausgangsports), Operator; Server mit 3389, 445, 6001, 6201, 8081.
+
+## Rechtwinklige Linien
+
+1. Anordnen → „Rechtwinklige Linien (mit Ecken)“ (Häkchen): Pfeile laufen nur waagerecht/senkrecht; liegen Geräte schräg zueinander, knickt die Linie in der Mitte der Lücke ab (höchstens zwei Ecken); auf gleicher Höhe bleibt sie gerade.
+2. A→B und B→A: beide Linien laufen getrennt nebeneinander, auch durch die Ecken.
+3. Pfeilspitze zeigt ins Ziel, Beschriftung sitzt auf dem Mittelstück; Klick auf Linie/Port wählt wie gewohnt.
+4. Gerät ziehen → Linie wird laufend neu geführt. Datenfluss links → rechts mit eckigen Linien: Knicke liegen zwischen den Spalten.
+5. PNG und Druckansicht zeigen die eckigen Linien; Ausschalten → wieder gerade; Speichern/Öffnen behält die Einstellung.

@@ -4,7 +4,7 @@ export const T = {
   anlage: 'Anlage', kunde: 'Kunde', bearbeiter: 'Bearbeiter', datum: 'Datum',
   anordnen: 'Anordnen', einpassen: 'Ansicht einpassen (alle Geräte zeigen)', keineGeraeteAnordnen: 'Noch keine Geräte zum Anordnen.',
   angeordnet: 'Neu angeordnet – Strg+Z stellt die vorige Anordnung wieder her.',
-  gruppenReihenfolge: 'Gruppen: Reihenfolge und Abstände …', gruppenRahmen: 'Rahmen um Gruppen anzeigen',
+  gruppenReihenfolge: 'Gruppen: Reihenfolge und Abstände …', gruppenRahmen: 'Rahmen um Gruppen anzeigen', linienEckig: 'Rechtwinklige Linien (mit Ecken)',
   gruppenAbstand: 'Abstand zwischen Gruppen (px)', rahmenRand: 'Abstand Gerät – Rahmen (px)',
   abstaendeHinweis: 'Mit Rahmen wird der Gruppenabstand bei Bedarf vergrößert, damit sich die Rahmen nicht berühren.',
   abstandFehler: (feld, min, max) => `${feld}: bitte eine ganze Zahl von ${min} bis ${max}.`,

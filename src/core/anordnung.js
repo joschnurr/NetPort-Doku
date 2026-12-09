@@ -49,6 +49,7 @@ export function anordnungsWahl(project) {
     gruppe: GRUPPIERUNGEN.some(([k]) => k === a.gruppe) ? a.gruppe : 'keine',
     reihenfolge: { zone: textListe(a.reihenfolge?.zone), zweck: textListe(a.reihenfolge?.zweck) },
     rahmen: a.rahmen === true,
+    linien: a.linien === 'eckig' ? 'eckig' : 'gerade',
     gruppenAbstand: abstand(a.gruppenAbstand, 'gruppenAbstand'),
     rahmenRand: abstand(a.rahmenRand, 'rahmenRand'),
   };
@@ -266,4 +267,11 @@ export function setzeGruppenRahmen(project, an) {
   const wahl = anordnungsWahl(project);
   if (wahl.rahmen === an && project.anordnung) return project;
   return { ...project, anordnung: { ...wahl, rahmen: an } };
+}
+
+// Linienführung der Pfeile: 'gerade' (auch schräg) oder 'eckig' (rechtwinklig mit Ecken).
+export function setzeLinien(project, linien) {
+  const wahl = anordnungsWahl(project);
+  if (wahl.linien === linien && project.anordnung) return project;
+  return { ...project, anordnung: { ...wahl, linien } };
 }
