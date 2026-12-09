@@ -1,0 +1,56 @@
+// Gerätesymbole: ein eingebauter Satz schlichter Strichsymbole (24×24, nur Linien – Farbe
+// kommt vom Thema) und eigene Bilder als data:-URL. Ein Symbol ist ein String: Schlüssel
+// eines eingebauten Symbols, eine data:image-URL oder '' (keins). Rein und ohne DOM.
+
+export const SYMBOLE = {
+  server: { name: 'Server', svg: '<rect x="4" y="3" width="16" height="7" rx="1"/><rect x="4" y="14" width="16" height="7" rx="1"/><path d="M8 6.5h.01M8 17.5h.01M12 6.5h4M12 17.5h4"/>' },
+  sps: { name: 'SPS / Steuerung', svg: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 5v14M11 9h6M11 12h6M11 15h6"/>' },
+  panel: { name: 'Bedienpanel', svg: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="6" y="6" width="12" height="8"/><path d="M7 17.5h2M11 17.5h2M15 17.5h2"/>' },
+  pc: { name: 'PC / Arbeitsplatz', svg: '<rect x="2" y="3" width="20" height="13" rx="1"/><path d="M8 21h8M12 16v5"/>' },
+  router: { name: 'Router', svg: '<rect x="2" y="13" width="20" height="7" rx="1"/><path d="M6 16.5h.01M10 16.5h.01M7 13 5 6M17 13l2-7"/>' },
+  switch: { name: 'Switch', svg: '<rect x="2" y="8" width="20" height="8" rx="1"/><path d="M5 12h1M8 12h1M11 12h1M14 12h1M17 12h2"/>' },
+  firewall: { name: 'Firewall', svg: '<rect x="3" y="4" width="18" height="16"/><path d="M3 9.3h18M3 14.6h18M9 4v5.3M15 9.3v5.3M9 14.6V20"/>' },
+  fernwartung: { name: 'Fernwartung / VPN', svg: '<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2"/>' },
+  kamera: { name: 'Kamera', svg: '<rect x="2" y="7" width="14" height="10" rx="1"/><path d="m16 10 6-3v10l-6-3"/>' },
+  sensor: { name: 'Sensor / E/A', svg: '<circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/>' },
+  cloud: { name: 'Internet / extern', svg: '<path d="M7 19h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 4.7 4.7 0 0 0 7 19z"/>' },
+  sonstiges: { name: 'Sonstiges', svg: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9.5 9.5a2.5 2.5 0 1 1 2.5 2.5v1.5M12 17h.01"/>' },
+};
+
+export const BILD_MAX = 150_000; // Zeichen der data:-URL – hält Pool- und Projektdateien klein
+const BILD = /^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/]+=*$/;
+
+export const istBild = (s) => typeof s === 'string' && s.length <= BILD_MAX && BILD.test(s);
+export const istSymbol = (s) => s === '' || Object.hasOwn(SYMBOLE, s) || istBild(s);
+export const normalisiereSymbol = (s) => (istSymbol(s) ? s : '');
+
+// Für Typen ohne Symbol (AutoRules, alte Pools): anhand des Namens raten.
+const RATEN = [
+  [/internet|extern|cloud|wan/i, 'cloud'],
+  [/firewall|fw\b/i, 'firewall'],
+  [/router|gateway/i, 'router'],
+  [/switch/i, 'switch'],
+  [/genubox|vpn|fernwart|remote|ewon|tosibox/i, 'fernwartung'],
+  [/cam|kamera/i, 'kamera'],
+  [/server|nas\b/i, 'server'],
+  [/terminal|panel|hmi|wall|touch|bedien/i, 'panel'],
+  [/\b(i?pc|client|laptop|arbeitsplatz)\b/i, 'pc'],
+  [/sensor|i\/o|e\/a|io-?link|pnoz/i, 'sensor'],
+  [/sps|plc|control|steuer|s7|tia/i, 'sps'],
+];
+export function rateSymbol(name) {
+  return RATEN.find(([muster]) => muster.test(String(name ?? '')))?.[1] ?? 'sonstiges';
+}
+
+// SVG-Markup eines Symbols an Position (x, y) mit Kantenlänge g – für Blatt, Liste und Bild.
+// Eigene Bilder als <image>: im Bild-Kontext führen Browser kein Skript aus SVG-Dateien aus.
+export function symbolSvg(symbol, x, y, g) {
+  if (Object.hasOwn(SYMBOLE, symbol)) {
+    return `<svg class="symbol" x="${x}" y="${y}" width="${g}" height="${g}" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${SYMBOLE[symbol].svg}</svg>`;
+  }
+  if (istBild(symbol)) return `<image class="symbol-bild" x="${x}" y="${y}" width="${g}" height="${g}" preserveAspectRatio="xMidYMid meet" href="${symbol}"/>`;
+  return '';
+}
+
+// Kleines eigenständiges Symbol für HTML (Liste, Tabelle, Auswahl).
+export const symbolIcon = (symbol, g = 18) => (symbol ? `<svg class="icon" width="${g}" height="${g}" viewBox="0 0 ${g} ${g}" aria-hidden="true">${symbolSvg(symbol, 0, 0, g)}</svg>` : '');

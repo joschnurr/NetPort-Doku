@@ -45,7 +45,7 @@ export function mountTable(el, store) {
     const { project, auswahl } = store.get();
     const g = geraeteMap();
     const pfeil = (key) => (sortierung?.key === key ? (sortierung.richtung > 0 ? ' ▲' : ' ▼') : '');
-    el.innerHTML = `<h2>${T.verbindungen}</h2><datalist id="zwecke-liste"></datalist>
+    el.innerHTML = `<datalist id="zwecke-liste"></datalist>
       ${project.devices.map((d) => `<datalist id="ports-${esc(d.id)}">${d.ports.map((p) => `<option value="${p.port}" label="${esc(`${p.protokoll} ${p.bezeichnung}`.trim())}">`).join('')}</datalist>`).join('')}
       <table class="verbindungen"><thead><tr>${SPALTEN.map(([k, l]) => `<th data-sort="${k}">${l}${pfeil(k)}</th>`).join('')}<th></th></tr></thead>
       <tbody>${sortiert().map((c) => zeile(c, g, auswahl)).join('')}</tbody>

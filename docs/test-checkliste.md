@@ -74,3 +74,16 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 7. Zwei Ports mit verschiedenem Zweck am selben Pfeil → Linie grau, Portnummern in ihrer jeweiligen Farbe.
 8. Ausgewählter Pfeil ist trotz Farbe deutlich als ausgewählt erkennbar (blau, dicker).
 9. PNG und Druckansicht zeigen die Farben und unter dem Bild eine Legende der Zwecke.
+
+## Geräteliste, Gerätetabelle, Symbole
+
+1. Pool-Typen und Geräte zeigen ein Symbol; auf dem Blatt steht es links oben im Kasten, der Text rückt ein und bleibt im Kasten.
+2. Liste links: ⧉ legt „SPS 2“ versetzt daneben an (ohne IP, ohne Verbindungen); × löscht sofort, Strg+Z holt das Gerät samt Verbindungen zurück.
+3. Doppelklick auf den Gerätenamen links → Eingabefeld; Enter übernimmt, Esc bricht ab, Klick daneben übernimmt. Doppelklick neben den Namen → Gerätedialog.
+4. Pool: ⧉ an einem Typ legt „<Typ> (Kopie)“ direkt darunter an.
+5. Reiter „Geräte“ unter dem Blatt: Name/Typ/IP/Zone/Bemerkung direkt ändern, mit Tab durch die Felder ohne Fokusverlust; Spaltenkopf sortiert; leerer Name wird abgelehnt; „Gerät hinzufügen“ mit gewähltem Typ; ⧉/×/✎ je Zeile.
+6. Gerätedialog: Symbol anklicken (blauer Rahmen) → OK → Blatt, Liste und Tabelle zeigen das neue Symbol.
+7. „Eigenes Bild …“: ein großes Foto (JPG, mehrere MB) → wird klein übernommen; ein SVG-Logo → scharf; eine Textdatei → Fehlermeldung im Dialog.
+8. „Als Gerätetyp speichern“ mit neuem Namen im Feld „Typ“ → Typ erscheint im Pool; mit vorhandenem Namen → Rückfrage vor dem Überschreiben.
+9. Speichern/Öffnen und Pool speichern/laden → Symbole (auch eigene Bilder) bleiben; PNG und Druck zeigen die Symbole.
+10. Im Dunkelmodus: Symbole hell auf dunklem Kasten, Symbolauswahl und Reiter gut erkennbar.

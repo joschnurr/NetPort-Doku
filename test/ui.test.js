@@ -235,3 +235,97 @@ test('Hell/Dunkel „wie das System“ folgt prefers-color-scheme', async () => 
   });
   assert.equal(s.w.document.documentElement.dataset.thema, 'dunkel');
 });
+
+const geraeteNamen = (s) => s.$$('li[data-device] .name').map((n) => n.textContent);
+
+test('Liste links: Duplizieren und Löschen am Eintrag, Strg+Z holt das Gerät zurück', async () => {
+  const s = await mitZweiGeraeten();
+  s.klick(s.$(`li[data-device="${geraetId(s, 'SPS')}"] [data-aktion="duplizieren"]`));
+  assert.deepEqual(geraeteNamen(s), ['Server', 'SPS', 'SPS 2']);
+  assert.equal(s.$('li.ausgewaehlt .name').textContent, 'SPS 2');
+  s.klick(s.$(`li[data-device="${geraetId(s, 'Server')}"] [data-aktion="loeschen"]`));
+  assert.deepEqual(geraeteNamen(s), ['SPS', 'SPS 2']);
+  s.taste('z', { ctrlKey: true });
+  assert.deepEqual(geraeteNamen(s), ['Server', 'SPS', 'SPS 2']);
+});
+
+test('Liste links: Doppelklick auf den Namen benennt direkt um (Enter übernimmt, Esc bricht ab)', async () => {
+  const s = await mitZweiGeraeten();
+  const dbl = (el) => el.dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
+  dbl(s.$(`li[data-device="${geraetId(s, 'SPS')}"] .name`));
+  assert.equal(s.$('.dialog'), null);
+  const feld = s.$('#pool input.umbenennen');
+  feld.value = 'SPS Halle 1';
+  feld.dispatchEvent(new s.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  assert.deepEqual(geraeteNamen(s), ['Server', 'SPS Halle 1']);
+  assert.ok(s.$$('#blatt .geraet text.name').map((t) => t.textContent).includes('SPS Halle 1'));
+  dbl(s.$(`li[data-device="${geraetId(s, 'Server')}"] .name`));
+  const f2 = s.$('#pool input.umbenennen');
+  f2.value = 'egal';
+  f2.dispatchEvent(new s.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.deepEqual(geraeteNamen(s), ['Server', 'SPS Halle 1']);
+});
+
+test('Pool: Typ duplizieren; Typen und Geräte zeigen ihr Symbol', async () => {
+  const s = await ladeSeite();
+  s.klick(s.$('[data-aktion="typ-duplizieren"][data-name="Router"]'));
+  assert.ok(s.$('[data-typ="Router (Kopie)"]'));
+  assert.ok(s.$('[data-typ="Router"] svg.icon .symbol'));
+  s.klick(s.$('[data-typ="Router"]'));
+  assert.ok(s.$('li[data-device] svg.icon .symbol'));
+  assert.ok(s.$('#blatt .geraet .symbol'));
+  assert.notEqual(s.$('#blatt .geraet text.name').getAttribute('x'), String(Number(s.$('#blatt .geraet rect').getAttribute('x')) + 10));
+});
+
+test('Gerätedialog: Symbol wählen und „Als Gerätetyp speichern“', async () => {
+  const s = await mitZweiGeraeten();
+  s.$(`li[data-device="${geraetId(s, 'SPS')}"]`).dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
+  const dlg = s.$('.dialog');
+  assert.equal(dlg.querySelector('[name="symbol"]:checked').value, 'sps');
+  dlg.querySelector('[name="symbol"][value="kamera"]').checked = true;
+  s.setze(dlg.querySelector('[name="typ"]'), 'Neuer Typ');
+  s.klick(dlg.querySelector('[data-aktion="als-typ"]'));
+  assert.ok(s.$('[data-typ="Neuer Typ"]'));
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.equal(s.$('.dialog'), null);
+  assert.ok(s.$('#blatt .geraet .symbol path[d^="m16 10"]'));
+  s.klick(s.$('[data-typ="Neuer Typ"]'));
+  assert.equal(s.$$('#blatt .geraet .symbol path[d^="m16 10"]').length, 2);
+});
+
+test('Gerätedialog: eigenes Bild hochladen wird als Symbol übernommen', async () => {
+  const s = await ladeSeite({ vorher: (w) => { w.HTMLCanvasElement.prototype.getContext = () => null; } });
+  s.klick(s.$('[data-typ="Server"]'));
+  s.$('li[data-device]').dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
+  const dlg = s.$('.dialog');
+  const input = dlg.querySelector('.bild-laden input');
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>';
+  Object.defineProperty(input, 'files', { value: [new s.w.File([svg], 'logo.svg', { type: 'image/svg+xml' })], configurable: true });
+  input.dispatchEvent(new s.w.Event('change', { bubbles: true }));
+  for (let i = 0; i < 100 && !dlg.querySelector('[name="symbol"][value^="data:"]'); i += 1) await new Promise((r) => setTimeout(r, 10));
+  assert.match(dlg.querySelector('[name="symbol"]:checked').value, /^data:image\/svg\+xml;base64,/);
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.match(s.$('#blatt .geraet image.symbol-bild').getAttribute('href'), /^data:image\/svg\+xml;base64,/);
+});
+
+test('Gerätetabelle: Reiter, Werte in Zellen ändern, sortieren, hinzufügen, löschen', async () => {
+  const s = await mitZweiGeraeten();
+  s.klick(s.$('[data-reiter="geraete"]'));
+  assert.equal(s.$('#tab-geraete').hidden, false);
+  assert.equal(s.$('#tab-verbindungen').hidden, true);
+  const zeile = (name) => s.$$('#tab-geraete tr[data-device]').find((tr) => tr.querySelector('[name="name"]').value === name);
+  s.setze(zeile('SPS').querySelector('[name="ip"]'), ' 10.0.0.7 ');
+  assert.equal(s.$(`li[data-device="${geraetId(s, 'SPS')}"] .ip`).textContent, '10.0.0.7');
+  s.setze(zeile('Server').querySelector('[name="name"]'), '');
+  assert.ok(geraeteNamen(s).includes('Server'));
+  s.klick(s.$('#tab-geraete th[data-sort="name"]'));
+  s.klick(s.$('#tab-geraete th[data-sort="name"]'));
+  assert.deepEqual(s.$$('#tab-geraete tbody [name="name"]').map((f) => f.value), ['SPS', 'Server']);
+  s.setze(s.$('#tab-geraete [name="neuer-typ"]'), 'Webcam');
+  s.klick(s.$('#tab-geraete [data-aktion="geraet-hinzufuegen"]'));
+  assert.equal(s.$$('#tab-geraete tr[data-device]').length, 3);
+  s.klick(zeile('Webcam').querySelector('[data-aktion="loeschen"]'));
+  assert.equal(s.$$('#tab-geraete tr[data-device]').length, 2);
+  s.klick(s.$('[data-reiter="verbindungen"]'));
+  assert.equal(s.$('#tab-verbindungen').hidden, false);
+});

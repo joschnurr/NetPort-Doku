@@ -48,8 +48,28 @@ export function addDevice(project, felder) {
     x: felder.x ?? 40,
     y: felder.y ?? 40,
     ports: structuredClone(felder.ports ?? []),
+    symbol: felder.symbol ?? '',
   };
   return { project: { ...project, devices: [...project.devices, geraet] }, id };
+}
+
+// „Server“, „Server 2“, „Server 3“ … – Namen bleiben in der Freigabeliste unterscheidbar.
+export function freierName(devices, basis) {
+  const namen = new Set(devices.map((d) => d.name));
+  if (!namen.has(basis)) return basis;
+  let n = 2;
+  while (namen.has(`${basis} ${n}`)) n += 1;
+  return `${basis} ${n}`;
+}
+
+// Kopie eines Geräts (Typ, Ports, Symbol …) leicht versetzt, ohne Verbindungen und ohne IP –
+// eine doppelte IP wäre in der Freigabeliste ein stiller Fehler.
+export function dupliziereGeraet(project, id) {
+  const d = project.devices.find((x) => x.id === id);
+  if (!d) return { error: 'Das Gerät gibt es nicht mehr.' };
+  const basis = d.name.replace(/ \d+$/, '') || d.typ || 'Gerät';
+  const { id: _alt, ...rest } = d;
+  return addDevice(project, { ...rest, name: freierName(project.devices, basis), ip: '', x: d.x + 30, y: d.y + 30 });
 }
 
 export function updateDevice(project, id, patch) {

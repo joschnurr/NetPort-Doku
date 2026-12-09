@@ -4,12 +4,14 @@ import { createStore } from './core/store.js';
 import { removeDevice, removeConnection } from './core/model.js';
 import { mountPoolPanel } from './ui/pool-panel.js';
 import { mountTable } from './ui/table.js';
+import { mountGeraeteTabelle } from './ui/geraete-tabelle.js';
 import { mountCanvas } from './ui/canvas.js';
 import { speichere, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
+const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete]];
 const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['pool', T.pool], ['ausgabe', T.ausgabe]];
 
 document.getElementById('app').innerHTML = `
@@ -21,13 +23,24 @@ document.getElementById('app').innerHTML = `
   </header>
   <aside id="pool"></aside>
   <main id="blatt"></main>
-  <section id="tabelle"></section>
+  <section id="tabelle">
+    <div class="reiter" role="tablist">${REITER.map(([k, l], i) => `<button role="tab" data-reiter="${k}" aria-selected="${i === 0}">${l}</button>`).join('')}</div>
+    <div id="tab-verbindungen" role="tabpanel"></div><div id="tab-geraete" role="tabpanel" hidden></div>
+  </section>
   <div id="meldung" role="status" aria-live="polite"></div>`;
 
 const thema = mountThema();
 const store = createStore();
 mountPoolPanel(document.getElementById('pool'), store);
-mountTable(document.getElementById('tabelle'), store);
+mountTable(document.getElementById('tab-verbindungen'), store);
+mountGeraeteTabelle(document.getElementById('tab-geraete'), store);
+// Reiter unter dem Blatt: Verbindungen | Geräte.
+document.querySelector('#tabelle .reiter').addEventListener('click', (e) => {
+  const k = e.target.closest('[data-reiter]')?.dataset.reiter;
+  if (!k) return;
+  for (const b of document.querySelectorAll('#tabelle [data-reiter]')) b.setAttribute('aria-selected', String(b.dataset.reiter === k));
+  for (const [r] of REITER) document.getElementById(`tab-${r}`).hidden = r !== k;
+});
 const blatt = mountCanvas(document.getElementById('blatt'), store);
 
 const kopf = document.querySelector('.kopf');

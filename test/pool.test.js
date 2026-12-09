@@ -36,8 +36,8 @@ test('importAutoRules liest PortCheck-Datei mit BOM', () => {
   const pool = importAutoRules(AUTORULES);
   assert.equal(pool.formatVersion, 1);
   assert.deepEqual(pool.typen, [
-    { name: 'Testpanel', ports: [{ port: 102, protokoll: 'TCP', bezeichnung: 'S7' }, { port: 5900, protokoll: 'TCP', bezeichnung: 'VNC' }] },
-    { name: 'OPC-Gerät', ports: [{ port: 4840, protokoll: 'TCP', bezeichnung: '' }] },
+    { name: 'Testpanel', symbol: 'panel', ports: [{ port: 102, protokoll: 'TCP', bezeichnung: 'S7' }, { port: 5900, protokoll: 'TCP', bezeichnung: 'VNC' }] },
+    { name: 'OPC-Gerät', symbol: 'sonstiges', ports: [{ port: 4840, protokoll: 'TCP', bezeichnung: '' }] },
   ]);
 });
 

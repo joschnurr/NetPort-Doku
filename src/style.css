@@ -28,12 +28,17 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: v
 #pool { grid-area: pool; overflow: auto; padding: 0 10px 12px; border-right: 1px solid var(--rand); background: var(--flaeche); }
 #pool ul { list-style: none; margin: 0; padding: 0; }
 .typen li { display: flex; gap: 3px; margin-bottom: 3px; }
-.typen .typ { flex: 1; text-align: left; }
+.typen .typ { flex: 1; text-align: left; display: flex; gap: 5px; align-items: center; min-width: 0; }
+.typen .typ span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.typen li > button:not(.typ) { padding: 3px 6px; }
 .geraete li { padding: 4px 6px; border-radius: 4px; cursor: pointer; }
 .geraete li.ausgewaehlt, tr.ausgewaehlt td { background: var(--auswahl-hg); }
-.geraete .name { font-weight: 600; }
+.geraete .kopfzeile { display: flex; gap: 5px; align-items: center; }
+.geraete .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.geraete .ip { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.geraete input.umbenennen { flex: 1; min-width: 0; font-weight: 600; }
 .geraete .ip, .geraete .ports { color: var(--text-2); font-size: 12px; }
-.geraete button { float: right; padding: 0 6px; }
+.geraete button { padding: 0 6px; flex: none; }
 .leer { color: var(--text-2); font-size: 12px; }
 #blatt { grid-area: blatt; position: relative; overflow: hidden; }
 svg.blatt { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; /* Gesten macht das Blatt selbst */ background-image: radial-gradient(var(--punkte) 1px, transparent 1px); background-size: 20px 20px; }
@@ -41,6 +46,9 @@ svg.blatt { width: 100%; height: 100%; display: block; cursor: grab; touch-actio
 .geraet.ausgewaehlt rect { stroke: var(--akzent); stroke-width: 2.5; }
 .geraet text { font-size: 12px; fill: var(--text-2); pointer-events: none; }
 .geraet text.name { font-size: 13px; font-weight: 600; fill: var(--text); }
+.geraet .symbol, .icon .symbol { stroke: var(--text-2); pointer-events: none; }
+.geraet .symbol-bild { pointer-events: none; }
+.icon { vertical-align: -4px; flex: none; }
 .geraet circle { fill: var(--flaeche); stroke: var(--akzent); stroke-width: 1.5; cursor: crosshair; }
 .geraet circle:hover { fill: var(--akzent); }
 .kante .strich { stroke: var(--farbe, var(--linie)); stroke-width: 1.6; }
@@ -63,6 +71,23 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
 .verbindungen td { padding: 2px 4px; border-bottom: 1px solid var(--rand-fein); }
 .verbindungen td input:not([name="port"]), .verbindungen td select { width: 100%; }
 .verbindungen tfoot td { padding-top: 6px; border-bottom: 0; }
+.reiter { display: flex; gap: 2px; position: sticky; top: 0; z-index: 2; background: var(--flaeche); padding-top: 8px; border-bottom: 1px solid var(--rand); margin-bottom: 4px; }
+.reiter button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); padding: 4px 10px; }
+.reiter button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--akzent); font-weight: 600; }
+.verbindungen th { top: 38px; }
+.geraete-tabelle .symbolzelle { width: 26px; text-align: center; }
+.geraete-tabelle .ports { color: var(--text-2); font-size: 12px; white-space: nowrap; }
+.geraete-tabelle .knoepfe-zelle { white-space: nowrap; }
+.geraete-tabelle .knoepfe-zelle button { padding: 0 6px; }
+.symbolwahl .symbol-optionen { display: flex; flex-wrap: wrap; gap: 4px; }
+.symbolwahl .symbol-option { flex-direction: row; cursor: pointer; }
+.symbolwahl .symbol-option input { position: absolute; opacity: 0; pointer-events: none; }
+.symbolwahl .kachel { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--rand); border-radius: 5px; }
+.symbolwahl .symbol-option input:checked + .kachel { border-color: var(--akzent); box-shadow: 0 0 0 2px var(--akzent); }
+.symbolwahl .symbol-option input:focus-visible + .kachel { outline: 2px solid var(--akzent); outline-offset: 2px; }
+.symbolwahl .kein-symbol { color: var(--text-2); }
+.symbolwahl .bild-laden { display: inline-flex; margin-top: 6px; cursor: pointer; color: var(--akzent); font-size: 12px; }
+.dialog .knoepfe .luecke { flex: 1; }
 #meldung { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: 70vw; padding: 8px 14px; border-radius: 6px; background: var(--fehler); color: #fff; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #meldung.sichtbar { opacity: 1; }
 .dialog-hintergrund { position: fixed; inset: 0; background: var(--schleier); display: grid; place-items: center; z-index: 10; }

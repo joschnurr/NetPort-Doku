@@ -13,6 +13,7 @@ text { font-family: "Segoe UI", system-ui, sans-serif; }
 .geraet rect { fill: #fff; stroke: #57606a; stroke-width: 1.2; }
 .geraet text { font-size: 12px; fill: #57606a; }
 .geraet text.name { font-size: 13px; font-weight: 600; fill: #1d2125; }
+.geraet .symbol { stroke: #57606a; }
 .geraet circle, .vorschau, .treffer { display: none; }
 .kante .strich { stroke: var(--farbe, #57606a); stroke-width: 1.6; fill: none; }
 .spitze { fill: #57606a; }

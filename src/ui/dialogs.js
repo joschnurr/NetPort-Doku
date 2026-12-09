@@ -4,6 +4,7 @@ import { T, esc } from './texte.js';
 import { PROTOKOLLE, updateDevice, updateConnection, addConnection } from '../core/model.js';
 import { normalisierePorts, setzeTyp } from '../core/pool.js';
 import { zweckListe } from '../core/zwecke.js';
+import { symbolWahl, leseSymbol, verdrahteSymbolWahl } from './symbolwahl.js';
 
 let meldungsTimer;
 export function zeigeFehler(text, art = 'fehler') {
@@ -37,12 +38,12 @@ const lesePorts = (dlg) => normalisierePorts([...dlg.querySelectorAll('.portzeil
   .filter((p) => p.port.trim() !== ''));
 
 // Öffnet einen Dialog; beiOk(dlg) liefert {error} (bleibt offen) oder nichts (schließt).
-function oeffne(titel, inhalt, beiOk) {
+function oeffne(titel, inhalt, beiOk, extraKnoepfe = '') {
   const hinter = document.createElement('div');
   hinter.className = 'dialog-hintergrund';
   hinter.innerHTML = `<form class="dialog" role="dialog" aria-modal="true"><h2>${esc(titel)}</h2>${inhalt}
     <p class="fehler" role="alert"></p>
-    <div class="knoepfe"><button type="submit" data-aktion="ok">${T.ok}</button><button type="button" data-aktion="abbrechen">${T.abbrechen}</button></div></form>`;
+    <div class="knoepfe">${extraKnoepfe}<span class="luecke"></span><button type="submit" data-aktion="ok">${T.ok}</button><button type="button" data-aktion="abbrechen">${T.abbrechen}</button></div></form>`;
   const dlg = hinter.querySelector('.dialog');
   const schliessen = () => hinter.remove();
   const bestaetigen = (e) => {
@@ -63,6 +64,7 @@ function oeffne(titel, inhalt, beiOk) {
   });
   dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') schliessen(); e.stopPropagation(); });
   document.body.append(hinter);
+  verdrahteSymbolWahl(dlg);
   dlg.querySelector('input, select')?.focus();
   return dlg;
 }
@@ -77,14 +79,35 @@ export function bearbeiteGeraet(store, id) {
   const d = store.get().project.devices.find((x) => x.id === id);
   if (!d) return;
   const typen = store.get().pool.typen.map((t) => `<option value="${esc(t.name)}">`).join('');
-  oeffne(T.dlgGeraet, `<div class="felder">${feld('name', T.name, d.name)}${feld('typ', T.typ, d.typ, 'list="dlg-typen"')}<datalist id="dlg-typen">${typen}</datalist>
-    ${feld('ip', T.ip, d.ip)}${feld('zone', T.zone, d.zone)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${portListe(d.ports)}`, (dlg) => {
+  const dlg = oeffne(T.dlgGeraet, `<div class="felder">${feld('name', T.name, d.name)}${feld('typ', T.typ, d.typ, 'list="dlg-typen"')}<datalist id="dlg-typen">${typen}</datalist>
+    ${feld('ip', T.ip, d.ip)}${feld('zone', T.zone, d.zone)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol)}${portListe(d.ports)}`, (dlg) => {
     const ports = lesePorts(dlg);
     if (ports.error) return ports;
     return store.apply((p) => updateDevice(p, id, {
-      name: wert(dlg, 'name'), typ: wert(dlg, 'typ'), ip: wert(dlg, 'ip'), zone: wert(dlg, 'zone'), bemerkung: wert(dlg, 'bemerkung'), ports: ports.ports,
+      name: wert(dlg, 'name'), typ: wert(dlg, 'typ'), ip: wert(dlg, 'ip'), zone: wert(dlg, 'zone'), bemerkung: wert(dlg, 'bemerkung'), ports: ports.ports, symbol: leseSymbol(dlg),
     }));
+  }, `<button type="button" data-aktion="als-typ" title="${T.alsTypTitel}">${T.alsTyp}</button>`);
+  dlg.querySelector('[data-aktion="als-typ"]').addEventListener('click', () => {
+    const r = alsTypSpeichern(store, dlg);
+    dlg.querySelector('.fehler').textContent = r?.error ?? '';
   });
+}
+
+// Formularstand (Ports, Symbol) als Gerätetyp in den Pool – Name aus „Typ“, sonst Gerätename.
+// Gibt es den Typ schon, wird vorher gefragt.
+function alsTypSpeichern(store, dlg) {
+  const ports = lesePorts(dlg);
+  if (ports.error) return ports;
+  const name = wert(dlg, 'typ') || wert(dlg, 'name');
+  const { pool } = store.get();
+  const vorhanden = pool.typen.some((t) => t.name === name);
+  if (vorhanden && !window.confirm(T.typUeberschreibenFrage(name))) return undefined;
+  const neu = setzeTyp(pool, { name, ports: ports.ports, symbol: leseSymbol(dlg) }, vorhanden ? name : undefined);
+  if (neu.error) return neu;
+  store.setPool(neu);
+  if (!wert(dlg, 'typ')) dlg.querySelector('[name="typ"]').value = name;
+  zeigeHinweis(T.alsTypGespeichert(name));
+  return undefined;
 }
 
 export function bearbeiteVerbindung(store, id) {
@@ -101,12 +124,12 @@ export function bearbeiteVerbindung(store, id) {
 }
 
 export function bearbeiteTyp(store, name) {
-  const t = name === undefined ? { name: '', ports: [] } : store.get().pool.typen.find((x) => x.name === name);
+  const t = name === undefined ? { name: '', ports: [], symbol: '' } : store.get().pool.typen.find((x) => x.name === name);
   if (!t) return;
-  oeffne(name === undefined ? T.dlgTypNeu : T.dlgTyp, `<div class="felder">${feld('name', T.name, t.name)}</div>${portListe(t.ports)}`, (dlg) => {
+  oeffne(name === undefined ? T.dlgTypNeu : T.dlgTyp, `<div class="felder">${feld('name', T.name, t.name)}</div>${symbolWahl(t.symbol)}${portListe(t.ports)}`, (dlg) => {
     const ports = lesePorts(dlg);
     if (ports.error) return ports;
-    const neu = setzeTyp(store.get().pool, { name: wert(dlg, 'name'), ports: ports.ports }, name);
+    const neu = setzeTyp(store.get().pool, { name: wert(dlg, 'name'), ports: ports.ports, symbol: leseSymbol(dlg) }, name);
     if (neu.error) return neu;
     store.setPool(neu);
     return undefined;

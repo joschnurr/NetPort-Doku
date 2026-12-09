@@ -1,0 +1,130 @@
+// Gerätetabelle (Reiter „Geräte“): Name, Typ, IP, Zone, Bemerkung direkt in den Zellen
+// ändern, sortieren, duplizieren, löschen; unten eine Zeile für ein neues Gerät. Wie bei
+// der Verbindungstabelle werden nur Werte nachgezogen, solange sich die Zeilen nicht ändern –
+// sonst ginge beim Tabben der Fokus verloren.
+import { T, esc } from './texte.js';
+import { updateDevice, removeDevice, dupliziereGeraet } from '../core/model.js';
+import { symbolIcon } from '../core/symbole.js';
+import { legeGeraetAn } from './pool-panel.js';
+import { bearbeiteGeraet, zeigeFehler } from './dialogs.js';
+
+const FELDER = [['name', T.name], ['typ', T.typ], ['ip', T.ip], ['zone', T.zone], ['bemerkung', T.bemerkung]];
+const SPALTEN = [...FELDER, ['ports', T.eingangsports]];
+const vergleich = (a, b) => String(a).localeCompare(String(b), 'de', { sensitivity: 'base', numeric: true });
+const portText = (ports) => ports.map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ');
+
+export function mountGeraeteTabelle(el, store) {
+  let sortierung = null; // { key, richtung: 1 | -1 }
+  let neuerTyp = '';
+  let letzteStruktur = '';
+  let nachsortieren = false;
+
+  const sortiert = () => {
+    const { devices } = store.get().project;
+    if (!sortierung) return devices;
+    const wert = (d) => (sortierung.key === 'ports' ? portText(d.ports) : d[sortierung.key]);
+    return [...devices].sort((a, b) => sortierung.richtung * vergleich(wert(a), wert(b)));
+  };
+
+  const zeile = (d, auswahl) => `<tr data-device="${esc(d.id)}"${auswahl?.art === 'device' && auswahl.id === d.id ? ' class="ausgewaehlt"' : ''}>
+    <td class="symbolzelle" data-symbol="${esc(d.symbol)}">${symbolIcon(d.symbol, 18)}</td>
+    ${FELDER.map(([k]) => `<td><input name="${k}" value="${esc(d[k])}"${k === 'typ' ? ' list="geraete-typen"' : ''}></td>`).join('')}
+    <td class="ports">${esc(portText(d.ports))}</td>
+    <td class="knoepfe-zelle"><button data-aktion="bearbeiten" title="${T.bearbeitenPorts}">✎</button><button data-aktion="duplizieren" title="${T.duplizieren}">⧉</button><button data-aktion="loeschen" title="${T.geraetLoeschen}">×</button></td></tr>`;
+
+  const baue = () => {
+    const { pool, auswahl } = store.get();
+    const pfeil = (key) => (sortierung?.key === key ? (sortierung.richtung > 0 ? ' ▲' : ' ▼') : '');
+    el.innerHTML = `<datalist id="geraete-typen">${pool.typen.map((t) => `<option value="${esc(t.name)}">`).join('')}</datalist>
+      <table class="verbindungen geraete-tabelle"><thead><tr><th></th>${SPALTEN.map(([k, l]) => `<th data-sort="${k}">${l}${pfeil(k)}</th>`).join('')}<th></th></tr></thead>
+      <tbody>${sortiert().map((d) => zeile(d, auswahl)).join('')}</tbody>
+      <tfoot><tr data-rolle="neues-geraet"><td></td><td colspan="2"><select name="neuer-typ"><option value="">${T.typWaehlen}</option>${pool.typen
+        .map((t) => `<option${t.name === neuerTyp ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></td>
+        <td colspan="5"><button data-aktion="geraet-hinzufuegen">${T.geraetHinzufuegen}</button></td></tr></tfoot></table>`;
+  };
+
+  const aktualisiere = () => {
+    const { project, auswahl } = store.get();
+    const zeilen = new Map([...el.querySelectorAll('tr[data-device]')].map((tr) => [tr.dataset.device, tr]));
+    for (const d of project.devices) {
+      const tr = zeilen.get(d.id);
+      tr.classList.toggle('ausgewaehlt', auswahl?.art === 'device' && auswahl.id === d.id);
+      for (const [k] of FELDER) {
+        const f = tr.querySelector(`[name="${k}"]`);
+        if (f !== document.activeElement && f.value !== d[k]) f.value = d[k];
+      }
+      const icon = symbolIcon(d.symbol, 18);
+      const zelle = tr.querySelector('.symbolzelle');
+      if (zelle.dataset.symbol !== d.symbol) { zelle.innerHTML = icon; zelle.dataset.symbol = d.symbol; }
+      tr.querySelector('.ports').textContent = portText(d.ports);
+    }
+  };
+
+  const bearbeitetGerade = () => el.contains(document.activeElement) && document.activeElement.closest('tbody');
+
+  const render = () => {
+    const { pool } = store.get();
+    const reihenfolge = sortiert().map((d) => d.id);
+    const rest = [pool.typen.map((t) => t.name), sortierung];
+    const struktur = JSON.stringify([reihenfolge, ...rest]);
+    if (struktur === letzteStruktur) return void aktualisiere();
+    const vorher = letzteStruktur ? JSON.parse(letzteStruktur) : null;
+    const nurUmsortiert = vorher && JSON.stringify(vorher.slice(1)) === JSON.stringify(rest)
+      && JSON.stringify([...vorher[0]].sort()) === JSON.stringify([...reihenfolge].sort());
+    if (nurUmsortiert && bearbeitetGerade()) {
+      nachsortieren = true;
+      return void aktualisiere();
+    }
+    nachsortieren = false;
+    letzteStruktur = struktur;
+    baue();
+  };
+
+  el.addEventListener('focusout', (e) => { if (nachsortieren && !el.contains(e.relatedTarget)) render(); });
+
+  el.addEventListener('change', (e) => {
+    const f = e.target;
+    if (f.name === 'neuer-typ') { neuerTyp = f.value; return; }
+    const id = f.closest('tr[data-device]')?.dataset.device;
+    if (!id || !FELDER.some(([k]) => k === f.name)) return;
+    const wert = f.value.trim();
+    if (f.name === 'name' && !wert) {
+      zeigeFehler(T.nameLeer);
+      f.value = store.get().project.devices.find((d) => d.id === id)?.name ?? '';
+      return;
+    }
+    store.apply((p) => (p.devices.find((d) => d.id === id)?.[f.name] === wert ? p : updateDevice(p, id, { [f.name]: wert })));
+  });
+
+  el.addEventListener('click', (e) => {
+    const sort = e.target.closest('th[data-sort]');
+    if (sort) {
+      const key = sort.dataset.sort;
+      sortierung = sortierung?.key === key ? { key, richtung: -sortierung.richtung } : { key, richtung: 1 };
+      return void render();
+    }
+    const aktion = e.target.closest('[data-aktion]')?.dataset.aktion;
+    const id = e.target.closest('tr[data-device]')?.dataset.device;
+    if (aktion === 'geraet-hinzufuegen') {
+      if (!neuerTyp) return void zeigeFehler(T.typWaehlenFehler);
+      legeGeraetAn(store, neuerTyp);
+    } else if (aktion === 'bearbeiten' && id) bearbeiteGeraet(store, id);
+    else if (aktion === 'duplizieren' && id) {
+      let neu;
+      store.apply((p) => { const r = dupliziereGeraet(p, id); neu = r.id; return r; });
+      if (neu) store.setAuswahl({ art: 'device', id: neu });
+    } else if (aktion === 'loeschen' && id) store.apply((p) => removeDevice(p, id));
+    else if (id && !e.target.closest('input, select, button')) store.setAuswahl({ art: 'device', id });
+  });
+  el.addEventListener('focusin', (e) => {
+    const id = e.target.closest('tr[data-device]')?.dataset.device;
+    if (id && store.get().auswahl?.id !== id) store.setAuswahl({ art: 'device', id });
+  });
+  el.addEventListener('dblclick', (e) => {
+    const id = e.target.closest('tr[data-device]')?.dataset.device;
+    if (id && !e.target.closest('input, select, button')) bearbeiteGeraet(store, id);
+  });
+
+  store.subscribe(render);
+  render();
+}

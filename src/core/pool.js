@@ -1,28 +1,29 @@
 // Gerätepool: Gerätetypen mit vorbelegten Eingangsports. Der Standard-Pool entspricht den
 // AutoRules von PortCheck (resources/AutoRules.default.json) plus „Extern/Internet“.
 import { FORMAT_VERSION, normalizePort, normalizeProtokoll } from './model.js';
+import { normalisiereSymbol, rateSymbol } from './symbole.js';
 
 export const PORT_NAMEN = {
   22: 'SSH', 80: 'HTTP', 102: 'S7', 443: 'HTTPS', 3389: 'RDP', 5631: 'pcAnywhere', 5900: 'VNC', 10010: 'PNOZ',
 };
 
 const tcp = (port) => ({ port, protokoll: 'TCP', bezeichnung: PORT_NAMEN[port] ?? '' });
-const typ = (name, ports) => ({ name, ports: ports.map(tcp) });
+const typ = (name, ports, symbol = rateSymbol(name)) => ({ name, symbol, ports: ports.map(tcp) });
 
 export const STANDARD_POOL = Object.freeze({
   formatVersion: FORMAT_VERSION,
   typen: [
-    typ('EasyControl', [80, 102, 5900]),
+    typ('EasyControl', [80, 102, 5900], 'sps'),
     typ('Genubox', [22, 443]),
-    typ('Grossenbacher', [102, 5900]),
-    typ('pnoz', [10010]),
+    typ('Grossenbacher', [102, 5900], 'sps'),
+    typ('pnoz', [10010], 'sensor'),
     typ('Pro / Exp Control', [102, 5900]),
     typ('Server', [3389]),
     typ('SPS', [102]),
     typ('SPS-Tia', [102, 443]),
     typ('TechnoControl', [102, 5631, 5900]),
     typ('Terminal', [5900]),
-    typ('WallIE', [80, 102, 443]),
+    typ('WallIE', [80, 102, 443], 'panel'),
     typ('Webcam', [80]),
     typ('Router', [80, 443]),
     typ('Extern/Internet', []),
@@ -67,6 +68,10 @@ export function serializePool(pool) {
   return JSON.stringify(pool, null, 2);
 }
 
+export function symbolFuerTyp(pool, name) {
+  return pool.typen.find((t) => t.name === name)?.symbol ?? '';
+}
+
 export function portsFuerTyp(pool, name) {
   return structuredClone(pool.typen.find((t) => t.name === name)?.ports ?? []);
 }
@@ -97,9 +102,23 @@ export function setzeTyp(pool, eingabe, alterName) {
   }
   const geprueft = normalisierePorts(eingabe.ports ?? []);
   if (geprueft.error) return geprueft;
-  const neu = { name, ports: geprueft.ports };
+  // Ohne Angabe (AutoRules, Pools von vor den Symbolen) wird das Symbol am Namen geraten.
+  const symbol = eingabe.symbol === undefined ? rateSymbol(name) : normalisiereSymbol(eingabe.symbol);
+  const neu = { name, symbol, ports: geprueft.ports };
   const vorhanden = alterName !== undefined && pool.typen.some((t) => t.name === alterName);
   const typen = vorhanden ? pool.typen.map((t) => (t.name === alterName ? neu : t)) : [...pool.typen, neu];
+  return { ...pool, typen };
+}
+
+// Kopie eines Typs unter freiem Namen („SPS (Kopie)“, „SPS (Kopie 2)“ …), direkt dahinter.
+export function dupliziereTyp(pool, name) {
+  const i = pool.typen.findIndex((t) => t.name === name);
+  if (i < 0) return pool;
+  const namen = new Set(pool.typen.map((t) => t.name));
+  let neuName = `${name} (Kopie)`;
+  for (let n = 2; namen.has(neuName); n += 1) neuName = `${name} (Kopie ${n})`;
+  const typen = [...pool.typen];
+  typen.splice(i + 1, 0, { ...structuredClone(pool.typen[i]), name: neuName });
   return { ...pool, typen };
 }
 

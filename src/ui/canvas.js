@@ -5,6 +5,7 @@
 import { T, esc } from './texte.js';
 import { updateDevice } from '../core/model.js';
 import { zweckFarbe, zweckListe, setzeZweckFarbe } from '../core/zwecke.js';
+import { symbolSvg } from '../core/symbole.js';
 import { geraetRechteck, geraetZeilen, gruppiereVerbindungen, kantenPunkte, GERAET_BREITE } from '../core/geometry.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler } from './dialogs.js';
@@ -12,6 +13,7 @@ import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler } fr
 const NS = 'http://www.w3.org/2000/svg';
 const RASTER = 10;
 const GEGENVERSATZ = 7;
+const SYMBOL_GROESSE = 22;
 const raster = (v) => Math.round(v / RASTER) * RASTER;
 const spitzeId = (farbe) => `pfeil-${farbe.slice(1)}`;
 
@@ -74,9 +76,12 @@ export function mountCanvas(el, store) {
     svg.querySelector('.geraete').innerHTML = devices.map((d) => {
       const r = rechtecke.get(d.id);
       const aus = auswahl?.art === 'device' && auswahl.id === d.id;
-      const zeilen = geraetZeilen(d).map((t, i) => `<text class="${i ? 'zeile' : 'name'}" x="${r.x + 10}" y="${r.y + 22 + i * 16}">${esc(t)}</text>`).join('');
+      // Mit Symbol links oben rücken die Textzeilen ein.
+      const symbol = symbolSvg(d.symbol, r.x + 8, r.y + 8, SYMBOL_GROESSE);
+      const tx = r.x + (symbol ? SYMBOL_GROESSE + 16 : 10);
+      const zeilen = geraetZeilen(d).map((t, i) => `<text class="${i ? 'zeile' : 'name'}" x="${tx}" y="${r.y + 22 + i * 16}">${esc(t)}</text>`).join('');
       return `<g class="geraet${aus ? ' ausgewaehlt' : ''}" data-device="${esc(d.id)}">
-        <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="5"/>${zeilen}
+        <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="5"/>${symbol}${zeilen}
         <circle data-anschluss="1" cx="${r.x + r.w}" cy="${r.y + r.h / 2}" r="6"><title>Ziehen = Verbindung</title></circle></g>`;
     }).join('');
   };

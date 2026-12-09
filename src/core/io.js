@@ -2,6 +2,7 @@
 // geprüft, damit eine falsche oder beschädigte Datei den aktuellen Stand nie überschreibt.
 import { FORMAT_VERSION, createProject, normalizePort, normalizeProtokoll } from './model.js';
 import { leseZweckFarben, mitZweckFarben } from './zwecke.js';
+import { normalisiereSymbol } from './symbole.js';
 
 const KEIN_PROJEKT = 'Das ist keine gültige Netzplan-Datei.';
 const text = (v) => (v === undefined || v === null ? '' : String(v));
@@ -54,6 +55,7 @@ export function parseProject(eingabe) {
     x: zahl(d.x, 40),
     y: zahl(d.y, 40),
     ports: ports(d.ports),
+    symbol: normalisiereSymbol(d.symbol ?? ''),
   }));
   const ids = new Set(devices.map((d) => d.id));
 
