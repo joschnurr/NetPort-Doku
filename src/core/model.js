@@ -1,6 +1,7 @@
 // Fachmodell: Projekt, Geräte, Verbindungen. Alle Funktionen sind rein – sie geben ein
 // neues Projekt zurück und verändern die Eingabe nicht (Grundlage für Rückgängig).
 import { newId } from './ids.js';
+import { mitZweckFarben } from './zwecke.js';
 
 export const FORMAT_VERSION = 1;
 export const PROTOKOLLE = ['TCP', 'UDP'];
@@ -21,6 +22,7 @@ export function createProject(meta = {}) {
     meta: { name: '', kunde: '', bearbeiter: '', datum: heute(), ...meta },
     devices: [],
     connections: [],
+    zweckFarben: {},
   };
 }
 
@@ -95,7 +97,7 @@ export function addConnection(project, felder) {
     zweck: felder.zweck ?? '',
     bemerkung: felder.bemerkung ?? '',
   };
-  return { project: { ...project, connections: [...project.connections, verbindung] }, id };
+  return { project: mitZweckFarben({ ...project, connections: [...project.connections, verbindung] }), id };
 }
 
 export function updateConnection(project, id, patch) {
@@ -106,7 +108,7 @@ export function updateConnection(project, id, patch) {
   const geprueft = pruefeVerbindung(project, neu, id);
   if (geprueft.error) return geprueft;
   const fertig = { ...neu, port: geprueft.port, protokoll: geprueft.protokoll };
-  return { ...project, connections: project.connections.map((c) => (c.id === id ? fertig : c)) };
+  return mitZweckFarben({ ...project, connections: project.connections.map((c) => (c.id === id ? fertig : c)) });
 }
 
 export function removeConnection(project, id) {

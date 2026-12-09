@@ -2,22 +2,25 @@
 // Grafische Eingabe: Gerät ziehen = verschieben, vom Anschluss (Kreis rechts) auf ein anderes
 // Gerät ziehen = Verbindung, Pool-Typ fallen lassen = Gerät, Rad/leere Fläche = Zoom/Verschieben.
 // Alles läuft über den Store – die Tabelle zeigt dieselben Daten.
-import { esc } from './texte.js';
+import { T, esc } from './texte.js';
 import { updateDevice } from '../core/model.js';
+import { zweckFarbe, zweckListe, setzeZweckFarbe } from '../core/zwecke.js';
 import { geraetRechteck, geraetZeilen, gruppiereVerbindungen, kantenPunkte, GERAET_BREITE } from '../core/geometry.js';
 import { legeGeraetAn } from './pool-panel.js';
-import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete } from './dialogs.js';
+import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler } from './dialogs.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const RASTER = 10;
 const GEGENVERSATZ = 7;
 const raster = (v) => Math.round(v / RASTER) * RASTER;
+const spitzeId = (farbe) => `pfeil-${farbe.slice(1)}`;
 
 export function mountCanvas(el, store) {
   el.innerHTML = `<svg xmlns="${NS}" class="blatt" tabindex="-1">
     <defs><marker id="pfeil" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker></defs>
-    <g class="welt"><g class="kanten"></g><g class="geraete"></g><line class="vorschau" visibility="hidden" marker-end="url(#pfeil)"/></g></svg>`;
+      <path class="spitze" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+    <g class="welt"><g class="kanten"></g><g class="geraete"></g><line class="vorschau" visibility="hidden" marker-end="url(#pfeil)"/></g></svg>
+    <div class="legende" hidden></div>`;
   const svg = el.querySelector('svg');
   const welt = svg.querySelector('.welt');
   const vorschau = svg.querySelector('.vorschau');
@@ -37,21 +40,36 @@ export function mountCanvas(el, store) {
     const rechtecke = new Map(devices.map((d) => [d.id, geraetRechteck(d)]));
     const gruppen = gruppiereVerbindungen(project);
     const paare = new Set(gruppen.map((g) => `${g.von}\u0000${g.nach}`));
+    const verbindung = new Map(project.connections.map((c) => [c.id, c]));
+    const farbeVon = (id) => zweckFarbe(project, verbindung.get(id)?.zweck);
+    // Pfeilspitzen erben die Linienfarbe nicht – je verwendeter Farbe ein eigener Marker.
+    const spitzen = new Set();
 
-    svg.querySelector('.kanten').innerHTML = gruppen.filter((g) => rechtecke.has(g.von) && rechtecke.has(g.nach)).map((g) => {
+    const kanten = gruppen.filter((g) => rechtecke.has(g.von) && rechtecke.has(g.nach)).map((g) => {
       const versatz = paare.has(`${g.nach}\u0000${g.von}`) ? GEGENVERSATZ : 0;
       const k = kantenPunkte(rechtecke.get(g.von), rechtecke.get(g.nach), versatz);
       const breite = g.label.length * 6.6 + 8;
       const aus = auswahl?.art === 'connection' && g.ids.includes(auswahl.id);
       // Jeder Port ist ein eigenes tspan mit der Verbindungs-ID: Klick wählt genau diese
       // Verbindung (bei mehreren Ports an einem Pfeil), Doppelklick bearbeitet sie.
-      const teile = g.teile.map((t) => `<tspan class="teil${aus && auswahl.id === t.id ? ' ausgewaehlt' : ''}" data-connection="${esc(t.id)}">${esc(t.text)}</tspan>`).join(', ');
-      return `<g class="kante${aus ? ' ausgewaehlt' : ''}" data-gruppe="${esc(g.ids[0])}" data-ids="${esc(g.ids.join(' '))}">
+      // Farbe des Pfeils: die gemeinsame Zweck-Farbe; bei gemischten Zwecken neutral, dann
+      // trägt jeder Port seine eigene Farbe.
+      const farben = new Set(g.ids.map(farbeVon));
+      const farbe = farben.size === 1 ? [...farben][0] : null;
+      if (farbe) spitzen.add(farbe);
+      const teile = g.teile.map((t) => {
+        const f = farbe ? null : farbeVon(t.id);
+        return `<tspan class="teil${aus && auswahl.id === t.id ? ' ausgewaehlt' : ''}" data-connection="${esc(t.id)}"${f ? ` fill="${f}"` : ''}>${esc(t.text)}</tspan>`;
+      }).join(', ');
+      return `<g class="kante${aus ? ' ausgewaehlt' : ''}" data-gruppe="${esc(g.ids[0])}" data-ids="${esc(g.ids.join(' '))}"${farbe ? ` style="--farbe:${farbe}"` : ''}>
         <line class="treffer" x1="${k.x1}" y1="${k.y1}" x2="${k.x2}" y2="${k.y2}"/>
-        <line class="strich" x1="${k.x1}" y1="${k.y1}" x2="${k.x2}" y2="${k.y2}" marker-end="url(#pfeil)"/>
+        <line class="strich" x1="${k.x1}" y1="${k.y1}" x2="${k.x2}" y2="${k.y2}" marker-end="url(#${farbe ? spitzeId(farbe) : 'pfeil'})"/>
         <rect class="label-hg" x="${k.lx - breite / 2}" y="${k.ly - 9}" width="${breite}" height="18" rx="3"/>
         <text class="label" x="${k.lx}" y="${k.ly + 4}" text-anchor="middle">${teile}${esc(g.suffix)}</text></g>`;
     }).join('');
+    svg.querySelector('.kanten').innerHTML = `<defs>${[...spitzen].map((f) => `<marker id="${spitzeId(f)}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="${f}"/></marker>`).join('')}</defs>${kanten}`;
+    zeigeLegende(project);
 
     svg.querySelector('.geraete').innerHTML = devices.map((d) => {
       const r = rechtecke.get(d.id);
@@ -62,6 +80,27 @@ export function mountCanvas(el, store) {
         <circle data-anschluss="1" cx="${r.x + r.w}" cy="${r.y + r.h / 2}" r="6"><title>Ziehen = Verbindung</title></circle></g>`;
     }).join('');
   };
+
+  // Legende: verwendete Zwecke mit Farbfeld; nur neu bauen, wenn sich etwas geändert hat,
+  // sonst schlösse sich ein offener Farbwähler bei jedem Neuzeichnen.
+  const legende = el.querySelector('.legende');
+  let letzteLegende = '';
+  const zeigeLegende = (project) => {
+    const eintraege = zweckListe(project).map((z) => [z, zweckFarbe(project, z) ?? '#57606a']);
+    const schluessel = JSON.stringify(eintraege);
+    if (schluessel === letzteLegende) return;
+    letzteLegende = schluessel;
+    legende.hidden = !eintraege.length;
+    legende.innerHTML = `<h3>${T.legende}</h3>${eintraege.map(([z, f]) => `<label title="${esc(T.farbeAendern(z))}">
+      <input type="color" value="${f}" data-zweck="${esc(z)}"> ${esc(z)}</label>`).join('')}`;
+  };
+  legende.addEventListener('change', (e) => {
+    const z = e.target.dataset?.zweck;
+    if (z === undefined) return;
+    const r = store.apply((p) => setzeZweckFarbe(p, z, e.target.value));
+    if (r.error) zeigeFehler(r.error);
+  });
+  legende.addEventListener('keydown', (e) => e.stopPropagation());
 
   const treffer = (punkt, ausser) => store.get().project.devices.find((d) => {
     if (d.id === ausser) return false;

@@ -9,14 +9,15 @@ im Browser läuft – ohne Installation und ohne Internet.
 
 1. `netzplan.html` per Doppelklick öffnen (Chrome oder Edge), oben Anlage, Kunde, Bearbeiter, Datum eintragen.
 2. Geräte anlegen: Typ in der linken Pool-Leiste anklicken oder aufs Blatt ziehen; ✎ ändert Name, IP, Zone und Eingangsports.
-3. Verbindungen: vom Kreis rechts am Gerät auf das Zielgerät ziehen und Ports ankreuzen – oder unten in der Tabelle eintragen.
+3. Verbindungen: vom Kreis rechts am Gerät auf das Zielgerät ziehen und Ports ankreuzen – oder unten in der Tabelle eintragen. Schon verwendete Zwecke werden zur Auswahl angeboten; jeder Zweck bekommt eine Farbe, die sich in der Legende unten links auf dem Blatt ändern lässt.
 4. Pfeil, Gerät oder Tabellenzeile anklicken wählt aus, Entf löscht, Doppelklick bearbeitet, Strg+Z/Strg+Y. Hat ein Pfeil mehrere Ports, wählt ein Klick auf die Portnummer genau diese Verbindung.
-5. Mausrad zoomt, Ziehen auf leerer Fläche verschiebt das Blatt. Mit dem Finger: ziehen wie mit der Maus, zwei Finger zoomen, Doppeltipp bearbeitet.
-6. **Speichern** lädt `<Anlage>.netzplan.json` herunter, **Öffnen** lädt sie wieder; ungespeicherter Stand wird beim nächsten Start angeboten.
-7. **Pool**: eigene Gerätetypen speichern/laden, auch die `AutoRules.json` aus PortCheck.
-8. **Ausgabe**: Freigabeliste als CSV (Excel), Grafik als PNG, Druckansichten Übersicht/Freigabeliste/Dokumentation – PDF über „Als PDF speichern“ im Druckdialog.
-9. Die Datei schickt nichts ins Netz; alles bleibt auf dem Rechner.
-10. Manuelle Prüfliste für neue Versionen: `docs/test-checkliste.md`.
+5. ◐ oben rechts schaltet zwischen Hell, Dunkel und „wie das System“ um (Druck und PNG bleiben hell).
+6. Mausrad zoomt, Ziehen auf leerer Fläche verschiebt das Blatt. Mit dem Finger: ziehen wie mit der Maus, zwei Finger zoomen, Doppeltipp bearbeitet.
+7. **Speichern** lädt `<Anlage>.netzplan.json` herunter, **Öffnen** lädt sie wieder; ungespeicherter Stand wird beim nächsten Start angeboten.
+8. **Pool**: eigene Gerätetypen speichern/laden, auch die `AutoRules.json` aus PortCheck.
+9. **Ausgabe**: Freigabeliste als CSV (Excel), Grafik als PNG, Druckansichten Übersicht/Freigabeliste/Dokumentation – PDF über „Als PDF speichern“ im Druckdialog.
+10. Die Datei schickt nichts ins Netz; alles bleibt auf dem Rechner.
+11. Manuelle Prüfliste für neue Versionen: `docs/test-checkliste.md`.
 
 ## Entwickeln
 

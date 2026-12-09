@@ -3,6 +3,7 @@
 import { T, esc } from './texte.js';
 import { PROTOKOLLE, updateDevice, updateConnection, addConnection } from '../core/model.js';
 import { normalisierePorts, setzeTyp } from '../core/pool.js';
+import { zweckListe } from '../core/zwecke.js';
 
 let meldungsTimer;
 export function zeigeFehler(text, art = 'fehler') {
@@ -68,6 +69,9 @@ function oeffne(titel, inhalt, beiOk) {
 
 const feld = (name, label, wert, extra = '') => `<label>${label}<input name="${name}" value="${esc(wert)}" ${extra}></label>`;
 const wert = (dlg, name) => dlg.querySelector(`[name="${name}"]`).value.trim();
+// Zweck-Feld mit den im Projekt schon verwendeten Zwecken als Auswahl (freier Text bleibt möglich).
+const zweckFeld = (project, wert0) => `${feld('zweck', T.zweck, wert0, 'list="dlg-zwecke"')}<datalist id="dlg-zwecke">${zweckListe(project)
+  .map((z) => `<option value="${esc(z)}">`).join('')}</datalist>`;
 
 export function bearbeiteGeraet(store, id) {
   const d = store.get().project.devices.find((x) => x.id === id);
@@ -90,7 +94,7 @@ export function bearbeiteVerbindung(store, id) {
   const auswahl = (name, gewaehlt) => `<label>${name === 'von' ? T.quelle : T.ziel}<select name="${name}">${project.devices
     .map((d) => `<option value="${esc(d.id)}"${d.id === gewaehlt ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>`;
   oeffne(T.dlgVerbindung, `<div class="felder">${auswahl('von', c.von)}${auswahl('nach', c.nach)}${feld('port', T.port, c.port, 'inputmode="numeric"')}
-    <label>${T.protokoll}${protokollAuswahl(c.protokoll)}</label>${feld('zweck', T.zweck, c.zweck)}${feld('bemerkung', T.bemerkung, c.bemerkung)}</div>`,
+    <label>${T.protokoll}${protokollAuswahl(c.protokoll)}</label>${zweckFeld(project, c.zweck)}${feld('bemerkung', T.bemerkung, c.bemerkung)}</div>`,
   (dlg) => store.apply((p) => updateConnection(p, id, {
     von: wert(dlg, 'von'), nach: wert(dlg, 'nach'), port: wert(dlg, 'port'), protokoll: wert(dlg, 'protokoll'), zweck: wert(dlg, 'zweck'), bemerkung: wert(dlg, 'bemerkung'),
   })));
@@ -112,7 +116,8 @@ export function bearbeiteTyp(store, name) {
 // Nach dem Ziehen von Gerät zu Gerät: Eingangsports des Ziels zum Ankreuzen + ein freier Port.
 // Je Port eine Verbindung; was das Modell ablehnt (z. B. Duplikat), wird einzeln gemeldet.
 export function verbindeGeraete(store, von, nach) {
-  const { devices } = store.get().project;
+  const { project } = store.get();
+  const { devices } = project;
   const quelle = devices.find((d) => d.id === von);
   const ziel = devices.find((d) => d.id === nach);
   if (!quelle || !ziel) return;
@@ -120,7 +125,7 @@ export function verbindeGeraete(store, von, nach) {
     ${p.port}/${p.protokoll}${p.bezeichnung ? ` – ${esc(p.bezeichnung)}` : ''}</label>`).join('');
   oeffne(`${quelle.name} → ${ziel.name}`, `<fieldset><legend>${T.portsDesZiels}</legend>${haken || `<p class="leer">${T.zielOhnePorts}</p>`}
     <div class="felder">${feld('freierPort', T.weitererPort, '', 'inputmode="numeric"')}<label>${T.protokoll}${protokollAuswahl('TCP')}</label></div></fieldset>
-    <div class="felder">${feld('zweck', T.zweck, '')}</div>`, (dlg) => {
+    <div class="felder">${zweckFeld(project, '')}</div>`, (dlg) => {
     const gewaehlt = [...dlg.querySelectorAll('input[type="checkbox"]:checked')].map((h) => ({ port: Number(h.value), protokoll: h.dataset.protokoll }));
     const frei = wert(dlg, 'freierPort');
     if (frei) {

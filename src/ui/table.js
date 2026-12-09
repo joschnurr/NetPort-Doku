@@ -4,6 +4,7 @@
 import { T, esc } from './texte.js';
 import { PROTOKOLLE, addConnection, updateConnection, removeConnection } from '../core/model.js';
 import { dienstName } from '../core/pool.js';
+import { zweckListe } from '../core/zwecke.js';
 import { zeigeFehler, bearbeiteVerbindung } from './dialogs.js';
 
 const SPALTEN = [['von', T.quelle], ['nach', T.ziel], ['port', T.port], ['protokoll', T.protokoll], ['dienst', T.dienst], ['zweck', T.zweck], ['bemerkung', T.bemerkung]];
@@ -37,14 +38,14 @@ export function mountTable(el, store) {
     <td>${geraeteAuswahl('von', c.von)}</td><td>${geraeteAuswahl('nach', c.nach)}</td>
     <td><input name="port" inputmode="numeric" size="6" value="${c.port}" list="${listeFuer(c.nach)}"></td>
     <td>${protokollAuswahl(c.protokoll)}</td><td class="dienst">${esc(dienst(c, g))}</td>
-    <td><input name="zweck" value="${esc(c.zweck)}"></td><td><input name="bemerkung" value="${esc(c.bemerkung)}"></td>
+    <td><input name="zweck" value="${esc(c.zweck)}" list="zwecke-liste"></td><td><input name="bemerkung" value="${esc(c.bemerkung)}"></td>
     <td><button data-aktion="verbindung-loeschen" title="${T.loeschen}">×</button></td></tr>`;
 
   const baue = () => {
     const { project, auswahl } = store.get();
     const g = geraeteMap();
     const pfeil = (key) => (sortierung?.key === key ? (sortierung.richtung > 0 ? ' ▲' : ' ▼') : '');
-    el.innerHTML = `<h2>${T.verbindungen}</h2>
+    el.innerHTML = `<h2>${T.verbindungen}</h2><datalist id="zwecke-liste"></datalist>
       ${project.devices.map((d) => `<datalist id="ports-${esc(d.id)}">${d.ports.map((p) => `<option value="${p.port}" label="${esc(`${p.protokoll} ${p.bezeichnung}`.trim())}">`).join('')}</datalist>`).join('')}
       <table class="verbindungen"><thead><tr>${SPALTEN.map(([k, l]) => `<th data-sort="${k}">${l}${pfeil(k)}</th>`).join('')}<th></th></tr></thead>
       <tbody>${sortiert().map((c) => zeile(c, g, auswahl)).join('')}</tbody>
@@ -52,7 +53,7 @@ export function mountTable(el, store) {
         <td>${geraeteAuswahl('von', entwurf.von, true)}</td><td>${geraeteAuswahl('nach', entwurf.nach, true)}</td>
         <td><input name="port" inputmode="numeric" size="6" value="${esc(entwurf.port)}" list="${listeFuer(entwurf.nach)}"></td>
         <td>${protokollAuswahl(entwurf.protokoll)}</td><td></td>
-        <td><input name="zweck" value="${esc(entwurf.zweck)}"></td><td><input name="bemerkung" value="${esc(entwurf.bemerkung)}"></td>
+        <td><input name="zweck" value="${esc(entwurf.zweck)}" list="zwecke-liste"></td><td><input name="bemerkung" value="${esc(entwurf.bemerkung)}"></td>
         <td><button data-aktion="verbindung-hinzufuegen">${T.hinzufuegen}</button></td></tr></tfoot></table>`;
   };
 
@@ -79,7 +80,20 @@ export function mountTable(el, store) {
   let nachsortieren = false;
   const bearbeitetGerade = () => el.contains(el.ownerDocument.activeElement) && el.ownerDocument.activeElement.closest('tbody');
 
+  // Bereits verwendete Zwecke als Vorschläge – wird bei jeder Änderung nachgezogen, ohne
+  // die Tabelle neu zu bauen (ein neuer Zweck soll den Fokus nicht kosten).
+  const zeigeZwecke = () => {
+    const liste = el.querySelector('#zwecke-liste');
+    const html = zweckListe(store.get().project).map((z) => `<option value="${esc(z)}">`).join('');
+    if (liste && liste.innerHTML !== html) liste.innerHTML = html;
+  };
+
   const render = () => {
+    zeichneTabelle();
+    zeigeZwecke();
+  };
+
+  const zeichneTabelle = () => {
     const { project } = store.get();
     const reihenfolge = sortiert().map((c) => c.id);
     const rest = [project.devices.map((d) => [d.id, d.name, d.ports]), sortierung];

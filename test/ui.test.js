@@ -177,6 +177,47 @@ test('läuft auch unter file://', async () => {
   assert.equal(s.$$('li[data-device]').length, 1);
 });
 
+test('Zweck: bereits verwendete Zwecke werden in Tabelle und Dialog vorgeschlagen', async () => {
+  const s = await mitZweiGeraeten();
+  neueVerbindung(s, { von: geraetId(s, 'Server'), nach: geraetId(s, 'SPS'), port: '2001', zweck: 'Fernwartung' });
+  neueVerbindung(s, { von: geraetId(s, 'SPS'), nach: geraetId(s, 'Server'), port: '3389', zweck: 'Backup' });
+  const feld = s.$('[data-rolle="neue-verbindung"] [name="zweck"]');
+  const liste = s.w.document.getElementById(feld.getAttribute('list'));
+  assert.deepEqual([...liste.options].map((o) => o.value), ['Backup', 'Fernwartung']);
+  s.klick(s.$('tr[data-connection]'));
+  s.$('tr[data-connection]').dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
+  const dlgFeld = s.$('.dialog [name="zweck"]');
+  const dlgListe = s.$('.dialog').querySelector(`#${dlgFeld.getAttribute('list')}`);
+  assert.deepEqual([...dlgListe.options].map((o) => o.value), ['Backup', 'Fernwartung']);
+});
+
+test('Zweck-Farbe: Pfeil gefärbt, Legende zeigt Zweck, Farbfeld ändert die Farbe (rückgängig möglich)', async () => {
+  const s = await mitZweiGeraeten();
+  assert.equal(s.$('.legende').hidden, true);
+  neueVerbindung(s, { von: geraetId(s, 'Server'), nach: geraetId(s, 'SPS'), port: '2001', zweck: 'Fernwartung' });
+  const kante = s.$('#blatt .kante');
+  const farbe = kante.style.getPropertyValue('--farbe');
+  assert.match(farbe, /^#[0-9a-f]{6}$/);
+  assert.equal(s.w.document.getElementById(kante.querySelector('.strich').getAttribute('marker-end').slice(5, -1)).querySelector('path').getAttribute('fill'), farbe);
+  assert.equal(s.$('.legende').hidden, false);
+  const wahl = s.$('.legende input[type="color"]');
+  assert.equal(wahl.dataset.zweck, 'Fernwartung');
+  s.setze(wahl, '#00ff00');
+  assert.equal(s.$('#blatt .kante').style.getPropertyValue('--farbe'), '#00ff00');
+  s.taste('z', { ctrlKey: true });
+  assert.equal(s.$('#blatt .kante').style.getPropertyValue('--farbe'), farbe);
+});
+
+test('Gemischte Zwecke an einem Pfeil: Linie neutral, Ports einzeln gefärbt', async () => {
+  const s = await mitZweiGeraeten();
+  neueVerbindung(s, { von: geraetId(s, 'Server'), nach: geraetId(s, 'SPS'), port: '102', zweck: 'Visu' });
+  neueVerbindung(s, { von: geraetId(s, 'Server'), nach: geraetId(s, 'SPS'), port: '443', zweck: 'Update' });
+  const kante = s.$('#blatt .kante');
+  assert.equal(kante.style.getPropertyValue('--farbe'), '');
+  const fuellung = [...kante.querySelectorAll('.teil')].map((t) => t.getAttribute('fill'));
+  assert.equal(new Set(fuellung).size, 2);
+});
+
 test('Hell/Dunkel: Menü setzt das Thema und merkt es sich', async () => {
   const s = await ladeSeite();
   assert.equal(s.w.document.documentElement.dataset.thema, 'hell');

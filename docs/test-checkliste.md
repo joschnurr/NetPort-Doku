@@ -62,3 +62,15 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 11. Gespeichert schließen und neu öffnen → keine Frage.
 12. Datei über „Öffnen“ laden, nichts ändern, Tab schließen, netzplan.html neu öffnen → keine Frage.
 13. Änderung machen, mit Strg+Z bis zum geöffneten Stand zurück, schließen und neu öffnen → keine Frage.
+
+## Hell/Dunkel, Zwecke, Farben
+
+1. Knopf ◐ oben rechts → „Dunkel“: Kopf, Pool, Blatt (Punkte), Geräte, Tabelle, Dialoge, Menüs und Meldungen dunkel und gut lesbar; Eingabefelder und Auswahllisten ebenfalls dunkel.
+2. Neu laden → Thema bleibt; „Wie das System“ → folgt der Windows-Einstellung (Einstellungen → Personalisierung → Farben), Umschalten im System wirkt ohne Neuladen.
+3. Im Dunkelmodus Ausgabe → PNG und Druckansicht: trotzdem hell (weißer Hintergrund, dunkle Schrift).
+4. Zwei Verbindungen mit Zweck „Fernwartung“ und „Backup“ anlegen; bei einer dritten im Zweck-Feld (Tabelle, Verbindungsdialog, Dialog nach dem Ziehen) → beide Zwecke werden zur Auswahl angeboten, freier Text geht weiterhin.
+5. Pfeile sind je Zweck verschieden gefärbt, Pfeilspitze in derselben Farbe; Legende „Zwecke“ unten links auf dem Blatt.
+6. Farbfeld in der Legende anklicken, andere Farbe wählen → Pfeile ändern sich; Strg+Z nimmt es zurück; Speichern/Öffnen → Farbe bleibt.
+7. Zwei Ports mit verschiedenem Zweck am selben Pfeil → Linie grau, Portnummern in ihrer jeweiligen Farbe.
+8. Ausgewählter Pfeil ist trotz Farbe deutlich als ausgewählt erkennbar (blau, dicker).
+9. PNG und Druckansicht zeigen die Farben und unter dem Bild eine Legende der Zwecke.
