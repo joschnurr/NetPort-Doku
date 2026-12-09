@@ -8,6 +8,7 @@ import { zweckFarbe, zweckListe, setzeZweckFarbe } from '../core/zwecke.js';
 import { symbolSvg } from '../core/symbole.js';
 import { geraetRechteck, geraetZeilen, gruppiereVerbindungen, kantenPunkte, eckigePunkte, GERAET_BREITE } from '../core/geometry.js';
 import { gruppenRahmen, belegteRechtecke, anordnungsWahl } from '../core/anordnung.js';
+import { umgehePunkte } from '../core/linienfuehrung.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler } from './dialogs.js';
 
@@ -29,6 +30,10 @@ export function mountCanvas(el, store) {
   const vorschau = svg.querySelector('.vorschau');
   const ansicht = { x: 0, y: 0, k: 1 };
   let verschoben = null; // { id, x, y } während eines Zugs – erst beim Loslassen in den Store
+  // Ausweichende Linien sind teurer: Wege je Lage aller Geräte zwischenspeichern. Während
+  // eines Zugs laufen die Pfeile des gezogenen Geräts einfach rechtwinklig; die übrigen
+  // behalten ihren Weg, bis das Gerät losgelassen ist.
+  let wege = { lage: '', karte: new Map() };
 
   const setzeAnsicht = () => welt.setAttribute('transform', `translate(${ansicht.x} ${ansicht.y}) scale(${ansicht.k})`);
   const inWelt = (e) => {
@@ -48,15 +53,23 @@ export function mountCanvas(el, store) {
     // Pfeilspitzen erben die Linienfarbe nicht – je verwendeter Farbe ein eigener Marker.
     const spitzen = new Set();
     const eckig = anordnungsWahl(project).linien === 'eckig';
-    const linie = (a, b, versatz) => {
-      if (eckig) return eckigePunkte(a, b, versatz);
+    const lage = project.devices.map((d) => { const q = geraetRechteck(d); return `${q.x},${q.y},${q.w},${q.h}`; }).join(';');
+    if (eckig && !verschoben && wege.lage !== lage) wege = { lage, karte: new Map() };
+    const hindernisse = eckig ? [...rechtecke.values()] : [];
+    const linie = (a, b, versatz, g) => {
+      if (eckig) {
+        if (verschoben && (g.von === verschoben.id || g.nach === verschoben.id)) return eckigePunkte(a, b, versatz);
+        const schluessel = `${g.von}>${g.nach}>${versatz}`;
+        if (!wege.karte.has(schluessel) || (!verschoben && wege.lage !== lage)) wege.karte.set(schluessel, umgehePunkte(a, b, hindernisse, versatz));
+        return wege.karte.get(schluessel);
+      }
       const k = kantenPunkte(a, b, versatz);
       return { punkte: [[k.x1, k.y1], [k.x2, k.y2]], lx: k.lx, ly: k.ly };
     };
 
     const kanten = gruppen.filter((g) => rechtecke.has(g.von) && rechtecke.has(g.nach)).map((g) => {
       const versatz = paare.has(`${g.nach}\u0000${g.von}`) ? GEGENVERSATZ : 0;
-      const k = linie(rechtecke.get(g.von), rechtecke.get(g.nach), versatz);
+      const k = linie(rechtecke.get(g.von), rechtecke.get(g.nach), versatz, g);
       const punkte = k.punkte.map((p) => p.join(',')).join(' ');
       const breite = g.label.length * 6.6 + 8;
       const aus = auswahl?.art === 'connection' && g.ids.includes(auswahl.id);

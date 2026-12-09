@@ -115,8 +115,10 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 
 ## Rechtwinklige Linien
 
-1. Anordnen → „Rechtwinklige Linien (mit Ecken)“ (Häkchen): Pfeile laufen nur waagerecht/senkrecht; liegen Geräte schräg zueinander, knickt die Linie in der Mitte der Lücke ab (höchstens zwei Ecken); auf gleicher Höhe bleibt sie gerade.
+1. Anordnen → „Rechtwinklige Linien (mit Ecken)“ (Häkchen): Pfeile laufen nur waagerecht/senkrecht mit möglichst wenigen Ecken; ohne Hindernis auf gleicher Höhe bleibt die Linie gerade.
 2. A→B und B→A: beide Linien laufen getrennt nebeneinander, auch durch die Ecken.
-3. Pfeilspitze zeigt ins Ziel, Beschriftung sitzt auf dem Mittelstück; Klick auf Linie/Port wählt wie gewohnt.
-4. Gerät ziehen → Linie wird laufend neu geführt. Datenfluss links → rechts mit eckigen Linien: Knicke liegen zwischen den Spalten.
+3. Pfeilspitze zeigt ins Ziel, Beschriftung sitzt auf dem längsten Stück; Klick auf Linie/Port wählt wie gewohnt.
+4. Gerät ziehen → seine Pfeile laufen währenddessen einfach rechtwinklig; nach dem Loslassen werden alle Pfeile neu geführt und weichen dem Gerät aus.
 5. PNG und Druckansicht zeigen die eckigen Linien; Ausschalten → wieder gerade; Speichern/Öffnen behält die Einstellung.
+6. Ausweichen: drei Geräte in einer Reihe, Pfeil vom linken zum rechten → die Linie läuft mit etwas Abstand um das mittlere Gerät herum, nie hindurch; eine Wand aus Geräten wird außen umgangen.
+7. Größere Anlage (ca. 30 Geräte) mit eckigen Linien: Loslassen nach dem Ziehen reagiert ohne spürbare Verzögerung.
