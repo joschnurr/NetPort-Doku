@@ -50,3 +50,30 @@ test('Viele Pfeile in eine Richtung (Fächer zu einem Ziel): keine zwei Schilder
   const p = platziereBeschriftungen(v, s, alle);
   for (let i = 0; i < p.length; i += 1) for (let j = i + 1; j < p.length; j += 1) assert.ok(!ueber(rechteck(p[i], s[i]), rechteck(p[j], s[j])), `${i}/${j}`);
 });
+
+// Kreuzt das Schild eine Linie (Stück schneidet das Rechteck)?
+const kreuzt = (r, punkte) => punkte.slice(1).some((b, i) => {
+  const a = punkte[i];
+  if (a[1] === b[1]) return a[1] > r.y0 && a[1] < r.y1 && Math.max(a[0], b[0]) > r.x0 && Math.min(a[0], b[0]) < r.x1;
+  return a[0] > r.x0 && a[0] < r.x1 && Math.max(a[1], b[1]) > r.y0 && Math.min(a[1], b[1]) < r.y1;
+});
+
+test('Beschriftung kreuzt keine fremde Pfeillinie: rutscht von der Kreuzung weg', () => {
+  const a = { punkte: [[0, 100], [400, 100]], lx: 200, ly: 100 };
+  const fremd = { punkte: [[200, 0], [200, 400]], lx: 200, ly: 350 };
+  const [pa] = platziereBeschriftungen([a, fremd], [S, { breite: 30, hoehe: 18 }], []);
+  assert.ok(!kreuzt(rechteck(pa, S), fremd.punkte), JSON.stringify(pa));
+  assert.ok(aufLinie(pa, a.punkte));
+});
+
+test('Gitter aus Pfeilen: keine Beschriftung liegt auf einer fremden Linie, keine Überlappung', () => {
+  const waag = [100, 200, 300].map((y) => ({ punkte: [[0, y], [600, y]], lx: 300, ly: y }));
+  const senk = [150, 300, 450].map((x) => ({ punkte: [[x, 0], [x, 400]], lx: x, ly: 200 }));
+  const alle = [...waag, ...senk];
+  const s = alle.map(() => ({ breite: 50, hoehe: 18 }));
+  const p = platziereBeschriftungen(alle, s, []);
+  p.forEach((q, i) => {
+    alle.forEach((v, j) => { if (i !== j) assert.ok(!kreuzt(rechteck(q, s[i]), v.punkte), `Schild ${i} kreuzt Linie ${j}`); });
+    for (let j = i + 1; j < p.length; j += 1) assert.ok(!ueber(rechteck(q, s[i]), rechteck(p[j], s[j])));
+  });
+});

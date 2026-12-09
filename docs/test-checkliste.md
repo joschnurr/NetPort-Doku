@@ -136,5 +136,6 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 1. Mehrere Pfeile, die sich kreuzen oder nah beieinander laufen (gerade und rechtwinklige Linien) → keine zwei Beschriftungen überdecken sich; jede sitzt auf ihrem eigenen Pfeil (nur wenn dort kein Platz ist, knapp daneben).
 2. Hin- und Rückrichtung zwischen zwei Geräten → beide Beschriftungen lesbar nebeneinander bzw. versetzt.
 3. Beschriftungen verdecken keine Geräte-Boxen.
+6. Beschriftungen liegen nicht auf fremden Pfeillinien: an Kreuzungen rutscht das Schild auf seinem Pfeil weg von der fremden Linie (höchstens ca. 300 px von der Mitte); nur wenn nirgends Platz ist, bleibt die Stelle mit der geringsten Überdeckung.
 4. Gerät ziehen → Beschriftungen stehen während des Ziehens an der einfachen Stelle, nach dem Loslassen werden sie neu verteilt; Ziehen bleibt flüssig.
 5. PNG und Druck zeigen dieselbe Verteilung.
