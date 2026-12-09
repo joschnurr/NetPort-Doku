@@ -2,7 +2,7 @@
 // Fehler aus Modell/Pool erscheinen im Dialog, damit keine Eingabe verloren geht.
 import { T, esc } from './texte.js';
 import { PROTOKOLLE, updateDevice, updateConnection, addConnection } from '../core/model.js';
-import { normalisierePorts, setzeTyp } from '../core/pool.js';
+import { normalisierePorts, setzeTyp, portVorschlaege } from '../core/pool.js';
 import { zweckListe } from '../core/zwecke.js';
 import { symbolWahl, leseSymbol, verdrahteSymbolWahl } from './symbolwahl.js';
 
@@ -27,13 +27,15 @@ const portZeile = (p = { port: '', protokoll: 'TCP', bezeichnung: '' }) => `<tr 
   <td><input name="bezeichnung" value="${esc(p.bezeichnung)}"></td>
   <td><button type="button" data-aktion="port-weg" title="${T.loeschen}">×</button></td></tr>`;
 
-const portListe = (ports) => `<fieldset><legend>${T.eingangsports}</legend>
-  <table class="ports-tabelle"><thead><tr><th>${T.port}</th><th>${T.protokoll}</th><th>${T.bezeichnung}</th><th></th></tr></thead>
+// art 'ein' = Eingangsports (darauf wird zugegriffen), 'aus' = Ausgangsports (das Gerät
+// baut selbst Verbindungen dorthin auf, z. B. nach außen).
+const portListe = (ports = [], art = 'ein') => `<fieldset data-ports="${art}"><legend>${art === 'aus' ? T.ausgangsports : T.eingangsports}</legend>
+  ${art === 'aus' ? `<p class="leer">${T.ausgangsportsHinweis}</p>` : ''}<table class="ports-tabelle"><thead><tr><th>${T.port}</th><th>${T.protokoll}</th><th>${T.bezeichnung}</th><th></th></tr></thead>
   <tbody>${ports.map(portZeile).join('')}</tbody></table>
   <button type="button" data-aktion="port-plus">${T.portPlus}</button></fieldset>`;
 
 // Ports aus dem Formular lesen; Zeilen ohne Port sind „nicht ausgefüllt“, kein Fehler.
-const lesePorts = (dlg) => normalisierePorts([...dlg.querySelectorAll('.portzeile')]
+const lesePorts = (dlg, art = 'ein') => normalisierePorts([...dlg.querySelectorAll(`[data-ports="${art}"] .portzeile`)]
   .map((z) => ({ port: z.querySelector('[name="port"]').value, protokoll: z.querySelector('[name="protokoll"]').value, bezeichnung: z.querySelector('[name="bezeichnung"]').value.trim() }))
   .filter((p) => p.port.trim() !== ''));
 
@@ -58,8 +60,9 @@ function oeffne(titel, inhalt, beiOk, extraKnoepfe = '') {
     if (a === 'ok') bestaetigen(e);
     else if (a === 'abbrechen') schliessen();
     else if (a === 'port-plus') {
-      dlg.querySelector('.ports-tabelle tbody').insertAdjacentHTML('beforeend', portZeile());
-      dlg.querySelector('.ports-tabelle tbody tr:last-child [name="port"]').focus();
+      const tbody = e.target.closest('fieldset').querySelector('.ports-tabelle tbody');
+      tbody.insertAdjacentHTML('beforeend', portZeile());
+      tbody.querySelector('tr:last-child [name="port"]').focus();
     } else if (a === 'port-weg') e.target.closest('tr').remove();
   });
   dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') schliessen(); e.stopPropagation(); });
@@ -80,11 +83,13 @@ export function bearbeiteGeraet(store, id) {
   if (!d) return;
   const typen = store.get().pool.typen.map((t) => `<option value="${esc(t.name)}">`).join('');
   const dlg = oeffne(T.dlgGeraet, `<div class="felder">${feld('name', T.name, d.name)}${feld('typ', T.typ, d.typ, 'list="dlg-typen"')}<datalist id="dlg-typen">${typen}</datalist>
-    ${feld('ip', T.ip, d.ip)}${feld('zone', T.zone, d.zone)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol)}${portListe(d.ports)}`, (dlg) => {
+    ${feld('ip', T.ip, d.ip)}${feld('zone', T.zone, d.zone)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol)}${portListe(d.ports)}${portListe(d.ausgangsports, 'aus')}`, (dlg) => {
     const ports = lesePorts(dlg);
     if (ports.error) return ports;
+    const aus = lesePorts(dlg, 'aus');
+    if (aus.error) return aus;
     return store.apply((p) => updateDevice(p, id, {
-      name: wert(dlg, 'name'), typ: wert(dlg, 'typ'), ip: wert(dlg, 'ip'), zone: wert(dlg, 'zone'), bemerkung: wert(dlg, 'bemerkung'), ports: ports.ports, symbol: leseSymbol(dlg),
+      name: wert(dlg, 'name'), typ: wert(dlg, 'typ'), ip: wert(dlg, 'ip'), zone: wert(dlg, 'zone'), bemerkung: wert(dlg, 'bemerkung'), ports: ports.ports, ausgangsports: aus.ports, symbol: leseSymbol(dlg),
     }));
   }, `<button type="button" data-aktion="als-typ" title="${T.alsTypTitel}">${T.alsTyp}</button>`);
   dlg.querySelector('[data-aktion="als-typ"]').addEventListener('click', () => {
@@ -98,11 +103,13 @@ export function bearbeiteGeraet(store, id) {
 function alsTypSpeichern(store, dlg) {
   const ports = lesePorts(dlg);
   if (ports.error) return ports;
+  const aus = lesePorts(dlg, 'aus');
+  if (aus.error) return aus;
   const name = wert(dlg, 'typ') || wert(dlg, 'name');
   const { pool } = store.get();
   const vorhanden = pool.typen.some((t) => t.name === name);
   if (vorhanden && !window.confirm(T.typUeberschreibenFrage(name))) return undefined;
-  const neu = setzeTyp(pool, { name, ports: ports.ports, symbol: leseSymbol(dlg) }, vorhanden ? name : undefined);
+  const neu = setzeTyp(pool, { name, ports: ports.ports, ausgangsports: aus.ports, symbol: leseSymbol(dlg) }, vorhanden ? name : undefined);
   if (neu.error) return neu;
   store.setPool(neu);
   if (!wert(dlg, 'typ')) dlg.querySelector('[name="typ"]').value = name;
@@ -124,19 +131,22 @@ export function bearbeiteVerbindung(store, id) {
 }
 
 export function bearbeiteTyp(store, name) {
-  const t = name === undefined ? { name: '', ports: [], symbol: '' } : store.get().pool.typen.find((x) => x.name === name);
+  const t = name === undefined ? { name: '', ports: [], ausgangsports: [], symbol: '' } : store.get().pool.typen.find((x) => x.name === name);
   if (!t) return;
-  oeffne(name === undefined ? T.dlgTypNeu : T.dlgTyp, `<div class="felder">${feld('name', T.name, t.name)}</div>${symbolWahl(t.symbol)}${portListe(t.ports)}`, (dlg) => {
+  oeffne(name === undefined ? T.dlgTypNeu : T.dlgTyp, `<div class="felder">${feld('name', T.name, t.name)}</div>${symbolWahl(t.symbol)}${portListe(t.ports)}${portListe(t.ausgangsports, 'aus')}`, (dlg) => {
     const ports = lesePorts(dlg);
     if (ports.error) return ports;
-    const neu = setzeTyp(store.get().pool, { name: wert(dlg, 'name'), ports: ports.ports, symbol: leseSymbol(dlg) }, name);
+    const aus = lesePorts(dlg, 'aus');
+    if (aus.error) return aus;
+    const neu = setzeTyp(store.get().pool, { name: wert(dlg, 'name'), ports: ports.ports, ausgangsports: aus.ports, symbol: leseSymbol(dlg) }, name);
     if (neu.error) return neu;
     store.setPool(neu);
     return undefined;
   });
 }
 
-// Nach dem Ziehen von Gerät zu Gerät: Eingangsports des Ziels zum Ankreuzen + ein freier Port.
+// Nach dem Ziehen von Gerät zu Gerät: Eingangsports des Ziels und Ausgangsports der Quelle
+// zum Ankreuzen + ein freier Port.
 // Je Port eine Verbindung; was das Modell ablehnt (z. B. Duplikat), wird einzeln gemeldet.
 export function verbindeGeraete(store, von, nach) {
   const { project } = store.get();
@@ -144,8 +154,8 @@ export function verbindeGeraete(store, von, nach) {
   const quelle = devices.find((d) => d.id === von);
   const ziel = devices.find((d) => d.id === nach);
   if (!quelle || !ziel) return;
-  const haken = ziel.ports.map((p) => `<label class="haken"><input type="checkbox" value="${p.port}" data-protokoll="${p.protokoll}">
-    ${p.port}/${p.protokoll}${p.bezeichnung ? ` – ${esc(p.bezeichnung)}` : ''}</label>`).join('');
+  const haken = portVorschlaege(quelle, ziel).map((p) => `<label class="haken"><input type="checkbox" value="${p.port}" data-protokoll="${p.protokoll}">
+    ${p.port}/${p.protokoll}${p.bezeichnung ? ` – ${esc(p.bezeichnung)}` : ''}${p.herkunft === 'quelle' ? ` <span class="herkunft">(${T.ausgangVonQuelle})</span>` : ''}</label>`).join('');
   oeffne(`${quelle.name} → ${ziel.name}`, `<fieldset><legend>${T.portsDesZiels}</legend>${haken || `<p class="leer">${T.zielOhnePorts}</p>`}
     <div class="felder">${feld('freierPort', T.weitererPort, '', 'inputmode="numeric"')}<label>${T.protokoll}${protokollAuswahl('TCP')}</label></div></fieldset>
     <div class="felder">${zweckFeld(project, '')}</div>`, (dlg) => {

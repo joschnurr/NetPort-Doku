@@ -55,6 +55,7 @@ export function parseProject(eingabe) {
     x: zahl(d.x, 40),
     y: zahl(d.y, 40),
     ports: ports(d.ports),
+    ausgangsports: ports(d.ausgangsports),
     symbol: normalisiereSymbol(d.symbol ?? ''),
   }));
   const ids = new Set(devices.map((d) => d.id));

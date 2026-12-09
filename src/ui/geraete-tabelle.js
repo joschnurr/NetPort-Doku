@@ -9,7 +9,7 @@ import { legeGeraetAn } from './pool-panel.js';
 import { bearbeiteGeraet, zeigeFehler } from './dialogs.js';
 
 const FELDER = [['name', T.name], ['typ', T.typ], ['ip', T.ip], ['zone', T.zone], ['bemerkung', T.bemerkung]];
-const SPALTEN = [...FELDER, ['ports', T.eingangsports]];
+const SPALTEN = [...FELDER, ['ports', T.eingangsports], ['ausgangsports', T.ausgang]];
 const vergleich = (a, b) => String(a).localeCompare(String(b), 'de', { sensitivity: 'base', numeric: true });
 const portText = (ports) => ports.map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ');
 
@@ -22,14 +22,14 @@ export function mountGeraeteTabelle(el, store) {
   const sortiert = () => {
     const { devices } = store.get().project;
     if (!sortierung) return devices;
-    const wert = (d) => (sortierung.key === 'ports' ? portText(d.ports) : d[sortierung.key]);
+    const wert = (d) => (['ports', 'ausgangsports'].includes(sortierung.key) ? portText(d[sortierung.key] ?? []) : d[sortierung.key]);
     return [...devices].sort((a, b) => sortierung.richtung * vergleich(wert(a), wert(b)));
   };
 
   const zeile = (d, auswahl) => `<tr data-device="${esc(d.id)}"${auswahl?.art === 'device' && auswahl.id === d.id ? ' class="ausgewaehlt"' : ''}>
     <td class="symbolzelle" data-symbol="${esc(d.symbol)}">${symbolIcon(d.symbol, 18)}</td>
     ${FELDER.map(([k]) => `<td><input name="${k}" value="${esc(d[k])}"${k === 'typ' ? ' list="geraete-typen"' : ''}></td>`).join('')}
-    <td class="ports">${esc(portText(d.ports))}</td>
+    <td class="ports">${esc(portText(d.ports))}</td><td class="ports aus">${esc(portText(d.ausgangsports ?? []))}</td>
     <td class="knoepfe-zelle"><button data-aktion="bearbeiten" title="${T.bearbeitenPorts}">✎</button><button data-aktion="duplizieren" title="${T.duplizieren}">⧉</button><button data-aktion="loeschen" title="${T.geraetLoeschen}">×</button></td></tr>`;
 
   const baue = () => {
@@ -40,7 +40,7 @@ export function mountGeraeteTabelle(el, store) {
       <tbody>${sortiert().map((d) => zeile(d, auswahl)).join('')}</tbody>
       <tfoot><tr data-rolle="neues-geraet"><td></td><td colspan="2"><select name="neuer-typ"><option value="">${T.typWaehlen}</option>${pool.typen
         .map((t) => `<option${t.name === neuerTyp ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></td>
-        <td colspan="5"><button data-aktion="geraet-hinzufuegen">${T.geraetHinzufuegen}</button></td></tr></tfoot></table>`;
+        <td colspan="6"><button data-aktion="geraet-hinzufuegen">${T.geraetHinzufuegen}</button></td></tr></tfoot></table>`;
   };
 
   const aktualisiere = () => {
@@ -57,6 +57,7 @@ export function mountGeraeteTabelle(el, store) {
       const zelle = tr.querySelector('.symbolzelle');
       if (zelle.dataset.symbol !== d.symbol) { zelle.innerHTML = icon; zelle.dataset.symbol = d.symbol; }
       tr.querySelector('.ports').textContent = portText(d.ports);
+      tr.querySelector('.ports.aus').textContent = portText(d.ausgangsports ?? []);
     }
   };
 

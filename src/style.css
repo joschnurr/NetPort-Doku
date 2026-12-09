@@ -88,6 +88,8 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
 .symbolwahl .kein-symbol { color: var(--text-2); }
 .symbolwahl .bild-laden { display: inline-flex; margin-top: 6px; cursor: pointer; color: var(--akzent); font-size: 12px; }
 .dialog .knoepfe .luecke { flex: 1; }
+.dialog .herkunft { color: var(--text-2); font-size: 12px; }
+.dialog fieldset .leer { margin: 0 0 6px; }
 #meldung { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: 70vw; padding: 8px 14px; border-radius: 6px; background: var(--fehler); color: #fff; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #meldung.sichtbar { opacity: 1; }
 .dialog-hintergrund { position: fixed; inset: 0; background: var(--schleier); display: grid; place-items: center; z-index: 10; }

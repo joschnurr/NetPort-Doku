@@ -1,7 +1,7 @@
 // Linke Leiste: Gerätetypen des Pools (Klick legt ein Gerät an) und die Geräte der Anlage.
 import { T, esc } from './texte.js';
 import { addDevice, freierName, removeDevice, updateDevice, dupliziereGeraet } from '../core/model.js';
-import { portsFuerTyp, symbolFuerTyp, entferneTyp, dupliziereTyp } from '../core/pool.js';
+import { portsFuerTyp, ausgangsportsFuerTyp, symbolFuerTyp, entferneTyp, dupliziereTyp } from '../core/pool.js';
 import { symbolIcon } from '../core/symbole.js';
 import { bearbeiteGeraet, bearbeiteTyp } from './dialogs.js';
 
@@ -10,7 +10,7 @@ export function legeGeraetAn(store, typName, pos) {
   store.apply((p) => {
     const n = p.devices.length;
     const r = addDevice(p, {
-      name: freierName(p.devices, typName), typ: typName, ports: portsFuerTyp(store.get().pool, typName), symbol: symbolFuerTyp(store.get().pool, typName),
+      name: freierName(p.devices, typName), typ: typName, ports: portsFuerTyp(store.get().pool, typName), ausgangsports: ausgangsportsFuerTyp(store.get().pool, typName), symbol: symbolFuerTyp(store.get().pool, typName),
       x: pos?.x ?? 40 + (n % 6) * 150, y: pos?.y ?? 40 + Math.floor(n / 6) * 110,
     });
     neueId = r.id;
@@ -21,6 +21,8 @@ export function legeGeraetAn(store, typName, pos) {
 }
 
 const portText = (ports) => ports.map((p) => `${p.port}/${p.protokoll}`).join(', ');
+// „⇢ ein · ↗ aus“ – Eingänge und ausgehende Verbindungen eines Geräts oder Typs.
+const portZeile = (x) => [x.ports?.length ? `⇢ ${portText(x.ports)}` : '', x.ausgangsports?.length ? `↗ ${portText(x.ausgangsports)}` : ''].filter(Boolean).join(' · ');
 
 export function mountPoolPanel(el, store) {
   // Während ein Name direkt in der Liste geändert wird, nicht neu zeichnen – das Eingabefeld
@@ -31,7 +33,7 @@ export function mountPoolPanel(el, store) {
     const { project, pool, auswahl } = store.get();
     el.innerHTML = `<h2>${T.geraetepool}</h2>
       <ul class="typen">${pool.typen.map((t) => `<li>
-        <button class="typ" data-typ="${esc(t.name)}" draggable="true" title="${esc(portText(t.ports))}">${symbolIcon(t.symbol, 16)}<span>${esc(t.name)}</span></button>
+        <button class="typ" data-typ="${esc(t.name)}" draggable="true" title="${esc(portZeile(t))}">${symbolIcon(t.symbol, 16)}<span>${esc(t.name)}</span></button>
         <button data-aktion="typ-bearbeiten" data-name="${esc(t.name)}" title="${T.bearbeiten}">✎</button>
         <button data-aktion="typ-duplizieren" data-name="${esc(t.name)}" title="${T.duplizieren}">⧉</button>
         <button data-aktion="typ-loeschen" data-name="${esc(t.name)}" title="${T.loeschen}">×</button></li>`).join('')}</ul>
@@ -41,7 +43,7 @@ export function mountPoolPanel(el, store) {
       <ul class="geraete">${project.devices.map((d) => `<li data-device="${esc(d.id)}"${auswahl?.art === 'device' && auswahl.id === d.id ? ' class="ausgewaehlt"' : ''}>
         <div class="kopfzeile">${symbolIcon(d.symbol, 16)}<span class="name" title="${T.umbenennenTitel}">${esc(d.name)}</span><span class="ip">${esc(d.ip)}</span>
         <button data-aktion="bearbeiten" title="${T.bearbeiten}">✎</button><button data-aktion="duplizieren" title="${T.duplizieren}">⧉</button><button data-aktion="loeschen" title="${T.geraetLoeschen}">×</button></div>
-        <div class="ports">${esc(portText(d.ports))}</div></li>`).join('')}</ul>`;
+        <div class="ports">${esc(portZeile(d))}</div></li>`).join('')}</ul>`;
   };
 
   el.addEventListener('click', (e) => {

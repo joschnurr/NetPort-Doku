@@ -14,7 +14,7 @@ export function freigabeZeilen(project) {
       || x.c.port - y.c.port || vergleich(x.c.protokoll, y.c.protokoll))
     .map(({ c, von, nach }, i) => [
       String(i + 1), von.name, von.ip, von.zone, nach.name, nach.ip, nach.zone,
-      String(c.port), c.protokoll, dienstName(nach.ports, c.port, c.protokoll), c.zweck, c.bemerkung,
+      String(c.port), c.protokoll, dienstName(nach.ports, c.port, c.protokoll, von.ausgangsports), c.zweck, c.bemerkung,
     ]);
 }
 

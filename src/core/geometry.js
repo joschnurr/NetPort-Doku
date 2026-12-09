@@ -4,10 +4,14 @@ export const GERAET_BREITE = 160;
 const ZEILE = 16;
 const RAND = 10;
 
-// Textzeilen eines Geräts: Name, Typ, IP, Eingangsports (leere entfallen).
+// Ports kurz: „102, 443“, nur Nicht-TCP mit Protokoll („161/UDP“).
+export const portKurz = (ports) => (ports ?? []).map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ');
+
+// Textzeilen eines Geräts: Name, Typ, IP, Eingangsports (⇢), Ausgangsports (↗); leere entfallen.
 export function geraetZeilen(d) {
-  const ports = d.ports?.length ? `⇢ ${d.ports.map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ')}` : '';
-  return [d.name || '–', d.typ, d.ip, ports].filter(Boolean);
+  const ein = d.ports?.length ? `⇢ ${portKurz(d.ports)}` : '';
+  const aus = d.ausgangsports?.length ? `↗ ${portKurz(d.ausgangsports)}` : '';
+  return [d.name || '–', d.typ, d.ip, ein, aus].filter(Boolean);
 }
 
 export function geraetRechteck(d) {

@@ -1,4 +1,5 @@
-// Gerätepool: Gerätetypen mit vorbelegten Eingangsports. Der Standard-Pool entspricht den
+// Gerätepool: Gerätetypen mit vorbelegten Eingangs- und Ausgangsports (ausgehende Verbindungen).
+// Der Standard-Pool entspricht den
 // AutoRules von PortCheck (resources/AutoRules.default.json) plus „Extern/Internet“.
 import { FORMAT_VERSION, normalizePort, normalizeProtokoll } from './model.js';
 import { normalisiereSymbol, rateSymbol } from './symbole.js';
@@ -8,7 +9,7 @@ export const PORT_NAMEN = {
 };
 
 const tcp = (port) => ({ port, protokoll: 'TCP', bezeichnung: PORT_NAMEN[port] ?? '' });
-const typ = (name, ports, symbol = rateSymbol(name)) => ({ name, symbol, ports: ports.map(tcp) });
+const typ = (name, ports, symbol = rateSymbol(name)) => ({ name, symbol, ports: ports.map(tcp), ausgangsports: [] });
 
 export const STANDARD_POOL = Object.freeze({
   formatVersion: FORMAT_VERSION,
@@ -76,6 +77,26 @@ export function portsFuerTyp(pool, name) {
   return structuredClone(pool.typen.find((t) => t.name === name)?.ports ?? []);
 }
 
+export function ausgangsportsFuerTyp(pool, name) {
+  return structuredClone(pool.typen.find((t) => t.name === name)?.ausgangsports ?? []);
+}
+
+// Port-Vorschläge für eine Verbindung Quelle → Ziel: Eingangsports des Ziels, dann
+// Ausgangsports der Quelle (gleicher Port/Protokoll nur einmal, das Ziel gewinnt).
+export function portVorschlaege(quelle, ziel) {
+  const liste = [
+    ...(ziel?.ports ?? []).map((p) => ({ ...p, herkunft: 'ziel' })),
+    ...(quelle?.ausgangsports ?? []).map((p) => ({ ...p, herkunft: 'quelle' })),
+  ];
+  const gesehen = new Set();
+  return liste.filter((p) => {
+    const k = `${p.port}/${p.protokoll}`;
+    if (gesehen.has(k)) return false;
+    gesehen.add(k);
+    return true;
+  });
+}
+
 // Eingangsports aus Formular oder Datei prüfen; leere Bezeichnung → bekannter Dienstname.
 export function normalisierePorts(liste) {
   const ports = [];
@@ -89,9 +110,11 @@ export function normalisierePorts(liste) {
   return { ports };
 }
 
-// Dienst einer Verbindung: Bezeichnung des passenden Eingangsports am Ziel, sonst Standardname.
-export function dienstName(zielPorts, port, protokoll) {
-  return zielPorts.find((p) => p.port === port && p.protokoll === protokoll)?.bezeichnung || PORT_NAMEN[port] || '';
+// Dienst einer Verbindung: Bezeichnung des passenden Eingangsports am Ziel, sonst des
+// Ausgangsports an der Quelle, sonst Standardname.
+export function dienstName(zielPorts, port, protokoll, quellAusgaenge = []) {
+  const passt = (p) => p.port === port && p.protokoll === protokoll && p.bezeichnung;
+  return zielPorts.find(passt)?.bezeichnung || quellAusgaenge.find(passt)?.bezeichnung || PORT_NAMEN[port] || '';
 }
 
 export function setzeTyp(pool, eingabe, alterName) {
@@ -102,9 +125,11 @@ export function setzeTyp(pool, eingabe, alterName) {
   }
   const geprueft = normalisierePorts(eingabe.ports ?? []);
   if (geprueft.error) return geprueft;
+  const aus = normalisierePorts(eingabe.ausgangsports ?? []);
+  if (aus.error) return aus;
   // Ohne Angabe (AutoRules, Pools von vor den Symbolen) wird das Symbol am Namen geraten.
   const symbol = eingabe.symbol === undefined ? rateSymbol(name) : normalisiereSymbol(eingabe.symbol);
-  const neu = { name, symbol, ports: geprueft.ports };
+  const neu = { name, symbol, ports: geprueft.ports, ausgangsports: aus.ports };
   const vorhanden = alterName !== undefined && pool.typen.some((t) => t.name === alterName);
   const typen = vorhanden ? pool.typen.map((t) => (t.name === alterName ? neu : t)) : [...pool.typen, neu];
   return { ...pool, typen };

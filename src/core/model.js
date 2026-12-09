@@ -48,6 +48,7 @@ export function addDevice(project, felder) {
     x: felder.x ?? 40,
     y: felder.y ?? 40,
     ports: structuredClone(felder.ports ?? []),
+    ausgangsports: structuredClone(felder.ausgangsports ?? []),
     symbol: felder.symbol ?? '',
   };
   return { project: { ...project, devices: [...project.devices, geraet] }, id };
