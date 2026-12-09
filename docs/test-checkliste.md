@@ -123,3 +123,10 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 6. Ausweichen: drei Geräte in einer Reihe, Pfeil vom linken zum rechten → die Linie läuft mit etwas Abstand um das mittlere Gerät herum, nie hindurch; eine Wand aus Geräten wird außen umgangen.
 7. Größere Anlage (ca. 30 Geräte) mit eckigen Linien: Loslassen nach dem Ziehen reagiert ohne spürbare Verzögerung.
 8. „Pfeile im selben Gang auffächern“ (nur zusammen mit rechtwinkligen Linien; sonst Hinweis): mehrere Pfeile von links in dasselbe Ziel → die gemeinsamen Stücke liegen nebeneinander statt übereinander, jeweils wenige Pixel Abstand, kein Pfeil rutscht in ein Gerät; Ausschalten → wieder übereinander.
+
+## Lange Texte in Geräte-Boxen
+
+1. Gerät „KASTO Dialog Stationen“ mit Ausgangsports 445, 6001, 6201, 8081, 1521 → Box wird breiter, alle Texte stehen innerhalb, Anschlusskreis rechts frei.
+2. Sehr langer Name oder sehr viele Ports → Box höchstens 260 px breit, Rest umgebrochen (Ports nach dem Komma, Namen am Leerzeichen), Box entsprechend höher.
+3. Danach Anordnen (Raster, Spalten, Kreis, Datenfluss) → keine Überlappung; Pfeile und Rahmen passen sich der größeren Box an; PNG/Druck ebenso.
+4. Bestehende Anlagen: Boxen wachsen nach rechts und können Nachbarn berühren – einmal Anordnen oder von Hand schieben.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gruppiereVerbindungen, kantenPunkte, eckigePunkte, geraetRechteck, GERAET_BREITE } from '../src/core/geometry.js';
+import { gruppiereVerbindungen, kantenPunkte, eckigePunkte, geraetRechteck, geraetLayout, GERAET_BREITE, GERAET_MAX } from '../src/core/geometry.js';
 import { createProject, addDevice, addConnection } from '../src/core/model.js';
 
 function anlage() {
@@ -107,4 +107,33 @@ test('eckigePunkte: überlappende Kästen → gerade Linie wie bisher', () => {
   const b = { x: 50, y: 20, w: 100, h: 50 };
   const k = kantenPunkte(a, b, 0);
   assert.deepEqual(eckigePunkte(a, b, 0).punkte, [[k.x1, k.y1], [k.x2, k.y2]]);
+});
+
+const port = (p) => ({ port: p, protokoll: 'TCP', bezeichnung: '' });
+
+test('Geräte-Box wächst mit langem Text bis zur Höchstbreite (Beispiel KASTO Dialog Stationen)', () => {
+  const d = { x: 0, y: 0, name: 'KASTO Dialog Stationen', typ: 'KASTO Dialog WPF', ip: '', symbol: 'pc', ports: [], ausgangsports: [445, 6001, 6201, 8081, 1521].map(port) };
+  const l = geraetLayout(d);
+  assert.ok(l.w > GERAET_BREITE && l.w <= GERAET_MAX, String(l.w));
+  assert.deepEqual(l.zeilen.map((z) => z.text), ['KASTO Dialog Stationen', 'KASTO Dialog WPF', '↗ 445, 6001, 6201, 8081, 1521']);
+  // geschätzte Textbreite passt in die Box (Einzug fürs Symbol + Platz für den Anschluss)
+  for (const z of l.zeilen) assert.ok([...z.text].length * (z.art === 'name' ? 8 : 7) + l.einzug + 14 <= l.w, z.text);
+  assert.equal(geraetRechteck(d).w, l.w);
+});
+
+test('Zu lange Zeilen werden umgebrochen: Ports nach dem Komma, Namen am Leerzeichen; Box wird höher', () => {
+  const ports = [80, 102, 443, 445, 1521, 3389, 5900, 6001, 6201, 8081, 10010].map(port);
+  const d = { x: 0, y: 0, name: 'Sehr langer Gerätename für die Leitwarte in Halle 3', typ: '', ip: '', symbol: '', ports, ausgangsports: [] };
+  const l = geraetLayout(d);
+  assert.equal(l.w, GERAET_MAX);
+  const namen = l.zeilen.filter((z) => z.art === 'name').map((z) => z.text);
+  assert.ok(namen.length >= 2);
+  assert.equal(namen.join(' '), d.name);
+  const portZeilen = l.zeilen.filter((z) => z.art === 'zeile').map((z) => z.text);
+  assert.ok(portZeilen.length >= 2);
+  assert.equal(portZeilen.join(' ').replace(/,\s+/g, ', '), '⇢ 80, 102, 443, 445, 1521, 3389, 5900, 6001, 6201, 8081, 10010');
+  assert.ok(portZeilen.slice(0, -1).every((t) => t.endsWith(',')), 'Umbruch nach dem Komma');
+  assert.equal(geraetRechteck(d).h, 20 + l.zeilen.length * 16);
+  const wort = geraetLayout({ ...d, name: 'X'.repeat(60), ports: [] });
+  assert.ok(wort.zeilen.length >= 2 && wort.zeilen.every((z) => z.text.length * 8 + 24 <= GERAET_MAX));
 });

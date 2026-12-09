@@ -14,8 +14,48 @@ export function geraetZeilen(d) {
   return [d.name || '–', d.typ, d.ip, ein, aus].filter(Boolean);
 }
 
+// Breite wächst mit dem längsten Text (ohne DOM geschätzt: Zeichen × mittlere Breite der
+// Schrift) von GERAET_BREITE bis GERAET_MAX; was dann nicht passt, wird umgebrochen – Ports
+// nach dem Komma, Namen am Leerzeichen, sonst mitten im Wort.
+export const GERAET_MAX = 260;
+export const SYMBOL_EINZUG = 38; // Symbol 22 px + Ränder; ohne Symbol 10 px
+const RECHTS = 14; // Platz für den Anschlusskreis am rechten Rand
+const ZEICHEN = { name: 8, zeile: 7 };
+const textBreite = (t, art) => [...t].length * ZEICHEN[art];
+const einzug = (d) => (d.symbol ? SYMBOL_EINZUG : 10);
+
+function umbrechen(text, art, platz) {
+  if (textBreite(text, art) <= platz) return [text];
+  const teile = text.includes(', ') ? text.split(/(?<=, )/) : text.split(/(?<= )/);
+  const zeilen = [];
+  let aktuell = '';
+  for (let teil of teile) {
+    while (textBreite(teil, art) > platz) { // einzelnes Wort zu lang: hart trennen
+      if (aktuell) { zeilen.push(aktuell.trimEnd()); aktuell = ''; }
+      const n = Math.max(1, Math.floor(platz / ZEICHEN[art]));
+      zeilen.push([...teil].slice(0, n).join(''));
+      teil = [...teil].slice(n).join('');
+    }
+    if (aktuell && textBreite(aktuell + teil.trimEnd(), art) > platz) { zeilen.push(aktuell.trimEnd()); aktuell = ''; }
+    aktuell += teil;
+  }
+  if (aktuell.trim()) zeilen.push(aktuell.trimEnd());
+  return zeilen;
+}
+
+// Breite und fertig umbrochene Zeilen [{text, art: 'name' | 'zeile'}] eines Geräts.
+export function geraetLayout(d) {
+  const roh = geraetZeilen(d).map((text, i) => ({ text, art: i ? 'zeile' : 'name' }));
+  const rand = einzug(d) + RECHTS;
+  const natuerlich = Math.max(...roh.map((z) => textBreite(z.text, z.art))) + rand;
+  const w = Math.min(GERAET_MAX, Math.max(GERAET_BREITE, Math.ceil(natuerlich / 10) * 10));
+  const zeilen = roh.flatMap((z) => umbrechen(z.text, z.art, w - rand).map((text) => ({ text, art: z.art })));
+  return { w, zeilen, einzug: einzug(d) };
+}
+
 export function geraetRechteck(d) {
-  return { x: d.x, y: d.y, w: GERAET_BREITE, h: RAND * 2 + geraetZeilen(d).length * ZEILE };
+  const { w, zeilen } = geraetLayout(d);
+  return { x: d.x, y: d.y, w, h: RAND * 2 + zeilen.length * ZEILE };
 }
 
 // Eine Gruppe je geordnetem Paar (A→B und B→A getrennt); Beschriftung „102, 443/TCP“,

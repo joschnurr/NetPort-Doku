@@ -37,6 +37,8 @@ export const RAHMEN_TITEL = 20;
 const luecke = (wahl) => Math.max(wahl.gruppenAbstand, wahl.rahmen ? 2 * wahl.rahmenRand + RAHMEN_TITEL + 20 : 0);
 const abstand = (v, k) => (Number.isInteger(v) && v >= ABSTAENDE[k].min && v <= ABSTAENDE[k].max ? v : ABSTAENDE[k].standard);
 const raster = (v) => Math.round(v / RASTER) * RASTER;
+// Breiteste Box (Boxen wachsen mit langem Text) – Raster, Spalten und Kreis rechnen damit.
+const breiteste = (project) => Math.max(GERAET_BREITE, ...project.devices.map((d) => geraetRechteck(d).w));
 const vergleich = (a, b) => String(a).localeCompare(String(b), 'de', { sensitivity: 'base', numeric: true });
 const nachTypUndName = (a, b) => vergleich(a.typ, b.typ) || vergleich(a.name, b.name);
 const textListe = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string').map((x) => x.trim()))] : []);
@@ -157,7 +159,7 @@ function spalten(project, gr, wahl) {
   g.gruppen.forEach((gruppe, i) => {
     let y = RAND;
     for (const d of project.devices.filter((x) => g.gruppeVon.get(x.id) === gruppe).sort(nachTypUndName)) {
-      pos[d.id] = { x: RAND + i * (GERAET_BREITE + luecke(wahl) + 40), y };
+      pos[d.id] = { x: RAND + i * (breiteste(project) + luecke(wahl) + 40), y };
       y += geraetRechteck(d).h + 40;
     }
   });
@@ -173,7 +175,7 @@ function rasterAnordnung(project, gr, wahl) {
     const devices = project.devices.filter((d) => gr.gruppeVon.get(d.id) === gruppe).sort(nachTypUndName);
     for (let i = 0; i < devices.length; i += spaltenZahl) {
       const zeile = devices.slice(i, i + spaltenZahl);
-      zeile.forEach((d, j) => { pos[d.id] = { x: RAND + j * (GERAET_BREITE + 80), y }; });
+      zeile.forEach((d, j) => { pos[d.id] = { x: RAND + j * (breiteste(project) + 80), y }; });
       y += Math.max(...zeile.map((d) => geraetRechteck(d).h)) + 70;
     }
     y += luecke(wahl) - 50;
@@ -190,7 +192,7 @@ function kreis(project, gr) {
   const rang = new Map(gr.gruppen.map((g, i) => [g, i]));
   const devices = [...project.devices].sort((a, b) => rang.get(gr.gruppeVon.get(a.id)) - rang.get(gr.gruppeVon.get(b.id))
     || ordnung[a.id].x - ordnung[b.id].x || ordnung[a.id].y - ordnung[b.id].y);
-  const radius = Math.max(160, (n * (GERAET_BREITE + 50)) / (2 * Math.PI));
+  const radius = Math.max(160, (n * (breiteste(project) + 50)) / (2 * Math.PI));
   const pos = {};
   devices.forEach((d, i) => {
     const w = (2 * Math.PI * i) / n - Math.PI / 2;
