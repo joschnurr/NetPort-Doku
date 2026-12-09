@@ -9,7 +9,7 @@ import { mountCanvas } from './ui/canvas.js';
 import { speichere, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
-import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung, setzeGruppenRahmen, setzeLinien } from './core/anordnung.js';
+import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung, setzeGruppenRahmen, setzeLinien, setzeAuffaechern } from './core/anordnung.js';
 import { zeigeHinweis, bearbeiteReihenfolge } from './ui/dialogs.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
@@ -110,7 +110,11 @@ const AKTIONEN = {
         if (!wahl.rahmen && wahl.gruppe === 'keine') zeigeHinweis(T.rahmenOhneGruppen);
         else blatt.einpassen();
       }, wahl.rahmen],
-      ['linien', T.linienEckig, () => store.apply((p) => setzeLinien(p, wahl.linien === 'eckig' ? 'gerade' : 'eckig')), wahl.linien === 'eckig'], ['-'],
+      ['linien', T.linienEckig, () => store.apply((p) => setzeLinien(p, wahl.linien === 'eckig' ? 'gerade' : 'eckig')), wahl.linien === 'eckig'],
+      ['auffaechern', T.auffaechern, () => {
+        store.apply((p) => setzeAuffaechern(p, !wahl.auffaechern));
+        if (!wahl.auffaechern && wahl.linien !== 'eckig') zeigeHinweis(T.auffaechernNurEckig);
+      }, wahl.auffaechern], ['-'],
       ['einpassen', T.einpassen, () => blatt.einpassen()]]);
   },
   thema: (k) => zeigeMenue(k, THEMA_MENUE.map(([w, l]) => [w, l, () => thema.setze(w), thema.wahl() === w])),

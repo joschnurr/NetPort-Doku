@@ -50,6 +50,7 @@ export function anordnungsWahl(project) {
     reihenfolge: { zone: textListe(a.reihenfolge?.zone), zweck: textListe(a.reihenfolge?.zweck) },
     rahmen: a.rahmen === true,
     linien: a.linien === 'eckig' ? 'eckig' : 'gerade',
+    auffaechern: a.auffaechern === true,
     gruppenAbstand: abstand(a.gruppenAbstand, 'gruppenAbstand'),
     rahmenRand: abstand(a.rahmenRand, 'rahmenRand'),
   };
@@ -267,6 +268,13 @@ export function setzeGruppenRahmen(project, an) {
   const wahl = anordnungsWahl(project);
   if (wahl.rahmen === an && project.anordnung) return project;
   return { ...project, anordnung: { ...wahl, rahmen: an } };
+}
+
+// Pfeile im selben Gang nebeneinander auffächern (nur bei rechtwinkligen Linien wirksam).
+export function setzeAuffaechern(project, an) {
+  const wahl = anordnungsWahl(project);
+  if (wahl.auffaechern === an && project.anordnung) return project;
+  return { ...project, anordnung: { ...wahl, auffaechern: an } };
 }
 
 // Linienführung der Pfeile: 'gerade' (auch schräg) oder 'eckig' (rechtwinklig mit Ecken).

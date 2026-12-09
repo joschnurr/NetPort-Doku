@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createProject, addDevice, addConnection } from '../src/core/model.js';
 import { geraetRechteck } from '../src/core/geometry.js';
-import { ANORDNUNGEN, berechneAnordnung, ordneAn, waehleAnordnung, hauptzwecke, gruppen, anordnungsWahl, gruppenRahmen, setzeGruppenRahmen, belegteRechtecke } from '../src/core/anordnung.js';
+import { ANORDNUNGEN, berechneAnordnung, ordneAn, waehleAnordnung, hauptzwecke, gruppen, anordnungsWahl, gruppenRahmen, setzeGruppenRahmen, belegteRechtecke, setzeAuffaechern } from '../src/core/anordnung.js';
 import { parseProject, serializeProject } from '../src/core/io.js';
 import { zonenListe } from '../src/core/model.js';
 import { mitZweckFarben } from '../src/core/zwecke.js';
@@ -67,7 +67,7 @@ test('Oberfläche: Anordnen-Menü ordnet an, Strg+Z stellt die vorige Anordnung 
   const lage = () => [...s.w.document.querySelectorAll('#blatt .geraet rect')].map((r) => `${r.getAttribute('x')},${r.getAttribute('y')}`).join(' ');
   const vorher = lage();
   s.klick(s.$('.kopf [data-aktion="anordnen"]'));
-  assert.equal(s.w.document.querySelectorAll('.menue [data-menue]').length, 12);
+  assert.equal(s.w.document.querySelectorAll('.menue [data-menue]').length, 13);
   assert.ok(s.$('.menue [data-menue="gruppe-keine"]').classList.contains('aktiv'));
   s.klick(s.$('.menue [data-menue="fluss-ob"]'));
   assert.notEqual(lage(), vorher);
@@ -107,7 +107,7 @@ for (const [art] of ANORDNUNGEN) {
       const neu = waehleAnordnung(p, { art, gruppe });
       const r = neu.devices.map(geraetRechteck);
       for (let i = 0; i < r.length; i += 1) for (let j = i + 1; j < r.length; j += 1) assert.ok(!ueberlappen(r[i], r[j]), `${neu.devices[i].name} / ${neu.devices[j].name}`);
-      assert.deepEqual(neu.anordnung, { art, gruppe, reihenfolge: { zone: [], zweck: [] }, rahmen: false, linien: 'gerade', gruppenAbstand: 80, rahmenRand: 14 });
+      assert.deepEqual(neu.anordnung, { art, gruppe, reihenfolge: { zone: [], zweck: [] }, rahmen: false, linien: 'gerade', auffaechern: false, gruppenAbstand: 80, rahmenRand: 14 });
       assert.equal(waehleAnordnung(neu, {}), neu);
     });
   }
@@ -134,10 +134,10 @@ test('Spalten nach Zone mit eigener Reihenfolge; Wahl wird gespeichert und wiede
   const x = (n) => neu.devices.find((d) => d.id === id[n]).x;
   assert.ok(x('Router') < x('Server') && x('Server') < x('SPS 1') && x('SPS 1') < x('Internet'));
   const gelesen = parseProject(serializeProject(neu)).project;
-  assert.deepEqual(anordnungsWahl(gelesen), { art: 'spalten', gruppe: 'zone', reihenfolge: { zone: ['DMZ', 'Büro'], zweck: [] }, rahmen: false, linien: 'gerade', gruppenAbstand: 80, rahmenRand: 14 });
+  assert.deepEqual(anordnungsWahl(gelesen), { art: 'spalten', gruppe: 'zone', reihenfolge: { zone: ['DMZ', 'Büro'], zweck: [] }, rahmen: false, linien: 'gerade', auffaechern: false, gruppenAbstand: 80, rahmenRand: 14 });
   const kaputt = JSON.parse(serializeProject(neu));
   kaputt.anordnung = { art: 'quer', gruppe: 7, reihenfolge: { zone: 'x', zweck: [1, 'A', 'A'] } };
-  assert.deepEqual(parseProject(JSON.stringify(kaputt)).project.anordnung, { art: 'fluss-lr', gruppe: 'keine', reihenfolge: { zone: [], zweck: ['A'] }, rahmen: false, linien: 'gerade', gruppenAbstand: 80, rahmenRand: 14 });
+  assert.deepEqual(parseProject(JSON.stringify(kaputt)).project.anordnung, { art: 'fluss-lr', gruppe: 'keine', reihenfolge: { zone: [], zweck: ['A'] }, rahmen: false, linien: 'gerade', auffaechern: false, gruppenAbstand: 80, rahmenRand: 14 });
   delete kaputt.anordnung;
   assert.equal('anordnung' in parseProject(JSON.stringify(kaputt)).project, false);
 });
@@ -299,4 +299,24 @@ test('Oberfläche: rechtwinklige Linien ein- und ausschalten, gespeichert in der
   s.klick(s.$('.menue [data-menue="linien"]'));
   s.taste('z', { ctrlKey: true });
   assert.ok(punkte().slice(1).every(([x, y], i) => x === punkte()[i][0] || y === punkte()[i][1]), 'Strg+Z → wieder rechtwinklig');
+});
+
+test('Oberfläche: Auffächern schalten – Hinweis ohne rechtwinklige Linien, Häkchen, gespeichert', async () => {
+  const s = await ladeSeite();
+  s.klick(s.$('[data-typ="Router"]'));
+  const menue = (k) => { s.klick(s.$('.kopf [data-aktion="anordnen"]')); s.klick(s.$(`.menue [data-menue="${k}"]`)); };
+  menue('auffaechern');
+  assert.match(s.$('#meldung').textContent, /rechtwinklig/);
+  s.klick(s.$('.kopf [data-aktion="anordnen"]'));
+  assert.ok(s.$('.menue [data-menue="auffaechern"]').classList.contains('aktiv'));
+  s.klick(s.$('.menue [data-menue="auffaechern"]'));
+  s.klick(s.$('.kopf [data-aktion="anordnen"]'));
+  assert.ok(!s.$('.menue [data-menue="auffaechern"]').classList.contains('aktiv'));
+});
+
+test('Auffächern wird in der Anlage-Datei gespeichert', () => {
+  const { p } = anlage();
+  const an = setzeAuffaechern(p, true);
+  assert.equal(setzeAuffaechern(an, true), an);
+  assert.equal(parseProject(serializeProject(an)).project.anordnung.auffaechern, true);
 });

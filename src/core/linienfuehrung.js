@@ -181,3 +181,64 @@ export function umgehePunkte(a, b, hindernisse, versatz = 0) {
   const punkte = vereinfache([start.rand.map(r2), ...weg, ziele[ende.ziel].rand.map(r2)]);
   return { punkte, ...beschriftung(punkte) };
 }
+
+// Auffächern: Pfeile, deren Stücke im selben Gang aufeinanderliegen (gleiche Richtung,
+// gleiche Lage, überlappende Länge), werden nebeneinandergelegt – um die alte Lage herum
+// zentriert, höchstens ±10 px, damit sie den Abstand zu den Geräten nicht aufbrauchen.
+// Die Reihenfolge folgt der Abbiegerichtung davor und danach, das spart Kreuzungen.
+// Anfangs- und Endstück rutschen dabei an der Geräteseite entlang.
+export const FAECHER_ABSTAND = 8;
+const FAECHER_MAX = 20;
+export function faechereAuf(wege) {
+  const stuecke = [];
+  wege.forEach((w, n) => {
+    for (let i = 1; i < w.punkte.length; i += 1) {
+      const [a, b] = [w.punkte[i - 1], w.punkte[i]];
+      const waagerecht = a[1] === b[1];
+      if (waagerecht && a[0] === b[0]) continue;
+      const lage = waagerecht ? a[1] : a[0];
+      const [von, bis] = waagerecht ? [Math.min(a[0], b[0]), Math.max(a[0], b[0])] : [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+      // Abbiegen davor/danach: wohin (quer zum Stück) laufen die Nachbarstücke?
+      const vor = w.punkte[i - 2]; const nach = w.punkte[i + 1];
+      const seite = (p) => (p ? Math.sign((waagerecht ? p[1] : p[0]) - lage) : 0);
+      stuecke.push({ n, i, waagerecht, lage, von, bis, seite: seite(vor) + seite(nach) });
+    }
+  });
+  // Gruppen: gleiche Richtung und Lage, Längen überlappen (verkettet).
+  const schluessel = new Map();
+  for (const s of stuecke) {
+    const k = `${s.waagerecht ? 'h' : 'v'}${s.lage}`;
+    if (!schluessel.has(k)) schluessel.set(k, []);
+    schluessel.get(k).push(s);
+  }
+  const verschiebung = new Map(); // `${n}:${i}` → Versatz
+  for (const liste of schluessel.values()) {
+    liste.sort((a, b) => a.von - b.von);
+    let gruppe = []; let ende = -Infinity;
+    const fertig = () => {
+      if (gruppe.length > 1) {
+        gruppe.sort((a, b) => a.seite - b.seite || a.n - b.n);
+        const abstand = Math.min(FAECHER_ABSTAND, FAECHER_MAX / (gruppe.length - 1));
+        gruppe.forEach((s, k) => verschiebung.set(`${s.n}:${s.i}`, (k - (gruppe.length - 1) / 2) * abstand));
+      }
+    };
+    for (const s of liste) {
+      if (s.von < ende - 1) { gruppe.push(s); ende = Math.max(ende, s.bis); } else { fertig(); gruppe = [s]; ende = s.bis; }
+    }
+    fertig();
+  }
+  if (!verschiebung.size) return wege;
+  return wege.map((w, n) => {
+    const punkte = w.punkte.map((p) => [...p]);
+    let geaendert = false;
+    for (let i = 1; i < punkte.length; i += 1) {
+      const d = verschiebung.get(`${n}:${i}`);
+      if (!d) continue;
+      geaendert = true;
+      const achse = w.punkte[i - 1][1] === w.punkte[i][1] ? 1 : 0;
+      punkte[i - 1][achse] = r2(w.punkte[i - 1][achse] + d);
+      punkte[i][achse] = r2(w.punkte[i][achse] + d);
+    }
+    return geaendert ? { ...w, punkte, ...beschriftung(punkte) } : w;
+  });
+}

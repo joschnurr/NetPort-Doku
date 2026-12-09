@@ -122,3 +122,4 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 5. PNG und Druckansicht zeigen die eckigen Linien; Ausschalten → wieder gerade; Speichern/Öffnen behält die Einstellung.
 6. Ausweichen: drei Geräte in einer Reihe, Pfeil vom linken zum rechten → die Linie läuft mit etwas Abstand um das mittlere Gerät herum, nie hindurch; eine Wand aus Geräten wird außen umgangen.
 7. Größere Anlage (ca. 30 Geräte) mit eckigen Linien: Loslassen nach dem Ziehen reagiert ohne spürbare Verzögerung.
+8. „Pfeile im selben Gang auffächern“ (nur zusammen mit rechtwinkligen Linien; sonst Hinweis): mehrere Pfeile von links in dasselbe Ziel → die gemeinsamen Stücke liegen nebeneinander statt übereinander, jeweils wenige Pixel Abstand, kein Pfeil rutscht in ein Gerät; Ausschalten → wieder übereinander.
