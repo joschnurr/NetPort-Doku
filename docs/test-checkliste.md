@@ -96,5 +96,14 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 4. Pool-Typ mit Ausgangsport anlegen → neues Gerät dieses Typs hat ihn; Pool speichern/laden behält ihn.
 5. Anlage mit ca. 10 Geräten: Anordnen → jede der fünf Arten; Kästen überlappen nicht, Beschriftungen der Pfeile haben Platz, die Ansicht zeigt danach alle Geräte. Strg+Z stellt die vorige Anordnung wieder her.
 6. „Datenfluss links → rechts“: Internet/Router links, Server in der Mitte, SPSen rechts.
-7. „Nach Zonen“: eine Spalte je Zone (Zone im Gerätedialog oder in der Gerätetabelle setzen), Geräte ohne Zone ganz rechts.
+7. „Spalten je Gruppe“ ohne Gruppen: eine Spalte je Zone (Zone im Gerätedialog oder in der Gerätetabelle setzen), Geräte ohne Zone ganz rechts.
 8. „Ansicht einpassen“ nach starkem Zoomen/Verschieben → alle Geräte wieder sichtbar.
+
+## Zonen-Vorschläge, Gruppen beim Anordnen
+
+1. Zone „Produktion“ an einem Gerät setzen → im Gerätedialog eines anderen Geräts und in der Gerätetabelle wird „Produktion“ im Zonenfeld vorgeschlagen; beim Tippen in der Tabelle bleibt der Fokus im Feld.
+2. Anordnen → „Gruppen nach Zweck“ (Häkchen): mit „Datenfluss links → rechts“ stehen Geräte mit Zweck „Production“ in einem Band, „Support“ in einem eigenen Band darunter; Pfeilrichtung bleibt links → rechts. Geräte ohne Zweck zuletzt.
+3. „Reihenfolge der Gruppen …“ → Liste der Zwecke (mit Farbpunkt), ↑/↓ verschieben, OK → sofort neu angeordnet; Strg+Z stellt die vorige Lage wieder her.
+4. „Gruppen nach Zone“ mit „Datenfluss oben → unten“: je Zone ein Band nebeneinander; mit „Spalten je Gruppe“ eine Spalte je Zone in der gewählten Reihenfolge; Raster: jede Zone beginnt eine neue Zeile; Kreis: jede Zone ein zusammenhängender Bogen.
+5. Speichern und neu öffnen → Gruppierung und Reihenfolge sind noch eingestellt (Häkchen im Menü, Reihenfolge im Dialog).
+6. „Reihenfolge der Gruppen …“ bei „Ohne Gruppen“ → Hinweis, erst Gruppen zu wählen.

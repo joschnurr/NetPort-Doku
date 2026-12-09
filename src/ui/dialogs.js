@@ -1,9 +1,10 @@
 // Modale Dialoge: Gerät, Verbindung, Gerätetyp. Ein Dialog schließt nur bei Erfolg –
 // Fehler aus Modell/Pool erscheinen im Dialog, damit keine Eingabe verloren geht.
 import { T, esc } from './texte.js';
-import { PROTOKOLLE, updateDevice, updateConnection, addConnection } from '../core/model.js';
+import { PROTOKOLLE, updateDevice, updateConnection, addConnection, zonenListe } from '../core/model.js';
 import { normalisierePorts, setzeTyp, portVorschlaege } from '../core/pool.js';
-import { zweckListe } from '../core/zwecke.js';
+import { zweckListe, zweckFarbe } from '../core/zwecke.js';
+import { anordnungsWahl, gruppen, waehleAnordnung } from '../core/anordnung.js';
 import { symbolWahl, leseSymbol, verdrahteSymbolWahl } from './symbolwahl.js';
 
 let meldungsTimer;
@@ -77,13 +78,16 @@ const wert = (dlg, name) => dlg.querySelector(`[name="${name}"]`).value.trim();
 // Zweck-Feld mit den im Projekt schon verwendeten Zwecken als Auswahl (freier Text bleibt möglich).
 const zweckFeld = (project, wert0) => `${feld('zweck', T.zweck, wert0, 'list="dlg-zwecke"')}<datalist id="dlg-zwecke">${zweckListe(project)
   .map((z) => `<option value="${esc(z)}">`).join('')}</datalist>`;
+// Zone-Feld ebenso mit den schon verwendeten Zonen.
+const zoneFeld = (project, wert0) => `${feld('zone', T.zone, wert0, 'list="dlg-zonen"')}<datalist id="dlg-zonen">${zonenListe(project)
+  .map((z) => `<option value="${esc(z)}">`).join('')}</datalist>`;
 
 export function bearbeiteGeraet(store, id) {
   const d = store.get().project.devices.find((x) => x.id === id);
   if (!d) return;
   const typen = store.get().pool.typen.map((t) => `<option value="${esc(t.name)}">`).join('');
   const dlg = oeffne(T.dlgGeraet, `<div class="felder">${feld('name', T.name, d.name)}${feld('typ', T.typ, d.typ, 'list="dlg-typen"')}<datalist id="dlg-typen">${typen}</datalist>
-    ${feld('ip', T.ip, d.ip)}${feld('zone', T.zone, d.zone)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol)}${portListe(d.ports)}${portListe(d.ausgangsports, 'aus')}`, (dlg) => {
+    ${feld('ip', T.ip, d.ip)}${zoneFeld(store.get().project, d.zone)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol)}${portListe(d.ports)}${portListe(d.ausgangsports, 'aus')}`, (dlg) => {
     const ports = lesePorts(dlg);
     if (ports.error) return ports;
     const aus = lesePorts(dlg, 'aus');
@@ -174,5 +178,36 @@ export function verbindeGeraete(store, von, nach) {
     }
     if (fehler.length) zeigeFehler(fehler.join(' · '));
     return undefined;
+  });
+}
+
+// Reihenfolge der Gruppen (Zonen bzw. Zwecke) für das Anordnen festlegen; OK übernimmt sie
+// und ordnet sofort neu an (ein Rückgängig-Schritt).
+export function bearbeiteReihenfolge(store, danach) {
+  const project = store.get().project;
+  const wahl = anordnungsWahl(project);
+  if (wahl.gruppe === 'keine') return void zeigeHinweis(T.ersteGruppenWaehlen);
+  const nach = wahl.gruppe;
+  const ohne = nach === 'zone' ? T.ohneZone : T.ohneZweck;
+  const eintrag = (g) => {
+    const farbe = nach === 'zweck' && g ? zweckFarbe(project, g) : null;
+    return `<li data-gruppe="${esc(g)}">${farbe ? `<span class="farbe" style="background:${esc(farbe)}"></span>` : ''}<span class="name">${esc(g || ohne)}</span>
+      <button type="button" data-schiebe="-1" title="${T.hoch}">↑</button><button type="button" data-schiebe="1" title="${T.runter}">↓</button></li>`;
+  };
+  const dlg = oeffne(T.dlgReihenfolge, `<p class="leer">${T.reihenfolgeHinweis}${nach === 'zweck' ? ` ${T.reihenfolgeZweckHinweis}` : ''}</p>
+    <ol class="reihenfolge">${gruppen(project, nach, wahl).gruppen.map(eintrag).join('')}</ol>`, (d) => {
+    const reihenfolge = [...d.querySelectorAll('.reihenfolge li')].map((li) => li.dataset.gruppe);
+    if (!store.get().project.devices.length) return undefined;
+    store.apply((p) => waehleAnordnung(p, { reihenfolge: { [nach]: reihenfolge } }));
+    danach?.();
+    return undefined;
+  });
+  dlg.addEventListener('click', (e) => {
+    const knopf = e.target.closest('[data-schiebe]');
+    if (!knopf) return;
+    const li = knopf.closest('li');
+    if (knopf.dataset.schiebe === '-1') li.previousElementSibling?.before(li);
+    else li.nextElementSibling?.after(li);
+    knopf.focus();
   });
 }

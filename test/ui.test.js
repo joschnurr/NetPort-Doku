@@ -326,6 +326,17 @@ test('Gerätetabelle: Reiter, Werte in Zellen ändern, sortieren, hinzufügen, l
   assert.equal(s.$$('#tab-geraete tr[data-device]').length, 3);
   s.klick(zeile('Webcam').querySelector('[data-aktion="loeschen"]'));
   assert.equal(s.$$('#tab-geraete tr[data-device]').length, 2);
+  // Zone: schon verwendete Zonen stehen als Vorschlag bereit – in der Tabelle und im Dialog.
+  const zoneFeld = zeile('SPS').querySelector('[name="zone"]');
+  zoneFeld.focus();
+  s.setze(zoneFeld, 'Produktion');
+  assert.equal(s.w.document.activeElement, zoneFeld, 'Fokus bleibt im Zonenfeld');
+  assert.equal(zeile('Server').querySelector('[name="zone"]').getAttribute('list'), 'geraete-zonen');
+  assert.deepEqual(s.$$('#geraete-zonen option').map((o) => o.value), ['Produktion']);
+  s.klick(zeile('Server').querySelector('[data-aktion="bearbeiten"]'));
+  assert.deepEqual(s.$$('.dialog #dlg-zonen option').map((o) => o.value), ['Produktion']);
+  assert.equal(s.$('.dialog [name="zone"]').getAttribute('list'), 'dlg-zonen');
+  s.klick(s.$('.dialog [data-aktion="abbrechen"]'));
   s.klick(s.$('[data-reiter="verbindungen"]'));
   assert.equal(s.$('#tab-verbindungen').hidden, false);
 });

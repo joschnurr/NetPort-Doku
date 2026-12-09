@@ -3,7 +3,7 @@
 // der Verbindungstabelle werden nur Werte nachgezogen, solange sich die Zeilen nicht ändern –
 // sonst ginge beim Tabben der Fokus verloren.
 import { T, esc } from './texte.js';
-import { updateDevice, removeDevice, dupliziereGeraet } from '../core/model.js';
+import { updateDevice, removeDevice, dupliziereGeraet, zonenListe } from '../core/model.js';
 import { symbolIcon } from '../core/symbole.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { bearbeiteGeraet, zeigeFehler } from './dialogs.js';
@@ -28,14 +28,14 @@ export function mountGeraeteTabelle(el, store) {
 
   const zeile = (d, auswahl) => `<tr data-device="${esc(d.id)}"${auswahl?.art === 'device' && auswahl.id === d.id ? ' class="ausgewaehlt"' : ''}>
     <td class="symbolzelle" data-symbol="${esc(d.symbol)}">${symbolIcon(d.symbol, 18)}</td>
-    ${FELDER.map(([k]) => `<td><input name="${k}" value="${esc(d[k])}"${k === 'typ' ? ' list="geraete-typen"' : ''}></td>`).join('')}
+    ${FELDER.map(([k]) => `<td><input name="${k}" value="${esc(d[k])}"${k === 'typ' ? ' list="geraete-typen"' : ''}${k === 'zone' ? ' list="geraete-zonen"' : ''}></td>`).join('')}
     <td class="ports">${esc(portText(d.ports))}</td><td class="ports aus">${esc(portText(d.ausgangsports ?? []))}</td>
     <td class="knoepfe-zelle"><button data-aktion="bearbeiten" title="${T.bearbeitenPorts}">✎</button><button data-aktion="duplizieren" title="${T.duplizieren}">⧉</button><button data-aktion="loeschen" title="${T.geraetLoeschen}">×</button></td></tr>`;
 
   const baue = () => {
     const { pool, auswahl } = store.get();
     const pfeil = (key) => (sortierung?.key === key ? (sortierung.richtung > 0 ? ' ▲' : ' ▼') : '');
-    el.innerHTML = `<datalist id="geraete-typen">${pool.typen.map((t) => `<option value="${esc(t.name)}">`).join('')}</datalist>
+    el.innerHTML = `<datalist id="geraete-zonen"></datalist><datalist id="geraete-typen">${pool.typen.map((t) => `<option value="${esc(t.name)}">`).join('')}</datalist>
       <table class="verbindungen geraete-tabelle"><thead><tr><th></th>${SPALTEN.map(([k, l]) => `<th data-sort="${k}">${l}${pfeil(k)}</th>`).join('')}<th></th></tr></thead>
       <tbody>${sortiert().map((d) => zeile(d, auswahl)).join('')}</tbody>
       <tfoot><tr data-rolle="neues-geraet"><td></td><td colspan="2"><select name="neuer-typ"><option value="">${T.typWaehlen}</option>${pool.typen
@@ -63,7 +63,19 @@ export function mountGeraeteTabelle(el, store) {
 
   const bearbeitetGerade = () => el.contains(document.activeElement) && document.activeElement.closest('tbody');
 
+  // Schon verwendete Zonen als Vorschläge – nur die Liste nachziehen, damit der Fokus bleibt.
+  const zeigeZonen = () => {
+    const liste = el.querySelector('#geraete-zonen');
+    const html = zonenListe(store.get().project).map((z) => `<option value="${esc(z)}">`).join('');
+    if (liste && liste.innerHTML !== html) liste.innerHTML = html;
+  };
+
   const render = () => {
+    zeichne();
+    zeigeZonen();
+  };
+
+  const zeichne = () => {
     const { pool } = store.get();
     const reihenfolge = sortiert().map((d) => d.id);
     const rest = [pool.typen.map((t) => t.name), sortierung];

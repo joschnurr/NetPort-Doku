@@ -26,6 +26,12 @@ export function createProject(meta = {}) {
   };
 }
 
+// Alle verwendeten Zonen (ohne leere, ohne Doppelte) als Vorschlagsliste – wie bei den Zwecken.
+export function zonenListe(project) {
+  return [...new Set(project.devices.map((d) => String(d.zone ?? '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true }));
+}
+
 export function normalizePort(p) {
   if (typeof p === 'string') p = p.trim() === '' ? NaN : Number(p);
   return Number.isInteger(p) && p >= 1 && p <= 65535 ? p : null;

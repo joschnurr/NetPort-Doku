@@ -9,8 +9,8 @@ import { mountCanvas } from './ui/canvas.js';
 import { speichere, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
-import { ANORDNUNGEN, ordneAn } from './core/anordnung.js';
-import { zeigeHinweis } from './ui/dialogs.js';
+import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung } from './core/anordnung.js';
+import { zeigeHinweis, bearbeiteReihenfolge } from './ui/dialogs.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
 const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete]];
@@ -65,7 +65,7 @@ function zeigeMenue(knopf, eintraege) {
   document.querySelector('.menue')?.remove();
   const m = document.createElement('div');
   m.className = 'menue';
-  m.innerHTML = eintraege.map(([k, l, , aktiv]) => `<button data-menue="${k}"${aktiv ? ' class="aktiv"' : ''}>${aktiv ? '✓ ' : ''}${esc(l)}</button>`).join('');
+  m.innerHTML = eintraege.map(([k, l, , aktiv]) => (k === '-' ? '<hr>' : `<button data-menue="${k}"${aktiv ? ' class="aktiv"' : ''}>${aktiv ? '✓ ' : ''}${esc(l)}</button>`)).join('');
   const r = knopf.getBoundingClientRect();
   Object.assign(m.style, { left: `${r.left}px`, top: `${r.bottom + 2}px` });
   const zu = (e) => { if (!m.contains(e.target) && e.target !== knopf) { m.remove(); document.removeEventListener('mousedown', zu); } };
@@ -82,9 +82,10 @@ function zeigeMenue(knopf, eintraege) {
 
 const svg = () => blatt.svgElement();
 // Anordnen = ein Rückgängig-Schritt; danach die Ansicht auf alle Geräte einpassen.
-const ordne = (art) => {
+// aenderung: {art} oder {gruppe} – die übrige Wahl kommt aus dem Projekt.
+const ordne = (aenderung) => {
   if (!store.get().project.devices.length) return void zeigeHinweis(T.keineGeraeteAnordnen);
-  store.apply((p) => ordneAn(p, art));
+  store.apply((p) => waehleAnordnung(p, aenderung));
   blatt.einpassen();
   zeigeHinweis(T.angeordnet);
 };
@@ -99,7 +100,13 @@ const AKTIONEN = {
   ausgabe: (k) => zeigeMenue(k, [['csv', T.csv, () => exportCsv(store)], ['png', T.png, () => exportPng(store, svg())],
     ['uebersicht', T.druckUebersicht, () => druckansicht(store, 'uebersicht', svg())], ['freigabe', T.druckFreigabe, () => druckansicht(store, 'freigabe', svg())],
     ['doku', T.druckDoku, () => druckansicht(store, 'doku', svg())]]),
-  anordnen: (k) => zeigeMenue(k, [...ANORDNUNGEN.map(([art, l]) => [art, l, () => ordne(art)]), ['einpassen', T.einpassen, () => blatt.einpassen()]]),
+  anordnen: (k) => {
+    const wahl = anordnungsWahl(store.get().project);
+    zeigeMenue(k, [...ANORDNUNGEN.map(([art, l]) => [art, l, () => ordne({ art })]), ['-'],
+      ...GRUPPIERUNGEN.map(([g, l]) => [`gruppe-${g}`, l, () => ordne({ gruppe: g }), wahl.gruppe === g]),
+      ['reihenfolge', T.gruppenReihenfolge, () => bearbeiteReihenfolge(store, () => { blatt.einpassen(); zeigeHinweis(T.angeordnet); })], ['-'],
+      ['einpassen', T.einpassen, () => blatt.einpassen()]]);
+  },
   thema: (k) => zeigeMenue(k, THEMA_MENUE.map(([w, l]) => [w, l, () => thema.setze(w), thema.wahl() === w])),
 };
 kopf.addEventListener('click', (e) => {

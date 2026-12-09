@@ -3,6 +3,7 @@
 import { FORMAT_VERSION, createProject, normalizePort, normalizeProtokoll } from './model.js';
 import { leseZweckFarben, mitZweckFarben } from './zwecke.js';
 import { normalisiereSymbol } from './symbole.js';
+import { leseAnordnung } from './anordnung.js';
 
 const KEIN_PROJEKT = 'Das ist keine gültige Netzplan-Datei.';
 const text = (v) => (v === undefined || v === null ? '' : String(v));
@@ -77,6 +78,9 @@ export function parseProject(eingabe) {
 
   // zweckFarben ist ein Zusatzfeld (gleiche formatVersion): ältere Dateien bekommen hier Farben.
   const project = mitZweckFarben({ formatVersion: FORMAT_VERSION, meta, devices, connections, zweckFarben: leseZweckFarben(daten.zweckFarben) });
+  // anordnung (Gruppierung und Reihenfolge der Gruppen) ist ebenfalls ein Zusatzfeld.
+  const anordnung = leseAnordnung(daten.anordnung);
+  if (anordnung) project.anordnung = anordnung;
   return hinweise.length ? { project, warnung: hinweise.join(' ') } : { project };
 }
 
