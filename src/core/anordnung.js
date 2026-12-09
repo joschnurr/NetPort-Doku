@@ -26,7 +26,16 @@ export const GRUPPIERUNGEN = [
 
 const RAND = 40;
 const RASTER = 10;
-const GRUPPEN_ABSTAND = 80; // lässt Platz für Gruppenrahmen samt Beschriftung
+// Einstellbare Abstände (Pixel auf dem Blatt) mit Standard und erlaubtem Bereich.
+export const ABSTAENDE = {
+  gruppenAbstand: { standard: 80, min: 20, max: 400 }, // zwischen zwei Gruppen
+  rahmenRand: { standard: 14, min: 4, max: 80 }, // vom Gerät bis zum Gruppenrahmen
+};
+export const RAHMEN_TITEL = 20;
+// Wirksamer Abstand zwischen Gruppen: mit Rahmen mindestens so groß, dass sich zwei Rahmen
+// samt Titel nicht berühren (sonst gälte ein zu kleiner Wert und die Rahmen überlappten).
+const luecke = (wahl) => Math.max(wahl.gruppenAbstand, wahl.rahmen ? 2 * wahl.rahmenRand + RAHMEN_TITEL + 20 : 0);
+const abstand = (v, k) => (Number.isInteger(v) && v >= ABSTAENDE[k].min && v <= ABSTAENDE[k].max ? v : ABSTAENDE[k].standard);
 const raster = (v) => Math.round(v / RASTER) * RASTER;
 const vergleich = (a, b) => String(a).localeCompare(String(b), 'de', { sensitivity: 'base', numeric: true });
 const nachTypUndName = (a, b) => vergleich(a.typ, b.typ) || vergleich(a.name, b.name);
@@ -40,6 +49,8 @@ export function anordnungsWahl(project) {
     gruppe: GRUPPIERUNGEN.some(([k]) => k === a.gruppe) ? a.gruppe : 'keine',
     reihenfolge: { zone: textListe(a.reihenfolge?.zone), zweck: textListe(a.reihenfolge?.zweck) },
     rahmen: a.rahmen === true,
+    gruppenAbstand: abstand(a.gruppenAbstand, 'gruppenAbstand'),
+    rahmenRand: abstand(a.rahmenRand, 'rahmenRand'),
   };
 }
 
@@ -101,7 +112,7 @@ function flussRoh(project, rankdir) {
 // Datenfluss. Mit Gruppen bleiben die Stufen (Spalten bei LR, Zeilen bei TB) wie im ganzen
 // Graphen; quer dazu bekommt jede Gruppe ein eigenes Band – bei LR untereinander, bei TB
 // nebeneinander. So bleibt die Flussrichtung auch über Gruppengrenzen hinweg erhalten.
-function fluss(project, rankdir, gr) {
+function fluss(project, rankdir, gr, wahl) {
   const roh = flussRoh(project, rankdir);
   if (gr.gruppen.length <= 1) {
     return Object.fromEntries(Object.entries(roh).map(([id, n]) => [id, { x: n.x - n.width / 2, y: n.y - n.height / 2 }]));
@@ -132,7 +143,7 @@ function fluss(project, rankdir, gr) {
       }
       tiefe = Math.max(tiefe, q - abstand - band);
     }
-    band += tiefe + GRUPPEN_ABSTAND;
+    band += tiefe + luecke(wahl);
   }
   return pos;
 }
@@ -144,7 +155,7 @@ function spalten(project, gr, wahl) {
   g.gruppen.forEach((gruppe, i) => {
     let y = RAND;
     for (const d of project.devices.filter((x) => g.gruppeVon.get(x.id) === gruppe).sort(nachTypUndName)) {
-      pos[d.id] = { x: RAND + i * (GERAET_BREITE + 120), y };
+      pos[d.id] = { x: RAND + i * (GERAET_BREITE + luecke(wahl) + 40), y };
       y += geraetRechteck(d).h + 40;
     }
   });
@@ -152,7 +163,7 @@ function spalten(project, gr, wahl) {
 }
 
 // Raster nach Typ und Name; jede Gruppe beginnt eine neue Zeile.
-function rasterAnordnung(project, gr) {
+function rasterAnordnung(project, gr, wahl) {
   const spaltenZahl = Math.max(1, Math.ceil(Math.sqrt(project.devices.length * 1.5)));
   const pos = {};
   let y = RAND;
@@ -163,7 +174,7 @@ function rasterAnordnung(project, gr) {
       zeile.forEach((d, j) => { pos[d.id] = { x: RAND + j * (GERAET_BREITE + 80), y }; });
       y += Math.max(...zeile.map((d) => geraetRechteck(d).h)) + 70;
     }
-    y += 30;
+    y += luecke(wahl) - 50;
   }
   return pos;
 }
@@ -188,8 +199,8 @@ function kreis(project, gr) {
 }
 
 const ARTEN = {
-  'fluss-lr': (p, gr) => fluss(p, 'LR', gr),
-  'fluss-ob': (p, gr) => fluss(p, 'TB', gr),
+  'fluss-lr': (p, gr, wahl) => fluss(p, 'LR', gr, wahl),
+  'fluss-ob': (p, gr, wahl) => fluss(p, 'TB', gr, wahl),
   spalten,
   raster: rasterAnordnung,
   kreis,
@@ -230,20 +241,18 @@ export const ordneAn = (project, art) => waehleAnordnung(project, { art });
 // Rahmen mit Beschriftung um jede Gruppe (optional, project.anordnung.rahmen). Sie werden aus
 // den aktuellen Positionen berechnet und wandern beim Verschieben mit; die Gruppe „ohne“
 // bekommt keinen Rahmen. Platz: Die Abstände der gruppierten Anordnungen lassen Raum dafür.
-export const RAHMEN_RAND = 14;
-export const RAHMEN_TITEL = 20;
 export function gruppenRahmen(project) {
   const wahl = anordnungsWahl(project);
   if (!wahl.rahmen || wahl.gruppe === 'keine' || !project.devices.length) return [];
   const gr = gruppen(project, wahl.gruppe, wahl);
   return gr.gruppen.filter(Boolean).map((gruppe) => {
     const r = project.devices.filter((d) => gr.gruppeVon.get(d.id) === gruppe).map(geraetRechteck);
-    const x = Math.min(...r.map((q) => q.x)) - RAHMEN_RAND;
-    const y = Math.min(...r.map((q) => q.y)) - RAHMEN_RAND - RAHMEN_TITEL;
+    const x = Math.min(...r.map((q) => q.x)) - wahl.rahmenRand;
+    const y = Math.min(...r.map((q) => q.y)) - wahl.rahmenRand - RAHMEN_TITEL;
     return {
       gruppe, x, y,
-      w: Math.max(...r.map((q) => q.x + q.w)) + RAHMEN_RAND - x,
-      h: Math.max(...r.map((q) => q.y + q.h)) + RAHMEN_RAND - y,
+      w: Math.max(...r.map((q) => q.x + q.w)) + wahl.rahmenRand - x,
+      h: Math.max(...r.map((q) => q.y + q.h)) + wahl.rahmenRand - y,
       farbe: wahl.gruppe === 'zweck' ? zweckFarbe(project, gruppe) : null,
     };
   });

@@ -110,3 +110,5 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 7. „Rahmen um Gruppen anzeigen“ (Häkchen): gestrichelter Rahmen mit Namen um jede Zone bzw. jeden Zweck (bei Zweck in dessen Farbe), Geräte ohne Zone/Zweck ohne Rahmen; Gerät ziehen → Rahmen wächst mit; hell und dunkel lesbar.
 8. Rahmen in PNG und Druckansicht Übersicht sichtbar und nicht abgeschnitten; „Ansicht einpassen“ zeigt die Rahmen ganz.
 9. Ausschalten → Rahmen weg, Geräte bleiben stehen; Strg+Z schaltet wieder ein. Speichern/Öffnen behält die Einstellung.
+10. „Gruppen: Reihenfolge und Abstände …“: „Abstand zwischen Gruppen“ auf 200 → Gruppen rücken weiter auseinander; „Abstand Gerät – Rahmen“ auf 40 → Rahmen weiter um die Geräte; 5 oder 999 eingeben → Fehlermeldung im Dialog. Speichern/Öffnen behält die Werte.
+11. Pool → „Standardpool“: 18 Typen, u. a. KASTO Genucenter, Oracel DB (Symbol Datenbank), KASTO Dialog WPF (nur Ausgangsports), Operator; Server mit 3389, 445, 6001, 6201, 8081.

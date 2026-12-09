@@ -4,7 +4,7 @@ import { T, esc } from './texte.js';
 import { PROTOKOLLE, updateDevice, updateConnection, addConnection, zonenListe } from '../core/model.js';
 import { normalisierePorts, setzeTyp, portVorschlaege } from '../core/pool.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
-import { anordnungsWahl, gruppen, waehleAnordnung } from '../core/anordnung.js';
+import { anordnungsWahl, gruppen, waehleAnordnung, ABSTAENDE } from '../core/anordnung.js';
 import { symbolWahl, leseSymbol, verdrahteSymbolWahl } from './symbolwahl.js';
 
 let meldungsTimer;
@@ -195,10 +195,18 @@ export function bearbeiteReihenfolge(store, danach) {
       <button type="button" data-schiebe="-1" title="${T.hoch}">↑</button><button type="button" data-schiebe="1" title="${T.runter}">↓</button></li>`;
   };
   const dlg = oeffne(T.dlgReihenfolge, `<p class="leer">${T.reihenfolgeHinweis}${nach === 'zweck' ? ` ${T.reihenfolgeZweckHinweis}` : ''}</p>
-    <ol class="reihenfolge">${gruppen(project, nach, wahl).gruppen.map(eintrag).join('')}</ol>`, (d) => {
+    <ol class="reihenfolge">${gruppen(project, nach, wahl).gruppen.map(eintrag).join('')}</ol>
+    <div class="felder abstaende">${Object.entries(ABSTAENDE).map(([k, b]) => `<label>${T[k]}<input name="${k}" type="number" min="${b.min}" max="${b.max}" step="10" value="${wahl[k]}"></label>`).join('')}</div>
+    <p class="leer">${T.abstaendeHinweis}</p>`, (d) => {
     const reihenfolge = [...d.querySelectorAll('.reihenfolge li')].map((li) => li.dataset.gruppe);
+    const zahlen = {};
+    for (const [k, b] of Object.entries(ABSTAENDE)) {
+      const v = Number(wert(d, k));
+      if (!Number.isInteger(v) || v < b.min || v > b.max) return { error: T.abstandFehler(T[k], b.min, b.max) };
+      zahlen[k] = v;
+    }
     if (!store.get().project.devices.length) return undefined;
-    store.apply((p) => waehleAnordnung(p, { reihenfolge: { [nach]: reihenfolge } }));
+    store.apply((p) => waehleAnordnung(p, { reihenfolge: { [nach]: reihenfolge }, ...zahlen }));
     danach?.();
     return undefined;
   });

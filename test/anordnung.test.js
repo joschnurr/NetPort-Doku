@@ -107,7 +107,7 @@ for (const [art] of ANORDNUNGEN) {
       const neu = waehleAnordnung(p, { art, gruppe });
       const r = neu.devices.map(geraetRechteck);
       for (let i = 0; i < r.length; i += 1) for (let j = i + 1; j < r.length; j += 1) assert.ok(!ueberlappen(r[i], r[j]), `${neu.devices[i].name} / ${neu.devices[j].name}`);
-      assert.deepEqual(neu.anordnung, { art, gruppe, reihenfolge: { zone: [], zweck: [] }, rahmen: false });
+      assert.deepEqual(neu.anordnung, { art, gruppe, reihenfolge: { zone: [], zweck: [] }, rahmen: false, gruppenAbstand: 80, rahmenRand: 14 });
       assert.equal(waehleAnordnung(neu, {}), neu);
     });
   }
@@ -134,10 +134,10 @@ test('Spalten nach Zone mit eigener Reihenfolge; Wahl wird gespeichert und wiede
   const x = (n) => neu.devices.find((d) => d.id === id[n]).x;
   assert.ok(x('Router') < x('Server') && x('Server') < x('SPS 1') && x('SPS 1') < x('Internet'));
   const gelesen = parseProject(serializeProject(neu)).project;
-  assert.deepEqual(anordnungsWahl(gelesen), { art: 'spalten', gruppe: 'zone', reihenfolge: { zone: ['DMZ', 'Büro'], zweck: [] }, rahmen: false });
+  assert.deepEqual(anordnungsWahl(gelesen), { art: 'spalten', gruppe: 'zone', reihenfolge: { zone: ['DMZ', 'Büro'], zweck: [] }, rahmen: false, gruppenAbstand: 80, rahmenRand: 14 });
   const kaputt = JSON.parse(serializeProject(neu));
   kaputt.anordnung = { art: 'quer', gruppe: 7, reihenfolge: { zone: 'x', zweck: [1, 'A', 'A'] } };
-  assert.deepEqual(parseProject(JSON.stringify(kaputt)).project.anordnung, { art: 'fluss-lr', gruppe: 'keine', reihenfolge: { zone: [], zweck: ['A'] }, rahmen: false });
+  assert.deepEqual(parseProject(JSON.stringify(kaputt)).project.anordnung, { art: 'fluss-lr', gruppe: 'keine', reihenfolge: { zone: [], zweck: ['A'] }, rahmen: false, gruppenAbstand: 80, rahmenRand: 14 });
   delete kaputt.anordnung;
   assert.equal('anordnung' in parseProject(JSON.stringify(kaputt)).project, false);
 });
@@ -158,6 +158,7 @@ test('Oberfläche: Gruppen nach Zone wählen, Reihenfolge im Dialog ändern, Str
   assert.ok(lage[0] > lage[1] && lage[1] === lage[2], 'A links, B rechts');
   menue('reihenfolge');
   const dlg = s.$('.dialog');
+  assert.equal(dlg.querySelector('[name="gruppenAbstand"]').value, '80');
   const liste = () => [...dlg.querySelectorAll('.reihenfolge li')].map((li) => li.dataset.gruppe);
   assert.deepEqual(liste(), ['A', 'B']);
   s.klick(dlg.querySelector('li[data-gruppe="B"] [data-schiebe="-1"]'));
@@ -225,4 +226,54 @@ test('Oberfläche: Rahmen um Gruppen ein- und ausschalten', async () => {
   assert.equal(s.$$('#blatt .gruppe-rahmen').length, 0);
   s.taste('z', { ctrlKey: true });
   assert.equal(s.$$('#blatt .gruppe-rahmen').length, 2);
+});
+
+test('Abstände: Rahmenabstand und Gruppenabstand einstellbar, ungültige Werte → Standard', () => {
+  const { p, id } = mitZwecken();
+  const basis = setzeGruppenRahmen(waehleAnordnung(p, { art: 'fluss-lr', gruppe: 'zweck' }), true);
+  const server = (q) => geraetRechteck(q.devices.find((d) => d.id === id.Server));
+  const rahmen0 = gruppenRahmen(basis)[0];
+  assert.equal(server(basis).x - rahmen0.x, 14);
+  const weit = waehleAnordnung(basis, { rahmenRand: 40, gruppenAbstand: 200 });
+  assert.equal(server(weit).x - gruppenRahmen(weit)[0].x, 40);
+  const [a, b] = gruppenRahmen(weit);
+  const abstandBaender = b.y - (a.y + a.h);
+  assert.ok(abstandBaender >= 200 - 2 * 40 - 20 - 5 && !ueberlappen(a, b), `Lücke ${abstandBaender}`);
+  // kleiner Gruppenabstand mit großem Rahmen: Rahmen berühren sich trotzdem nicht
+  const eng = waehleAnordnung(basis, { rahmenRand: 60, gruppenAbstand: 20 });
+  const [c, d] = gruppenRahmen(eng);
+  assert.ok(d.y - (c.y + c.h) >= 10);
+  const roh = JSON.parse(serializeProject(weit));
+  assert.deepEqual([roh.anordnung.gruppenAbstand, roh.anordnung.rahmenRand], [200, 40]);
+  roh.anordnung.gruppenAbstand = 5000;
+  roh.anordnung.rahmenRand = 'x';
+  const gelesen = anordnungsWahl(parseProject(JSON.stringify(roh)).project);
+  assert.deepEqual([gelesen.gruppenAbstand, gelesen.rahmenRand], [80, 14]);
+});
+
+test('Oberfläche: Abstände im Gruppen-Dialog setzen, ungültige Eingabe bleibt im Dialog', async () => {
+  const s = await ladeSeite();
+  for (const t of ['Router', 'Server']) s.klick(s.$(`[data-typ="${t}"]`));
+  s.klick(s.$('[data-reiter="geraete"]'));
+  const zeilen = s.$$('#tab-geraete tr[data-device]');
+  s.setze(zeilen[0].querySelector('[name="zone"]'), 'A');
+  s.setze(zeilen[1].querySelector('[name="zone"]'), 'B');
+  const menue = (k) => { s.klick(s.$('.kopf [data-aktion="anordnen"]')); s.klick(s.$(`.menue [data-menue="${k}"]`)); };
+  menue('spalten');
+  menue('gruppe-zone');
+  const x = () => [...s.w.document.querySelectorAll('#blatt .geraet > rect')].map((r) => Number(r.getAttribute('x')));
+  const vorher = x()[1] - x()[0];
+  menue('reihenfolge');
+  let dlg = s.$('.dialog');
+  s.setze(dlg.querySelector('[name="gruppenAbstand"]'), '5');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.match(s.$('.dialog .fehler').textContent, /20 bis 400/);
+  s.setze(dlg.querySelector('[name="gruppenAbstand"]'), '180');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.equal(s.$('.dialog'), null);
+  assert.equal(x()[1] - x()[0], vorher + 100);
+  menue('reihenfolge');
+  dlg = s.$('.dialog');
+  assert.equal(dlg.querySelector('[name="gruppenAbstand"]').value, '180');
+  assert.equal(dlg.querySelector('[name="rahmenRand"]').value, '14');
 });
