@@ -124,7 +124,7 @@ test('Projektdatei als Pool laden → Meldung, Pool unverändert', async () => {
   menue(s, 'pool', 'laden');
   await waehleDatei(s, a.log, '{"formatVersion":1,"meta":{},"devices":[],"connections":[]}');
   assert.match(s.$('#meldung').textContent, /Gerätepool/);
-  assert.equal(s.$$('[data-typ]').length, 14);
+  assert.equal(s.$$('[data-typ]').length, 18);
 });
 
 test('CSV-Freigabeliste: Dateiname, BOM, Semikolon im Zweck gequotet', async () => {

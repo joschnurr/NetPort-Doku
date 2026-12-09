@@ -1,6 +1,6 @@
 // Gerätepool: Gerätetypen mit vorbelegten Eingangs- und Ausgangsports (ausgehende Verbindungen).
-// Der Standard-Pool entspricht den
-// AutoRules von PortCheck (resources/AutoRules.default.json) plus „Extern/Internet“.
+// Der Standard-Pool ging aus den AutoRules von PortCheck hervor und ist mit dem gepflegten
+// Gerätepool abgeglichen (zusätzliche Typen, Ports, Ausgangsports, Symbole).
 import { FORMAT_VERSION, normalizePort, normalizeProtokoll } from './model.js';
 import { normalisiereSymbol, rateSymbol } from './symbole.js';
 
@@ -11,23 +11,32 @@ export const PORT_NAMEN = {
 const tcp = (port) => ({ port, protokoll: 'TCP', bezeichnung: PORT_NAMEN[port] ?? '' });
 const typ = (name, ports, symbol = rateSymbol(name)) => ({ name, symbol, ports: ports.map(tcp), ausgangsports: [] });
 
+// Standard-Pool: abgeglichen mit dem gepflegten Gerätepool (Stand 2026-12). Ports je Typ als
+// [Port, Bezeichnung], alle TCP; Ausgangsports = Verbindungen, die das Gerät selbst aufbaut.
+const tcpMit = ([port, bezeichnung]) => ({ port, protokoll: 'TCP', bezeichnung });
+const standardTyp = (name, symbol, ports, aus = []) => ({ name, symbol, ports: ports.map(tcpMit), ausgangsports: aus.map(tcpMit) });
+
 export const STANDARD_POOL = Object.freeze({
   formatVersion: FORMAT_VERSION,
   typen: [
-    typ('EasyControl', [80, 102, 5900], 'sps'),
-    typ('Genubox', [22, 443]),
-    typ('Grossenbacher', [102, 5900], 'sps'),
-    typ('pnoz', [10010], 'sensor'),
-    typ('Pro / Exp Control', [102, 5900]),
-    typ('Server', [3389]),
-    typ('SPS', [102]),
-    typ('SPS-Tia', [102, 443]),
-    typ('TechnoControl', [102, 5631, 5900]),
-    typ('Terminal', [5900]),
-    typ('WallIE', [80, 102, 443], 'panel'),
-    typ('Webcam', [80]),
-    typ('Router', [80, 443]),
-    typ('Extern/Internet', []),
+    standardTyp('EasyControl', 'sps', [[80, 'HTTP'], [102, 'S7'], [5900, 'VNC']]),
+    standardTyp('Genubox', 'fernwartung', [[22, 'SSH'], [443, 'HTTPS']], [[22, 'sshVPN'], [1022, 'autoupdate']]),
+    standardTyp('Grossenbacher', 'sonstiges', [[102, 'S7'], [5900, 'VNC']]),
+    standardTyp('pnoz', 'sensor', [[10010, 'PNOZ']]),
+    standardTyp('Pro / Exp Control', 'sps', [[102, 'S7'], [5900, 'VNC']]),
+    standardTyp('Server', 'server', [[3389, 'RDP'], [445, 'SMB'], [6001, 'IPC'], [6201, 'RPC'], [8081, 'WPF']]),
+    standardTyp('SPS', 'sps', [[102, 'S7']]),
+    standardTyp('SPS-Tia', 'sps', [[102, 'S7'], [443, 'HTTPS']]),
+    standardTyp('TechnoControl', 'sps', [[102, 'S7'], [5631, 'pcAnywhere'], [5900, 'VNC']]),
+    standardTyp('Terminal', 'panel', [[5900, 'VNC']]),
+    standardTyp('WallIE', 'panel', [[80, 'HTTP'], [102, 'S7'], [443, 'HTTPS']]),
+    standardTyp('Webcam', 'kamera', [[80, 'HTTP']]),
+    standardTyp('Router', 'router', [[80, 'HTTP'], [443, 'HTTPS']]),
+    standardTyp('Extern/Internet', 'cloud', [[22, 'sshVPN'], [1022, 'autoupdate']]),
+    standardTyp('KASTO Genucenter', 'sonstiges', [[22, 'sshVPN'], [1022, 'Maintanance (Autoupdate)']]),
+    standardTyp('Oracel DB', 'datenbank', [[1521, 'Oracle.-TNS']]),
+    standardTyp('KASTO Dialog WPF', 'pc', [], [[445, 'SMB'], [6001, 'IPC'], [6201, 'RPC'], [8081, 'WPF'], [1521, 'Oracle Datenbank']]),
+    standardTyp('Operator', 'pc', [[443, 'Browser']]),
   ],
 });
 

@@ -10,17 +10,20 @@ const AUTORULES = '﻿' + JSON.stringify([
   { Name: 'OPC-Gerät', Pattern: 'opc', Ports: [4840] },
 ]);
 
-test('STANDARD_POOL hat 14 Typen', () => {
-  assert.equal(STANDARD_POOL.typen.length, 14);
+test('STANDARD_POOL hat 18 Typen', () => {
+  assert.equal(STANDARD_POOL.typen.length, 18);
   assert.deepEqual(STANDARD_POOL.typen.map((t) => t.name), [
     'EasyControl', 'Genubox', 'Grossenbacher', 'pnoz', 'Pro / Exp Control', 'Server', 'SPS', 'SPS-Tia',
     'TechnoControl', 'Terminal', 'WallIE', 'Webcam', 'Router', 'Extern/Internet',
+    'KASTO Genucenter', 'Oracel DB', 'KASTO Dialog WPF', 'Operator',
   ]);
-  assert.deepEqual(portsFuerTyp(STANDARD_POOL, 'Extern/Internet'), []);
+  assert.deepEqual(portsFuerTyp(STANDARD_POOL, 'Extern/Internet').map((p) => p.port), [22, 1022]);
+  assert.deepEqual(STANDARD_POOL.typen.find((t) => t.name === 'KASTO Dialog WPF').ausgangsports.map((p) => p.port), [445, 6001, 6201, 8081, 1521]);
 });
 
-test('Server hat 3389/TCP RDP', () => {
-  assert.deepEqual(portsFuerTyp(STANDARD_POOL, 'Server'), [{ port: 3389, protokoll: 'TCP', bezeichnung: 'RDP' }]);
+test('Server hat 3389/TCP RDP und die KASTO-Dienstports', () => {
+  assert.deepEqual(portsFuerTyp(STANDARD_POOL, 'Server')[0], { port: 3389, protokoll: 'TCP', bezeichnung: 'RDP' });
+  assert.deepEqual(portsFuerTyp(STANDARD_POOL, 'Server').map((p) => p.port), [3389, 445, 6001, 6201, 8081]);
   assert.equal(PORT_NAMEN[5900], 'VNC');
   assert.deepEqual(portsFuerTyp(STANDARD_POOL, 'TechnoControl').map((p) => p.bezeichnung), ['S7', 'pcAnywhere', 'VNC']);
 });
@@ -58,18 +61,18 @@ test('parsePool wirft bei Projektdatei', () => {
 
 test('setzeTyp legt ProControl mit 5900 VNC und 102 S7 an', () => {
   const pool = setzeTyp(STANDARD_POOL, { name: 'ProControl', ports: [{ port: '5900', bezeichnung: 'VNC' }, { port: 102, protokoll: 'tcp', bezeichnung: 'S7' }] });
-  assert.equal(pool.typen.length, 15);
+  assert.equal(pool.typen.length, 19);
   assert.deepEqual(portsFuerTyp(pool, 'ProControl'), [
     { port: 5900, protokoll: 'TCP', bezeichnung: 'VNC' }, { port: 102, protokoll: 'TCP', bezeichnung: 'S7' },
   ]);
-  assert.equal(STANDARD_POOL.typen.length, 14);
+  assert.equal(STANDARD_POOL.typen.length, 18);
 });
 
 test('setzeTyp ändert und benennt um', () => {
   const pool = setzeTyp(STANDARD_POOL, { name: 'Windows-Server', ports: [{ port: 3389 }, { port: 22 }] }, 'Server');
   assert.deepEqual(portsFuerTyp(pool, 'Server'), []);
   assert.deepEqual(portsFuerTyp(pool, 'Windows-Server').map((p) => p.port), [3389, 22]);
-  assert.equal(pool.typen.length, 14);
+  assert.equal(pool.typen.length, 18);
 });
 
 test('setzeTyp lehnt doppelten Namen, leeren Namen und Port 0 ab', () => {
@@ -81,7 +84,7 @@ test('setzeTyp lehnt doppelten Namen, leeren Namen und Port 0 ab', () => {
 
 test('entferneTyp', () => {
   const pool = entferneTyp(STANDARD_POOL, 'Webcam');
-  assert.equal(pool.typen.length, 13);
+  assert.equal(pool.typen.length, 17);
   assert.ok(!pool.typen.some((t) => t.name === 'Webcam'));
 });
 

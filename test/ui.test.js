@@ -21,9 +21,9 @@ function neueVerbindung(s, { von, nach, port, protokoll = 'TCP', zweck = '' }) {
 
 const geraetId = (s, name) => s.$$('li[data-device]').find((li) => li.querySelector('.name').textContent === name).dataset.device;
 
-test('Pool-Leiste zeigt die 14 Standard-Typen', async () => {
+test('Pool-Leiste zeigt die 18 Standard-Typen', async () => {
   const s = await ladeSeite();
-  assert.equal(s.$$('[data-typ]').length, 14);
+  assert.equal(s.$$('[data-typ]').length, 18);
 });
 
 test('Klick auf Pool-Typ legt Gerät mit dessen Ports an, zweites bekommt eine Nummer', async () => {
