@@ -107,3 +107,6 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 4. „Gruppen nach Zone“ mit „Datenfluss oben → unten“: je Zone ein Band nebeneinander; mit „Spalten je Gruppe“ eine Spalte je Zone in der gewählten Reihenfolge; Raster: jede Zone beginnt eine neue Zeile; Kreis: jede Zone ein zusammenhängender Bogen.
 5. Speichern und neu öffnen → Gruppierung und Reihenfolge sind noch eingestellt (Häkchen im Menü, Reihenfolge im Dialog).
 6. „Reihenfolge der Gruppen …“ bei „Ohne Gruppen“ → Hinweis, erst Gruppen zu wählen.
+7. „Rahmen um Gruppen anzeigen“ (Häkchen): gestrichelter Rahmen mit Namen um jede Zone bzw. jeden Zweck (bei Zweck in dessen Farbe), Geräte ohne Zone/Zweck ohne Rahmen; Gerät ziehen → Rahmen wächst mit; hell und dunkel lesbar.
+8. Rahmen in PNG und Druckansicht Übersicht sichtbar und nicht abgeschnitten; „Ansicht einpassen“ zeigt die Rahmen ganz.
+9. Ausschalten → Rahmen weg, Geräte bleiben stehen; Strg+Z schaltet wieder ein. Speichern/Öffnen behält die Einstellung.

@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createProject, addDevice, addConnection } from '../src/core/model.js';
 import { geraetRechteck } from '../src/core/geometry.js';
-import { ANORDNUNGEN, berechneAnordnung, ordneAn, waehleAnordnung, hauptzwecke, gruppen, anordnungsWahl } from '../src/core/anordnung.js';
+import { ANORDNUNGEN, berechneAnordnung, ordneAn, waehleAnordnung, hauptzwecke, gruppen, anordnungsWahl, gruppenRahmen, setzeGruppenRahmen, belegteRechtecke } from '../src/core/anordnung.js';
 import { parseProject, serializeProject } from '../src/core/io.js';
 import { zonenListe } from '../src/core/model.js';
+import { mitZweckFarben } from '../src/core/zwecke.js';
 import { ladeSeite } from './helfer-ui.js';
 
 // Internet → Router → Server → SPS 1/2, dazu Panel → SPS 1 und ein Gerät ohne Verbindung.
@@ -66,7 +67,7 @@ test('Oberfläche: Anordnen-Menü ordnet an, Strg+Z stellt die vorige Anordnung 
   const lage = () => [...s.w.document.querySelectorAll('#blatt .geraet rect')].map((r) => `${r.getAttribute('x')},${r.getAttribute('y')}`).join(' ');
   const vorher = lage();
   s.klick(s.$('.kopf [data-aktion="anordnen"]'));
-  assert.equal(s.w.document.querySelectorAll('.menue [data-menue]').length, 10);
+  assert.equal(s.w.document.querySelectorAll('.menue [data-menue]').length, 11);
   assert.ok(s.$('.menue [data-menue="gruppe-keine"]').classList.contains('aktiv'));
   s.klick(s.$('.menue [data-menue="fluss-ob"]'));
   assert.notEqual(lage(), vorher);
@@ -79,7 +80,7 @@ function mitZwecken() {
   let { p, id } = anlage();
   const name = Object.fromEntries(Object.entries(id).map(([n, i]) => [i, n]));
   const zweck = (von) => (['Internet', 'Router'].includes(von) ? 'Support' : 'Production');
-  p = { ...p, connections: p.connections.map((c) => ({ ...c, zweck: zweck(name[c.von]) })) };
+  p = mitZweckFarben({ ...p, connections: p.connections.map((c) => ({ ...c, zweck: zweck(name[c.von]) })) });
   return { p, id };
 }
 
@@ -106,7 +107,7 @@ for (const [art] of ANORDNUNGEN) {
       const neu = waehleAnordnung(p, { art, gruppe });
       const r = neu.devices.map(geraetRechteck);
       for (let i = 0; i < r.length; i += 1) for (let j = i + 1; j < r.length; j += 1) assert.ok(!ueberlappen(r[i], r[j]), `${neu.devices[i].name} / ${neu.devices[j].name}`);
-      assert.deepEqual(neu.anordnung, { art, gruppe, reihenfolge: { zone: [], zweck: [] } });
+      assert.deepEqual(neu.anordnung, { art, gruppe, reihenfolge: { zone: [], zweck: [] }, rahmen: false });
       assert.equal(waehleAnordnung(neu, {}), neu);
     });
   }
@@ -133,10 +134,10 @@ test('Spalten nach Zone mit eigener Reihenfolge; Wahl wird gespeichert und wiede
   const x = (n) => neu.devices.find((d) => d.id === id[n]).x;
   assert.ok(x('Router') < x('Server') && x('Server') < x('SPS 1') && x('SPS 1') < x('Internet'));
   const gelesen = parseProject(serializeProject(neu)).project;
-  assert.deepEqual(anordnungsWahl(gelesen), { art: 'spalten', gruppe: 'zone', reihenfolge: { zone: ['DMZ', 'Büro'], zweck: [] } });
+  assert.deepEqual(anordnungsWahl(gelesen), { art: 'spalten', gruppe: 'zone', reihenfolge: { zone: ['DMZ', 'Büro'], zweck: [] }, rahmen: false });
   const kaputt = JSON.parse(serializeProject(neu));
   kaputt.anordnung = { art: 'quer', gruppe: 7, reihenfolge: { zone: 'x', zweck: [1, 'A', 'A'] } };
-  assert.deepEqual(parseProject(JSON.stringify(kaputt)).project.anordnung, { art: 'fluss-lr', gruppe: 'keine', reihenfolge: { zone: [], zweck: ['A'] } });
+  assert.deepEqual(parseProject(JSON.stringify(kaputt)).project.anordnung, { art: 'fluss-lr', gruppe: 'keine', reihenfolge: { zone: [], zweck: ['A'] }, rahmen: false });
   delete kaputt.anordnung;
   assert.equal('anordnung' in parseProject(JSON.stringify(kaputt)).project, false);
 });
@@ -167,4 +168,61 @@ test('Oberfläche: Gruppen nach Zone wählen, Reihenfolge im Dialog ändern, Str
   s.taste('z', { ctrlKey: true });
   lage = x();
   assert.ok(lage[0] > lage[1], 'Strg+Z stellt die vorige Reihenfolge wieder her');
+});
+
+test('Gruppenrahmen: nur wenn eingeschaltet und gruppiert; umschließen die Geräte ihrer Gruppe, ohne Gruppe kein Rahmen', () => {
+  const { p, id } = mitZwecken();
+  const zweck = waehleAnordnung(p, { art: 'fluss-lr', gruppe: 'zweck' });
+  assert.deepEqual(gruppenRahmen(zweck), []);
+  const mit = setzeGruppenRahmen(zweck, true);
+  assert.equal(setzeGruppenRahmen(mit, true), mit);
+  assert.deepEqual(mit.devices, zweck.devices, 'Einschalten ordnet nicht neu an');
+  const rahmen = gruppenRahmen(mit);
+  assert.deepEqual(rahmen.map((r) => r.gruppe), ['Production', 'Support']);
+  assert.equal(rahmen[0].farbe, mit.zweckFarben.Production);
+  const drin = (r, d) => { const q = geraetRechteck(d); return q.x > r.x && q.y > r.y + 15 && q.x + q.w < r.x + r.w && q.y + q.h < r.y + r.h; };
+  for (const n of ['Server', 'SPS 1', 'SPS 2', 'Panel']) assert.ok(drin(rahmen[0], mit.devices.find((d) => d.id === id[n])), n);
+  assert.equal(belegteRechtecke(mit).length, mit.devices.length + 2);
+  assert.deepEqual(gruppenRahmen(waehleAnordnung(mit, { gruppe: 'keine' })), []);
+  const zone = waehleAnordnung(mit, { gruppe: 'zone' });
+  assert.deepEqual(gruppenRahmen(zone).map((r) => [r.gruppe, r.farbe]), [['Anlage', null], ['Büro', null], ['DMZ', null]]);
+  assert.equal(parseProject(serializeProject(mit)).project.anordnung.rahmen, true);
+});
+
+for (const art of ['fluss-lr', 'fluss-ob', 'spalten', 'raster']) {
+  for (const gruppe of ['zone', 'zweck']) {
+    test(`Gruppenrahmen bei ${art} nach ${gruppe}: Rahmen überlappen sich nicht und keine fremden Geräte`, () => {
+      const { p } = mitZwecken();
+      const neu = setzeGruppenRahmen(waehleAnordnung(p, { art, gruppe }), true);
+      const rahmen = gruppenRahmen(neu);
+      const gr = gruppen(neu, gruppe);
+      for (let i = 0; i < rahmen.length; i += 1) {
+        for (let j = i + 1; j < rahmen.length; j += 1) assert.ok(!ueberlappen(rahmen[i], rahmen[j]), `${rahmen[i].gruppe} / ${rahmen[j].gruppe}`);
+        for (const d of neu.devices) {
+          if (gr.gruppeVon.get(d.id) !== rahmen[i].gruppe) assert.ok(!ueberlappen(rahmen[i], geraetRechteck(d)), `${d.name} in ${rahmen[i].gruppe}`);
+        }
+      }
+    });
+  }
+}
+
+test('Oberfläche: Rahmen um Gruppen ein- und ausschalten', async () => {
+  const s = await ladeSeite();
+  for (const t of ['Router', 'Server', 'SPS']) s.klick(s.$(`[data-typ="${t}"]`));
+  s.klick(s.$('[data-reiter="geraete"]'));
+  const zeilen = s.$$('#tab-geraete tr[data-device]');
+  s.setze(zeilen[0].querySelector('[name="zone"]'), 'DMZ');
+  s.setze(zeilen[1].querySelector('[name="zone"]'), 'Anlage');
+  const menue = (k) => { s.klick(s.$('.kopf [data-aktion="anordnen"]')); s.klick(s.$(`.menue [data-menue="${k}"]`)); };
+  menue('rahmen');
+  assert.equal(s.$$('#blatt .gruppe-rahmen').length, 0, 'ohne Gruppen keine Rahmen');
+  assert.match(s.$('#meldung').textContent, /sobald/);
+  menue('gruppe-zone');
+  assert.deepEqual(s.$$('#blatt .gruppe-rahmen text').map((t) => t.textContent), ['Anlage', 'DMZ']);
+  s.klick(s.$('.kopf [data-aktion="anordnen"]'));
+  assert.ok(s.$('.menue [data-menue="rahmen"]').classList.contains('aktiv'));
+  s.klick(s.$('.menue [data-menue="rahmen"]'));
+  assert.equal(s.$$('#blatt .gruppe-rahmen').length, 0);
+  s.taste('z', { ctrlKey: true });
+  assert.equal(s.$$('#blatt .gruppe-rahmen').length, 2);
 });

@@ -9,7 +9,7 @@ import { mountCanvas } from './ui/canvas.js';
 import { speichere, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
-import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung } from './core/anordnung.js';
+import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung, setzeGruppenRahmen } from './core/anordnung.js';
 import { zeigeHinweis, bearbeiteReihenfolge } from './ui/dialogs.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
@@ -104,7 +104,12 @@ const AKTIONEN = {
     const wahl = anordnungsWahl(store.get().project);
     zeigeMenue(k, [...ANORDNUNGEN.map(([art, l]) => [art, l, () => ordne({ art })]), ['-'],
       ...GRUPPIERUNGEN.map(([g, l]) => [`gruppe-${g}`, l, () => ordne({ gruppe: g }), wahl.gruppe === g]),
-      ['reihenfolge', T.gruppenReihenfolge, () => bearbeiteReihenfolge(store, () => { blatt.einpassen(); zeigeHinweis(T.angeordnet); })], ['-'],
+      ['reihenfolge', T.gruppenReihenfolge, () => bearbeiteReihenfolge(store, () => { blatt.einpassen(); zeigeHinweis(T.angeordnet); })],
+      ['rahmen', T.gruppenRahmen, () => {
+        store.apply((p) => setzeGruppenRahmen(p, !wahl.rahmen));
+        if (!wahl.rahmen && wahl.gruppe === 'keine') zeigeHinweis(T.rahmenOhneGruppen);
+        else blatt.einpassen();
+      }, wahl.rahmen], ['-'],
       ['einpassen', T.einpassen, () => blatt.einpassen()]]);
   },
   thema: (k) => zeigeMenue(k, THEMA_MENUE.map(([w, l]) => [w, l, () => thema.setze(w), thema.wahl() === w])),

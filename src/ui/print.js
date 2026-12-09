@@ -2,7 +2,7 @@
 // das auch der PNG-Export nutzt. „PDF“ = im Druckdialog „Als PDF speichern“.
 import { T, esc } from './texte.js';
 import { SPALTEN, freigabeZeilen } from '../core/exports.js';
-import { geraetRechteck } from '../core/geometry.js';
+import { belegteRechtecke } from '../core/anordnung.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
 import { zeigeHinweis } from './dialogs.js';
 
@@ -19,6 +19,8 @@ text { font-family: "Segoe UI", system-ui, sans-serif; }
 .spitze { fill: #57606a; }
 .kante .label-hg { fill: #fff; stroke: var(--farbe, #d0d7de); }
 .kante .label { font-size: 11px; fill: #1d2125; }
+.gruppe-rahmen rect { fill: var(--farbe, #57606a); fill-opacity: .05; stroke: var(--farbe, #8c959f); stroke-width: 1.2; stroke-dasharray: 6 4; }
+.gruppe-rahmen text { font-size: 12px; font-weight: 600; fill: var(--farbe, #57606a); }
 .bild-legende text { font-size: 11px; fill: #1d2125; }
 .bild-legende .titel { font-weight: 600; fill: #57606a; }`;
 
@@ -44,7 +46,7 @@ export function bildSvg(project, svg) {
   klon.querySelector('.welt')?.removeAttribute('transform');
   klon.querySelector('.vorschau')?.remove();
   for (const el of klon.querySelectorAll('.ausgewaehlt')) el.classList.remove('ausgewaehlt');
-  const r = project.devices.map(geraetRechteck);
+  const r = belegteRechtecke(project);
   const x0 = r.length ? Math.min(...r.map((q) => q.x)) - RAND : 0;
   const y0 = r.length ? Math.min(...r.map((q) => q.y)) - RAND : 0;
   const breite = r.length ? Math.max(...r.map((q) => q.x + q.w)) + RAND - x0 : 200;

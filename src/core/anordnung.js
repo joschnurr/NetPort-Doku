@@ -8,7 +8,7 @@
 // (project.anordnung, Zusatzfeld ohne neue formatVersion) und werden mitgespeichert.
 import dagre from '@dagrejs/dagre';
 import { geraetRechteck, gruppiereVerbindungen, GERAET_BREITE } from './geometry.js';
-import { zweckListe } from './zwecke.js';
+import { zweckListe, zweckFarbe } from './zwecke.js';
 
 export const ANORDNUNGEN = [
   ['fluss-lr', 'Datenfluss links → rechts'],
@@ -26,7 +26,7 @@ export const GRUPPIERUNGEN = [
 
 const RAND = 40;
 const RASTER = 10;
-const GRUPPEN_ABSTAND = 70;
+const GRUPPEN_ABSTAND = 80; // lässt Platz für Gruppenrahmen samt Beschriftung
 const raster = (v) => Math.round(v / RASTER) * RASTER;
 const vergleich = (a, b) => String(a).localeCompare(String(b), 'de', { sensitivity: 'base', numeric: true });
 const nachTypUndName = (a, b) => vergleich(a.typ, b.typ) || vergleich(a.name, b.name);
@@ -39,6 +39,7 @@ export function anordnungsWahl(project) {
     art: ANORDNUNGEN.some(([k]) => k === a.art) ? a.art : 'fluss-lr',
     gruppe: GRUPPIERUNGEN.some(([k]) => k === a.gruppe) ? a.gruppe : 'keine',
     reihenfolge: { zone: textListe(a.reihenfolge?.zone), zweck: textListe(a.reihenfolge?.zweck) },
+    rahmen: a.rahmen === true,
   };
 }
 
@@ -225,3 +226,35 @@ export function waehleAnordnung(project, aenderung = {}) {
 }
 
 export const ordneAn = (project, art) => waehleAnordnung(project, { art });
+
+// Rahmen mit Beschriftung um jede Gruppe (optional, project.anordnung.rahmen). Sie werden aus
+// den aktuellen Positionen berechnet und wandern beim Verschieben mit; die Gruppe „ohne“
+// bekommt keinen Rahmen. Platz: Die Abstände der gruppierten Anordnungen lassen Raum dafür.
+export const RAHMEN_RAND = 14;
+export const RAHMEN_TITEL = 20;
+export function gruppenRahmen(project) {
+  const wahl = anordnungsWahl(project);
+  if (!wahl.rahmen || wahl.gruppe === 'keine' || !project.devices.length) return [];
+  const gr = gruppen(project, wahl.gruppe, wahl);
+  return gr.gruppen.filter(Boolean).map((gruppe) => {
+    const r = project.devices.filter((d) => gr.gruppeVon.get(d.id) === gruppe).map(geraetRechteck);
+    const x = Math.min(...r.map((q) => q.x)) - RAHMEN_RAND;
+    const y = Math.min(...r.map((q) => q.y)) - RAHMEN_RAND - RAHMEN_TITEL;
+    return {
+      gruppe, x, y,
+      w: Math.max(...r.map((q) => q.x + q.w)) + RAHMEN_RAND - x,
+      h: Math.max(...r.map((q) => q.y + q.h)) + RAHMEN_RAND - y,
+      farbe: wahl.gruppe === 'zweck' ? zweckFarbe(project, gruppe) : null,
+    };
+  });
+}
+
+// Alles, was auf dem Blatt Platz braucht (Geräte und Rahmen) – für „einpassen“ und das Bild.
+export const belegteRechtecke = (project) => [...project.devices.map(geraetRechteck), ...gruppenRahmen(project)];
+
+// Rahmen ein-/ausschalten, ohne neu anzuordnen.
+export function setzeGruppenRahmen(project, an) {
+  const wahl = anordnungsWahl(project);
+  if (wahl.rahmen === an && project.anordnung) return project;
+  return { ...project, anordnung: { ...wahl, rahmen: an } };
+}

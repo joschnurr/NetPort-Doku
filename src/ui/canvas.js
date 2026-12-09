@@ -7,6 +7,7 @@ import { updateDevice } from '../core/model.js';
 import { zweckFarbe, zweckListe, setzeZweckFarbe } from '../core/zwecke.js';
 import { symbolSvg } from '../core/symbole.js';
 import { geraetRechteck, geraetZeilen, gruppiereVerbindungen, kantenPunkte, GERAET_BREITE } from '../core/geometry.js';
+import { gruppenRahmen, belegteRechtecke } from '../core/anordnung.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler } from './dialogs.js';
 
@@ -21,7 +22,7 @@ export function mountCanvas(el, store) {
   el.innerHTML = `<svg xmlns="${NS}" class="blatt" tabindex="-1">
     <defs><marker id="pfeil" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path class="spitze" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-    <g class="welt"><g class="kanten"></g><g class="geraete"></g><line class="vorschau" visibility="hidden" marker-end="url(#pfeil)"/></g></svg>
+    <g class="welt"><g class="rahmen"></g><g class="kanten"></g><g class="geraete"></g><line class="vorschau" visibility="hidden" marker-end="url(#pfeil)"/></g></svg>
     <div class="legende" hidden></div>`;
   const svg = el.querySelector('svg');
   const welt = svg.querySelector('.welt');
@@ -72,6 +73,9 @@ export function mountCanvas(el, store) {
     svg.querySelector('.kanten').innerHTML = `<defs>${[...spitzen].map((f) => `<marker id="${spitzeId(f)}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="${f}"/></marker>`).join('')}</defs>${kanten}`;
     zeigeLegende(project);
+    // Gruppenrahmen hinter Pfeilen und Geräten; folgen auch einem Gerät, das gerade gezogen wird.
+    svg.querySelector('.rahmen').innerHTML = gruppenRahmen({ ...project, devices }).map((r) => `<g class="gruppe-rahmen"${r.farbe ? ` style="--farbe:${r.farbe}"` : ''}>
+      <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="8"/><text x="${r.x + 10}" y="${r.y + 15}">${esc(r.gruppe)}</text></g>`).join('');
 
     svg.querySelector('.geraete').innerHTML = devices.map((d) => {
       const r = rechtecke.get(d.id);
@@ -289,7 +293,7 @@ export function mountCanvas(el, store) {
 
   // Ansicht so zoomen/verschieben, dass alle Geräte sichtbar sind (höchstens 100 %).
   const einpassen = () => {
-    const r = store.get().project.devices.map(geraetRechteck);
+    const r = belegteRechtecke(store.get().project);
     const breite = svg.clientWidth; const hoehe = svg.clientHeight;
     if (!r.length || !breite || !hoehe) return;
     const x0 = Math.min(...r.map((q) => q.x)) - 30; const y0 = Math.min(...r.map((q) => q.y)) - 30;
