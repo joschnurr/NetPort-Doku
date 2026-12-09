@@ -7,6 +7,7 @@ import { mountTable } from './ui/table.js';
 import { mountCanvas } from './ui/canvas.js';
 import { speichere, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
 import { druckansicht } from './ui/print.js';
+import { mountThema } from './ui/thema.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
 const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['pool', T.pool], ['ausgabe', T.ausgabe]];
@@ -15,13 +16,15 @@ document.getElementById('app').innerHTML = `
   <header class="kopf">
     <div class="meta">${META.map(([k, l]) => `<label>${l}<input data-meta="${k}"${k === 'datum' ? ' type="date"' : ''}></label>`).join('')}</div>
     <div class="aktionen">${KNOEPFE.map(([k, l]) => `<button data-aktion="${k}">${esc(l)}</button>`).join('')}
-      <button data-aktion="undo" title="${T.rueckgaengig}">↶</button><button data-aktion="redo" title="${T.wiederholen}">↷</button></div>
+      <button data-aktion="undo" title="${T.rueckgaengig}">↶</button><button data-aktion="redo" title="${T.wiederholen}">↷</button>
+      <button data-aktion="thema" title="${T.thema}"></button></div>
   </header>
   <aside id="pool"></aside>
   <main id="blatt"></main>
   <section id="tabelle"></section>
   <div id="meldung" role="status" aria-live="polite"></div>`;
 
+const thema = mountThema();
 const store = createStore();
 mountPoolPanel(document.getElementById('pool'), store);
 mountTable(document.getElementById('tabelle'), store);
@@ -47,7 +50,7 @@ function zeigeMenue(knopf, eintraege) {
   document.querySelector('.menue')?.remove();
   const m = document.createElement('div');
   m.className = 'menue';
-  m.innerHTML = eintraege.map(([k, l]) => `<button data-menue="${k}">${esc(l)}</button>`).join('');
+  m.innerHTML = eintraege.map(([k, l, , aktiv]) => `<button data-menue="${k}"${aktiv ? ' class="aktiv"' : ''}>${aktiv ? '✓ ' : ''}${esc(l)}</button>`).join('');
   const r = knopf.getBoundingClientRect();
   Object.assign(m.style, { left: `${r.left}px`, top: `${r.bottom + 2}px` });
   const zu = (e) => { if (!m.contains(e.target) && e.target !== knopf) { m.remove(); document.removeEventListener('mousedown', zu); } };
@@ -74,6 +77,7 @@ const AKTIONEN = {
   ausgabe: (k) => zeigeMenue(k, [['csv', T.csv, () => exportCsv(store)], ['png', T.png, () => exportPng(store, svg())],
     ['uebersicht', T.druckUebersicht, () => druckansicht(store, 'uebersicht', svg())], ['freigabe', T.druckFreigabe, () => druckansicht(store, 'freigabe', svg())],
     ['doku', T.druckDoku, () => druckansicht(store, 'doku', svg())]]),
+  thema: (k) => zeigeMenue(k, THEMA_MENUE.map(([w, l]) => [w, l, () => thema.setze(w), thema.wahl() === w])),
 };
 kopf.addEventListener('click', (e) => {
   const knopf = e.target.closest('[data-aktion]');
@@ -81,6 +85,11 @@ kopf.addEventListener('click', (e) => {
 });
 store.subscribe(zeigeKopf);
 zeigeKopf();
+
+const THEMA_MENUE = [['system', T.themaSystem, '◐'], ['hell', T.themaHell, '☀'], ['dunkel', T.themaDunkel, '☾']];
+const zeigeThema = () => { kopf.querySelector('[data-aktion="thema"]').textContent = THEMA_MENUE.find(([w]) => w === thema.wahl())[2]; };
+thema.subscribe(zeigeThema);
+zeigeThema();
 
 const loescheAuswahl = () => {
   const a = store.get().auswahl;

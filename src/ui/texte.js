@@ -4,6 +4,8 @@ export const T = {
   anlage: 'Anlage', kunde: 'Kunde', bearbeiter: 'Bearbeiter', datum: 'Datum',
   neu: 'Neu', oeffnen: 'Öffnen', speichern: 'Speichern', pool: 'Pool', ausgabe: 'Ausgabe',
   rueckgaengig: 'Rückgängig (Strg+Z)', wiederholen: 'Wiederholen (Strg+Y)',
+  thema: 'Hell/Dunkel', themaSystem: 'Wie das System', themaHell: 'Hell', themaDunkel: 'Dunkel',
+  legende: 'Zwecke', farbeAendern: (z) => `Farbe für „${z}“ ändern`,
   geraetepool: 'Gerätepool', typHinzufuegen: '+ Typ', geraete: 'Geräte', keineGeraete: 'Noch keine Geräte – Typ oben anklicken.',
   bearbeiten: 'Bearbeiten', loeschen: 'Löschen',
   verbindungen: 'Verbindungen', quelle: 'Quelle', ziel: 'Ziel', port: 'Port', protokoll: 'Protokoll',

@@ -176,3 +176,21 @@ test('läuft auch unter file://', async () => {
   s.klick(s.$('[data-typ="Server"]'));
   assert.equal(s.$$('li[data-device]').length, 1);
 });
+
+test('Hell/Dunkel: Menü setzt das Thema und merkt es sich', async () => {
+  const s = await ladeSeite();
+  assert.equal(s.w.document.documentElement.dataset.thema, 'hell');
+  s.klick(s.$('[data-aktion="thema"]'));
+  s.klick(s.$('[data-menue="dunkel"]'));
+  assert.equal(s.w.document.documentElement.dataset.thema, 'dunkel');
+  assert.equal(s.w.localStorage.getItem('netzplan.thema'), 'dunkel');
+  const s2 = await ladeSeite({ vorher: (w) => w.localStorage.setItem('netzplan.thema', 'dunkel') });
+  assert.equal(s2.w.document.documentElement.dataset.thema, 'dunkel');
+});
+
+test('Hell/Dunkel „wie das System“ folgt prefers-color-scheme', async () => {
+  const s = await ladeSeite({
+    vorher: (w) => { w.matchMedia = () => ({ matches: true, addEventListener() {} }); },
+  });
+  assert.equal(s.w.document.documentElement.dataset.thema, 'dunkel');
+});

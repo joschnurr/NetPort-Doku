@@ -1,38 +1,54 @@
-:root { --rand: #c8ccd0; --text: #1d2125; --hinter: #f6f7f8; --akzent: #1f6feb; }
+:root {
+  --rand: #c8ccd0; --rand-fein: #eef0f2; --text: #1d2125; --text-2: #57606a; --hinter: #f6f7f8; --flaeche: #fff;
+  --akzent: #1f6feb; --auswahl-hg: #ddf4ff; --punkte: #d0d7de; --linie: #57606a; --geraet-rand: #8c959f;
+  --fehler: #cf222e; --hinweis-hg: #1f2328; --schleier: rgba(0,0,0,.3); --schatten: rgba(0,0,0,.25);
+  color-scheme: light;
+}
+/* Dunkel nur am Bildschirm – Druck bleibt hell. data-thema setzt ui/thema.js. */
+@media screen {
+  :root[data-thema="dunkel"] {
+    --rand: #3d444d; --rand-fein: #262c34; --text: #e6edf3; --text-2: #9198a1; --hinter: #0d1117; --flaeche: #161b22;
+    --akzent: #4493f8; --auswahl-hg: #1c3352; --punkte: #2a3038; --linie: #9198a1; --geraet-rand: #656c76;
+    --fehler: #da3633; --hinweis-hg: #2f353d; --schleier: rgba(0,0,0,.55); --schatten: rgba(0,0,0,.6);
+    color-scheme: dark;
+  }
+}
 * { box-sizing: border-box; }
 body { margin: 0; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--text); background: var(--hinter); }
 #app { display: grid; height: 100vh; grid-template: "kopf kopf" auto "pool blatt" 1fr "pool tabelle" minmax(180px, 38vh) / 240px 1fr; }
-.kopf { grid-area: kopf; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: end; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--rand); }
+.kopf { grid-area: kopf; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: end; padding: 8px 12px; background: var(--flaeche); border-bottom: 1px solid var(--rand); }
 .kopf .meta { display: flex; flex-wrap: wrap; gap: 8px; }
-label { display: flex; flex-direction: column; font-size: 12px; color: #57606a; gap: 2px; }
+label { display: flex; flex-direction: column; font-size: 12px; color: var(--text-2); gap: 2px; }
 input, select, button { font: inherit; }
-input, select { padding: 3px 5px; border: 1px solid var(--rand); border-radius: 4px; background: #fff; }
-button { padding: 3px 9px; border: 1px solid var(--rand); border-radius: 4px; background: #fff; cursor: pointer; }
+input, select { padding: 3px 5px; border: 1px solid var(--rand); border-radius: 4px; background: var(--flaeche); color: var(--text); }
+button { padding: 3px 9px; border: 1px solid var(--rand); border-radius: 4px; background: var(--flaeche); color: var(--text); cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--akzent); }
 button:disabled { opacity: .45; cursor: default; }
-h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #57606a; margin: 12px 0 6px; }
-#pool { grid-area: pool; overflow: auto; padding: 0 10px 12px; border-right: 1px solid var(--rand); background: #fff; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); margin: 12px 0 6px; }
+#pool { grid-area: pool; overflow: auto; padding: 0 10px 12px; border-right: 1px solid var(--rand); background: var(--flaeche); }
 #pool ul { list-style: none; margin: 0; padding: 0; }
 .typen li { display: flex; gap: 3px; margin-bottom: 3px; }
 .typen .typ { flex: 1; text-align: left; }
 .geraete li { padding: 4px 6px; border-radius: 4px; cursor: pointer; }
-.geraete li.ausgewaehlt, tr.ausgewaehlt td { background: #ddf4ff; }
+.geraete li.ausgewaehlt, tr.ausgewaehlt td { background: var(--auswahl-hg); }
 .geraete .name { font-weight: 600; }
-.geraete .ip, .geraete .ports { color: #57606a; font-size: 12px; }
+.geraete .ip, .geraete .ports { color: var(--text-2); font-size: 12px; }
 .geraete button { float: right; padding: 0 6px; }
-.leer { color: #57606a; font-size: 12px; }
+.leer { color: var(--text-2); font-size: 12px; }
 #blatt { grid-area: blatt; position: relative; overflow: hidden; }
-svg.blatt { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; /* Gesten macht das Blatt selbst */ background-image: radial-gradient(#d0d7de 1px, transparent 1px); background-size: 20px 20px; }
-.geraet rect { fill: #fff; stroke: #8c959f; stroke-width: 1.2; cursor: move; }
+svg.blatt { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; /* Gesten macht das Blatt selbst */ background-image: radial-gradient(var(--punkte) 1px, transparent 1px); background-size: 20px 20px; }
+.geraet rect { fill: var(--flaeche); stroke: var(--geraet-rand); stroke-width: 1.2; cursor: move; }
 .geraet.ausgewaehlt rect { stroke: var(--akzent); stroke-width: 2.5; }
-.geraet text { font-size: 12px; fill: #57606a; pointer-events: none; }
+.geraet text { font-size: 12px; fill: var(--text-2); pointer-events: none; }
 .geraet text.name { font-size: 13px; font-weight: 600; fill: var(--text); }
-.geraet circle { fill: #fff; stroke: var(--akzent); stroke-width: 1.5; cursor: crosshair; }
+.geraet circle { fill: var(--flaeche); stroke: var(--akzent); stroke-width: 1.5; cursor: crosshair; }
 .geraet circle:hover { fill: var(--akzent); }
-.kante .strich, .vorschau { stroke: #57606a; stroke-width: 1.6; }
+.kante .strich { stroke: var(--farbe, var(--linie)); stroke-width: 1.6; }
+.vorschau { stroke: var(--linie); stroke-width: 1.6; }
+.spitze { fill: var(--linie); }
 .vorschau { stroke-dasharray: 4 3; pointer-events: none; }
 .kante .treffer { stroke: transparent; stroke-width: 12; cursor: pointer; }
-.kante .label-hg { fill: #fff; stroke: #d0d7de; }
+.kante .label-hg { fill: var(--flaeche); stroke: var(--farbe, var(--punkte)); }
 .kante .label { font-size: 11px; fill: var(--text); pointer-events: none; }
 /* Ports in der Beschriftung einzeln anklickbar (Text selbst bleibt sonst durchlässig). */
 .kante .label .teil { pointer-events: auto; cursor: pointer; }
@@ -41,25 +57,32 @@ svg.blatt { width: 100%; height: 100%; display: block; cursor: grab; touch-actio
 .kante.ausgewaehlt .strich { stroke: var(--akzent); stroke-width: 2.5; }
 .kante.ausgewaehlt .label-hg { stroke: var(--akzent); }
 .dialog .haken { flex-direction: row; gap: 6px; align-items: center; font-size: 13px; color: var(--text); }
-#tabelle { grid-area: tabelle; overflow: auto; padding: 0 12px 12px; background: #fff; border-top: 1px solid var(--rand); }
+#tabelle { grid-area: tabelle; overflow: auto; padding: 0 12px 12px; background: var(--flaeche); border-top: 1px solid var(--rand); }
 table.verbindungen { border-collapse: collapse; width: 100%; }
-.verbindungen th { text-align: left; font-size: 12px; color: #57606a; cursor: pointer; user-select: none; padding: 4px; border-bottom: 1px solid var(--rand); position: sticky; top: 0; background: #fff; }
-.verbindungen td { padding: 2px 4px; border-bottom: 1px solid #eef0f2; }
+.verbindungen th { text-align: left; font-size: 12px; color: var(--text-2); cursor: pointer; user-select: none; padding: 4px; border-bottom: 1px solid var(--rand); position: sticky; top: 0; background: var(--flaeche); }
+.verbindungen td { padding: 2px 4px; border-bottom: 1px solid var(--rand-fein); }
 .verbindungen td input:not([name="port"]), .verbindungen td select { width: 100%; }
 .verbindungen tfoot td { padding-top: 6px; border-bottom: 0; }
-#meldung { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: 70vw; padding: 8px 14px; border-radius: 6px; background: #cf222e; color: #fff; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#meldung { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: 70vw; padding: 8px 14px; border-radius: 6px; background: var(--fehler); color: #fff; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #meldung.sichtbar { opacity: 1; }
-.dialog-hintergrund { position: fixed; inset: 0; background: rgba(0,0,0,.3); display: grid; place-items: center; z-index: 10; }
-.dialog { background: #fff; border-radius: 8px; padding: 16px 20px; min-width: 380px; max-height: 90vh; overflow: auto; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+.dialog-hintergrund { position: fixed; inset: 0; background: var(--schleier); display: grid; place-items: center; z-index: 10; }
+.dialog { background: var(--flaeche); color: var(--text); border-radius: 8px; padding: 16px 20px; min-width: 380px; max-height: 90vh; overflow: auto; box-shadow: 0 8px 30px var(--schatten); }
 .dialog h2 { margin-top: 0; }
 .dialog .felder { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .dialog fieldset { margin-top: 12px; border: 1px solid var(--rand); border-radius: 6px; }
-.dialog .fehler { color: #cf222e; min-height: 1.2em; }
+.dialog .fehler { color: var(--fehler); min-height: 1.2em; }
 .dialog .knoepfe { display: flex; justify-content: flex-end; gap: 8px; }
-#meldung.hinweis { background: #1f2328; }
-.menue { position: fixed; z-index: 20; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--rand); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.15); padding: 4px; }
+#meldung.hinweis { background: var(--hinweis-hg); }
+.menue { position: fixed; z-index: 20; display: flex; flex-direction: column; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 6px; box-shadow: 0 6px 20px var(--schatten); padding: 4px; }
 .menue button { border: 0; text-align: left; padding: 6px 10px; }
-.menue button:hover { background: #ddf4ff; }
+.menue button:hover { background: var(--auswahl-hg); }
+.menue button.aktiv { font-weight: 600; }
+/* Legende der Zweck-Farben, unten links auf dem Blatt; Farbfeld ändert die Farbe. */
+.legende { position: absolute; left: 10px; bottom: 10px; max-height: 45%; overflow: auto; padding: 6px 10px; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 6px; font-size: 12px; opacity: .95; }
+.legende[hidden] { display: none; }
+.legende h3 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+.legende label { flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: 12px; }
+.legende input[type="color"] { width: 22px; height: 16px; padding: 0; border: 1px solid var(--rand); cursor: pointer; }
 #druck { display: none; }
 @media print {
   @page { size: A4 landscape; margin: 12mm; }
