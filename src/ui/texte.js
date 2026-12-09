@@ -2,6 +2,8 @@
 // (wie bei PortCheck), muss nur diese Tabelle wachsen.
 export const T = {
   anlage: 'Anlage', kunde: 'Kunde', bearbeiter: 'Bearbeiter', datum: 'Datum',
+  anordnen: 'Anordnen', einpassen: 'Ansicht einpassen (alle Geräte zeigen)', keineGeraeteAnordnen: 'Noch keine Geräte zum Anordnen.',
+  angeordnet: 'Neu angeordnet – Strg+Z stellt die vorige Anordnung wieder her.',
   neu: 'Neu', oeffnen: 'Öffnen', speichern: 'Speichern', pool: 'Pool', ausgabe: 'Ausgabe',
   rueckgaengig: 'Rückgängig (Strg+Z)', wiederholen: 'Wiederholen (Strg+Y)',
   thema: 'Hell/Dunkel', themaSystem: 'Wie das System', themaHell: 'Hell', themaDunkel: 'Dunkel',

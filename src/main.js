@@ -9,10 +9,12 @@ import { mountCanvas } from './ui/canvas.js';
 import { speichere, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
+import { ANORDNUNGEN, ordneAn } from './core/anordnung.js';
+import { zeigeHinweis } from './ui/dialogs.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
 const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete]];
-const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['pool', T.pool], ['ausgabe', T.ausgabe]];
+const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['pool', T.pool], ['anordnen', T.anordnen], ['ausgabe', T.ausgabe]];
 
 document.getElementById('app').innerHTML = `
   <header class="kopf">
@@ -79,6 +81,13 @@ function zeigeMenue(knopf, eintraege) {
 }
 
 const svg = () => blatt.svgElement();
+// Anordnen = ein Rückgängig-Schritt; danach die Ansicht auf alle Geräte einpassen.
+const ordne = (art) => {
+  if (!store.get().project.devices.length) return void zeigeHinweis(T.keineGeraeteAnordnen);
+  store.apply((p) => ordneAn(p, art));
+  blatt.einpassen();
+  zeigeHinweis(T.angeordnet);
+};
 const AKTIONEN = {
   undo: () => store.undo(),
   redo: () => store.redo(),
@@ -90,6 +99,7 @@ const AKTIONEN = {
   ausgabe: (k) => zeigeMenue(k, [['csv', T.csv, () => exportCsv(store)], ['png', T.png, () => exportPng(store, svg())],
     ['uebersicht', T.druckUebersicht, () => druckansicht(store, 'uebersicht', svg())], ['freigabe', T.druckFreigabe, () => druckansicht(store, 'freigabe', svg())],
     ['doku', T.druckDoku, () => druckansicht(store, 'doku', svg())]]),
+  anordnen: (k) => zeigeMenue(k, [...ANORDNUNGEN.map(([art, l]) => [art, l, () => ordne(art)]), ['einpassen', T.einpassen, () => blatt.einpassen()]]),
   thema: (k) => zeigeMenue(k, THEMA_MENUE.map(([w, l]) => [w, l, () => thema.setze(w), thema.wahl() === w])),
 };
 kopf.addEventListener('click', (e) => {

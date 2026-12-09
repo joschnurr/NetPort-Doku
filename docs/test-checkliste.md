@@ -87,3 +87,14 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 8. „Als Gerätetyp speichern“ mit neuem Namen im Feld „Typ“ → Typ erscheint im Pool; mit vorhandenem Namen → Rückfrage vor dem Überschreiben.
 9. Speichern/Öffnen und Pool speichern/laden → Symbole (auch eigene Bilder) bleiben; PNG und Druck zeigen die Symbole.
 10. Im Dunkelmodus: Symbole hell auf dunklem Kasten, Symbolauswahl und Reiter gut erkennbar.
+
+## Ausgangsports, Anordnen
+
+1. Gerätedialog: zweite Liste „Ausgangsports (ausgehend)“; 443 eintragen → Kasten zeigt „↗ 443“, Liste links „↗ 443/TCP“, Gerätetabelle Spalte „Ausgang“.
+2. Von diesem Gerät auf „Extern/Internet“ ziehen → 443 wird angeboten mit „(Ausgang der Quelle)“; ankreuzen → Verbindung, Dienst in Tabelle und Freigabeliste „HTTPS“ bzw. die eigene Bezeichnung.
+3. In der Tabelle Quelle = dieses Gerät, Ziel = Internet → Port-Feld schlägt 443 vor.
+4. Pool-Typ mit Ausgangsport anlegen → neues Gerät dieses Typs hat ihn; Pool speichern/laden behält ihn.
+5. Anlage mit ca. 10 Geräten: Anordnen → jede der fünf Arten; Kästen überlappen nicht, Beschriftungen der Pfeile haben Platz, die Ansicht zeigt danach alle Geräte. Strg+Z stellt die vorige Anordnung wieder her.
+6. „Datenfluss links → rechts“: Internet/Router links, Server in der Mitte, SPSen rechts.
+7. „Nach Zonen“: eine Spalte je Zone (Zone im Gerätedialog oder in der Gerätetabelle setzen), Geräte ohne Zone ganz rechts.
+8. „Ansicht einpassen“ nach starkem Zoomen/Verschieben → alle Geräte wieder sichtbar.

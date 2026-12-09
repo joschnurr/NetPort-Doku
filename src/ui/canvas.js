@@ -287,8 +287,22 @@ export function mountCanvas(el, store) {
     legeGeraetAn(store, typ, { x: raster(p.x - GERAET_BREITE / 2), y: raster(p.y - 20) });
   });
 
+  // Ansicht so zoomen/verschieben, dass alle Geräte sichtbar sind (höchstens 100 %).
+  const einpassen = () => {
+    const r = store.get().project.devices.map(geraetRechteck);
+    const breite = svg.clientWidth; const hoehe = svg.clientHeight;
+    if (!r.length || !breite || !hoehe) return;
+    const x0 = Math.min(...r.map((q) => q.x)) - 30; const y0 = Math.min(...r.map((q) => q.y)) - 30;
+    const x1 = Math.max(...r.map((q) => q.x + q.w)) + 30; const y1 = Math.max(...r.map((q) => q.y + q.h)) + 30;
+    const k = Math.max(0.2, Math.min(1, breite / (x1 - x0), hoehe / (y1 - y0)));
+    ansicht.k = k;
+    ansicht.x = (breite - (x1 - x0) * k) / 2 - x0 * k;
+    ansicht.y = (hoehe - (y1 - y0) * k) / 2 - y0 * k;
+    setzeAnsicht();
+  };
+
   setzeAnsicht();
   store.subscribe(zeichne);
   zeichne();
-  return { svgElement: () => svg };
+  return { svgElement: () => svg, einpassen };
 }
