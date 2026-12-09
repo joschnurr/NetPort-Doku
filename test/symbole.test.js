@@ -24,6 +24,11 @@ test('rateSymbol erkennt typische Namen', () => {
   assert.equal(rateSymbol('Genubox'), 'fernwartung');
   assert.equal(rateSymbol('OPC-Gerät'), 'sonstiges');
   assert.equal(rateSymbol('Büro-PC'), 'pc');
+  assert.equal(rateSymbol('SQL-Server'), 'datenbank');
+  assert.equal(rateSymbol('Datenbank'), 'datenbank');
+  assert.equal(rateSymbol('Säge Halle 2'), 'maschine');
+  assert.equal(rateSymbol('Roboterzelle'), 'maschine');
+  assert.ok(SYMBOLE.maschine && SYMBOLE.datenbank);
 });
 
 test('symbolSvg: eingebaut als <svg>, Bild als <image>, sonst leer', () => {
