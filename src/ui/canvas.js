@@ -9,6 +9,7 @@ import { symbolSvg } from '../core/symbole.js';
 import { geraetRechteck, geraetLayout, gruppiereVerbindungen, kantenPunkte, eckigePunkte, GERAET_BREITE } from '../core/geometry.js';
 import { gruppenRahmen, belegteRechtecke, anordnungsWahl } from '../core/anordnung.js';
 import { umgehePunkte, faechereAuf } from '../core/linienfuehrung.js';
+import { platziereBeschriftungen } from '../core/beschriftung.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler } from './dialogs.js';
 
@@ -34,6 +35,7 @@ export function mountCanvas(el, store) {
   // eines Zugs laufen die Pfeile des gezogenen Geräts einfach rechtwinklig; die übrigen
   // behalten ihren Weg, bis das Gerät losgelassen ist.
   let wege = { lage: '', karte: new Map() };
+  let schilderCache = { schluessel: '', plaetze: [] };
 
   const setzeAnsicht = () => welt.setAttribute('transform', `translate(${ansicht.x} ${ansicht.y}) scale(${ansicht.k})`);
   const inWelt = (e) => {
@@ -71,8 +73,21 @@ export function mountCanvas(el, store) {
     const sichtbar = gruppen.filter((g) => rechtecke.has(g.von) && rechtecke.has(g.nach));
     let verlaeufe = sichtbar.map((g) => linie(rechtecke.get(g.von), rechtecke.get(g.nach), paare.has(`${g.nach}\u0000${g.von}`) ? GEGENVERSATZ : 0, g));
     if (eckig && wahl.auffaechern) verlaeufe = faechereAuf(verlaeufe);
+    // Beschriftungen gemeinsam platzieren: keine Überlappung untereinander und mit Geräten.
+    const breiteVon = (g) => g.label.length * 6.6 + 8;
+    // Während eines Zugs bleiben die Schilder an ihrer einfachen Stelle (flüssiges Ziehen);
+    // sonst wird nur neu gerechnet, wenn sich Linien, Texte oder Geräte geändert haben.
+    let plaetze;
+    if (verschoben) plaetze = verlaeufe.map((v) => ({ lx: v.lx, ly: v.ly }));
+    else {
+      const schluessel = JSON.stringify([verlaeufe.map((v) => [v.punkte, v.lx, v.ly]), sichtbar.map((g) => g.label), lage]);
+      if (schilderCache.schluessel !== schluessel) {
+        schilderCache = { schluessel, plaetze: platziereBeschriftungen(verlaeufe, sichtbar.map((g) => ({ breite: breiteVon(g), hoehe: 18 })), [...rechtecke.values()]) };
+      }
+      plaetze = schilderCache.plaetze;
+    }
     const kanten = sichtbar.map((g, nr) => {
-      const k = verlaeufe[nr];
+      const k = { ...verlaeufe[nr], ...plaetze[nr] };
       const punkte = k.punkte.map((p) => p.join(',')).join(' ');
       const breite = g.label.length * 6.6 + 8;
       const aus = auswahl?.art === 'connection' && g.ids.includes(auswahl.id);

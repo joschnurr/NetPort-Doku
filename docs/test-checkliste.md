@@ -130,3 +130,11 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 2. Sehr langer Name oder sehr viele Ports → Box höchstens 260 px breit, Rest umgebrochen (Ports nach dem Komma, Namen am Leerzeichen), Box entsprechend höher.
 3. Danach Anordnen (Raster, Spalten, Kreis, Datenfluss) → keine Überlappung; Pfeile und Rahmen passen sich der größeren Box an; PNG/Druck ebenso.
 4. Bestehende Anlagen: Boxen wachsen nach rechts und können Nachbarn berühren – einmal Anordnen oder von Hand schieben.
+
+## Beschriftungen der Pfeile
+
+1. Mehrere Pfeile, die sich kreuzen oder nah beieinander laufen (gerade und rechtwinklige Linien) → keine zwei Beschriftungen überdecken sich; jede sitzt auf ihrem eigenen Pfeil (nur wenn dort kein Platz ist, knapp daneben).
+2. Hin- und Rückrichtung zwischen zwei Geräten → beide Beschriftungen lesbar nebeneinander bzw. versetzt.
+3. Beschriftungen verdecken keine Geräte-Boxen.
+4. Gerät ziehen → Beschriftungen stehen während des Ziehens an der einfachen Stelle, nach dem Loslassen werden sie neu verteilt; Ziehen bleibt flüssig.
+5. PNG und Druck zeigen dieselbe Verteilung.
