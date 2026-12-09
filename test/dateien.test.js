@@ -4,7 +4,7 @@ import { ladeSeite } from './helfer-ui.js';
 
 // Browser-Schnittstellen, die jsdom nicht hat oder die einen Dialog öffnen würden, abfangen.
 function attrappen({ antwort = true, notfall } = {}) {
-  const log = { downloads: [], eingaben: [], fragen: [], drucke: 0 };
+  const log = { downloads: [], eingaben: [], fragen: [], drucke: 0, gelesen: 0 };
   const vorher = (w) => {
     const blobs = new Map();
     w.URL.createObjectURL = (b) => { const u = `blob:test/${blobs.size}`; blobs.set(u, b); return u; };
@@ -13,6 +13,12 @@ function attrappen({ antwort = true, notfall } = {}) {
     w.HTMLInputElement.prototype.click = function () { log.eingaben.push(this); };
     w.confirm = (frage) => { log.fragen.push(frage); return typeof antwort === 'function' ? antwort(frage) : antwort; };
     w.print = () => { log.drucke += 1; };
+    // Mitzählen, wann die Seite eine Datei fertig gelesen hat (loadend kommt nach onload).
+    const lesen = w.FileReader.prototype.readAsText;
+    w.FileReader.prototype.readAsText = function (...args) {
+      this.addEventListener('loadend', () => { log.gelesen += 1; });
+      return lesen.apply(this, args);
+    };
     if (notfall) w.localStorage.setItem('netzplan.notfall', notfall);
   };
   return { log, vorher };
@@ -21,11 +27,15 @@ function attrappen({ antwort = true, notfall } = {}) {
 const lies = (w, blob) => new Promise((r) => { const f = new w.FileReader(); f.onload = () => r(f.result); f.readAsText(blob); });
 const warte = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
+// Wartet, bis die Seite die Datei gelesen und verarbeitet hat – keine feste Zeit, die unter
+// Last zu knapp wird.
 async function waehleDatei(s, log, text, name = 'x.json') {
   const input = log.eingaben.at(-1);
+  const vorher = log.gelesen;
   Object.defineProperty(input, 'files', { value: [new s.w.File([text], name)], configurable: true });
   input.dispatchEvent(new s.w.Event('change', { bubbles: true }));
-  await warte();
+  for (let i = 0; i < 500 && log.gelesen === vorher; i += 1) await warte(10);
+  await warte(0);
 }
 
 function menue(s, knopf, eintrag) {
