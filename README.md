@@ -1,7 +1,7 @@
 # Netzplan
 
 Werkzeug, um Netzwerkverbindungen einer Anlage (Server, SPS, Bedienpanel, Fernwartungsbox …)
-grafisch und als Tabelle zu erfassen und daraus Übersichtsbild, Firewall-Freigabeliste und
+grafisch und als Tabelle zu erfassen und daraus Übersichtsbild, Regel-Freigabeliste (für die Firewall) und
 Dokumentation zu erzeugen. Ergebnis ist **eine einzige HTML-Datei**, die per Doppelklick offline
 im Browser läuft – ohne Installation und ohne Internet.
 
@@ -14,9 +14,9 @@ im Browser läuft – ohne Installation und ohne Internet.
 5. **Anordnen** ordnet alle Geräte automatisch: Datenfluss links → rechts oder oben → unten, Spalten je Gruppe, Raster oder Kreis; Strg+Z stellt die vorige Anordnung wieder her. Mit „Gruppen nach Zone“ bzw. „Gruppen nach Zweck“ stehen zusammengehörige Geräte räumlich beieinander (ein Gerät zählt zu dem Zweck, den die meisten seiner Verbindungen haben); „Reihenfolge der Gruppen …“ legt fest, welche Gruppe zuerst kommt; „Rahmen um Gruppen anzeigen“ zeichnet auf Wunsch einen beschrifteten Rahmen um jede Gruppe (auch in PNG und Druck); im selben Dialog lassen sich Gruppenabstand und Abstand Gerät – Rahmen einstellen. „Rechtwinklige Linien (mit Ecken)“ führt die Pfeile nur waagerecht und senkrecht und weicht dabei anderen Geräten aus. Optional fächert „Pfeile im selben Gang auffächern“ übereinanderliegende Pfeile nebeneinander auf. Gruppierung und Reihenfolge werden in der Anlage-Datei mitgespeichert. „Ansicht einpassen“ zeigt alle Geräte.
 6. ◐ oben rechts schaltet zwischen Hell, Dunkel und „wie das System“ um (Druck und PNG bleiben hell).
 7. Mausrad zoomt, Ziehen auf leerer Fläche verschiebt das Blatt. Mit dem Finger: ziehen wie mit der Maus, zwei Finger zoomen, Doppeltipp bearbeitet.
-8. **Speichern** lädt `<Anlage>.netzplan.json` herunter, **Öffnen** lädt sie wieder; ungespeicherter Stand wird beim nächsten Start angeboten.
+8. **Speichern** / **Speichern unter …** (Strg+S / Strg+Umschalt+S): In Chrome und Edge öffnet „Speichern unter …“ den Dateidialog des Systems; danach – und nach „Öffnen“ – schreibt „Speichern“ direkt wieder in diese Datei. In Firefox ist Speichern ein Download von `<Anlage>.netzplan.json`, „Speichern unter …“ fragt nach dem Dateinamen. **Öffnen** lädt eine Anlage; ungespeicherter Stand wird beim nächsten Start angeboten.
 9. **Pool**: eigene Gerätetypen speichern/laden, auch die `AutoRules.json` aus PortCheck.
-10. **Ausgabe**: Freigabeliste als CSV (Excel), Grafik als PNG, Druckansichten Übersicht/Freigabeliste/Dokumentation – PDF über „Als PDF speichern“ im Druckdialog.
+10. **Ausgabe**: Regel-Freigabeliste als CSV (Excel), Grafik als PNG, Druckansichten Übersicht/Regel-Freigabeliste/Dokumentation – PDF über „Als PDF speichern“ im Druckdialog.
 11. Die Datei schickt nichts ins Netz; alles bleibt auf dem Rechner.
 12. Manuelle Prüfliste für neue Versionen: `docs/test-checkliste.md`.
 

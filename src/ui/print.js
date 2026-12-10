@@ -46,6 +46,16 @@ export function bildSvg(project, svg) {
   klon.querySelector('.welt')?.removeAttribute('transform');
   klon.querySelector('.vorschau')?.remove();
   for (const el of klon.querySelectorAll('.ausgewaehlt')) el.classList.remove('ausgewaehlt');
+  // Eigene IDs für die Kopie: In der Druckansicht steht sie im selben Dokument wie das
+  // (beim Drucken ausgeblendete) Blatt. Mit gleichen IDs zeigten die Pfeile auf dessen
+  // Pfeilspitzen-Marker – die werden in einem ausgeblendeten Teil nicht gezeichnet.
+  for (const el of klon.querySelectorAll('[id]')) el.id = `bild-${el.id}`;
+  for (const el of klon.querySelectorAll('[marker-end], [marker-start]')) {
+    for (const attr of ['marker-end', 'marker-start']) {
+      const wert = el.getAttribute(attr);
+      if (wert) el.setAttribute(attr, wert.replace(/url\(#/g, 'url(#bild-'));
+    }
+  }
   const r = belegteRechtecke(project);
   const x0 = r.length ? Math.min(...r.map((q) => q.x)) - RAND : 0;
   const y0 = r.length ? Math.min(...r.map((q) => q.y)) - RAND : 0;

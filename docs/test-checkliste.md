@@ -139,3 +139,12 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 6. Beschriftungen liegen nicht auf fremden Pfeillinien: an Kreuzungen rutscht das Schild auf seinem Pfeil weg von der fremden Linie (höchstens ca. 300 px von der Mitte); nur wenn nirgends Platz ist, bleibt die Stelle mit der geringsten Überdeckung.
 4. Gerät ziehen → Beschriftungen stehen während des Ziehens an der einfachen Stelle, nach dem Loslassen werden sie neu verteilt; Ziehen bleibt flüssig.
 5. PNG und Druck zeigen dieselbe Verteilung.
+
+## Speichern unter, PDF-Pfeile, Bezeichnungen
+
+1. Chrome/Edge: „Speichern unter …“ → Dateidialog des Systems mit Vorschlag `<Anlage>.netzplan.json`; Ort und Namen wählen → Hinweis „Gespeichert in …“. Danach etwas ändern, „Speichern“ (oder Strg+S) → kein neuer Download, die gewählte Datei ist aktualisiert (im Explorer prüfen).
+2. Chrome/Edge: „Öffnen“ → Dateidialog; nach einer Änderung „Speichern“ → Browser fragt einmal nach Schreibrecht, danach steht der neue Stand in derselben Datei. „Neu“ → „Speichern“ ist wieder ein Download.
+3. Firefox: „Speichern unter …“ fragt nach dem Dateinamen; Abbrechen speichert nichts; Name ohne Endung bekommt `.netzplan.json`. (Wohin, entscheidet die Firefox-Einstellung „Jedes Mal nachfragen, wo gespeichert werden soll“.)
+4. Strg+S in einem gerade bearbeiteten Feld → die eben getippte Eingabe ist mit gespeichert.
+5. Ausgabe → Drucken/PDF Übersicht und Dokumentation, „Als PDF speichern“ → Pfeile samt Pfeilspitzen sichtbar (auch farbige Zwecke und rechtwinklige Linien).
+6. Überschrift der Tabelle im Druck „REGEL-FREIGABEN“; Menü „Regel-Freigabeliste als CSV“, Datei `<Anlage>-Regel-Freigaben.csv`.

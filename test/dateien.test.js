@@ -4,7 +4,7 @@ import { ladeSeite } from './helfer-ui.js';
 
 // Browser-Schnittstellen, die jsdom nicht hat oder die einen Dialog öffnen würden, abfangen.
 function attrappen({ antwort = true, notfall } = {}) {
-  const log = { downloads: [], eingaben: [], fragen: [], drucke: 0, gelesen: 0 };
+  const log = { downloads: [], eingaben: [], fragen: [], drucke: 0, gelesen: 0, prompts: [], antworten: [] };
   const vorher = (w) => {
     const blobs = new Map();
     w.URL.createObjectURL = (b) => { const u = `blob:test/${blobs.size}`; blobs.set(u, b); return u; };
@@ -13,6 +13,7 @@ function attrappen({ antwort = true, notfall } = {}) {
     w.HTMLInputElement.prototype.click = function () { log.eingaben.push(this); };
     w.confirm = (frage) => { log.fragen.push(frage); return typeof antwort === 'function' ? antwort(frage) : antwort; };
     w.print = () => { log.drucke += 1; };
+    w.prompt = (frage, vorschlag) => { log.prompts.push([frage, vorschlag]); return log.antworten.length ? log.antworten.shift() : vorschlag; };
     // Mitzählen, wann die Seite eine Datei fertig gelesen hat (loadend kommt nach onload).
     const lesen = w.FileReader.prototype.readAsText;
     w.FileReader.prototype.readAsText = function (...args) {
@@ -127,10 +128,10 @@ test('Projektdatei als Pool laden → Meldung, Pool unverändert', async () => {
   assert.equal(s.$$('[data-typ]').length, 18);
 });
 
-test('CSV-Freigabeliste: Dateiname, BOM, Semikolon im Zweck gequotet', async () => {
+test('CSV-Regel-Freigabeliste: Dateiname, BOM, Semikolon im Zweck gequotet', async () => {
   const { s, log } = await beispiel();
   menue(s, 'ausgabe', 'csv');
-  assert.equal(log.downloads[0].name, 'Säge_Halle 2-Freigaben.csv');
+  assert.equal(log.downloads[0].name, 'Säge_Halle 2-Regel-Freigaben.csv');
   const text = await lies(s.w, log.downloads[0].blob);
   assert.ok(text.includes('Nr.;Quelle;'));
   assert.ok(text.includes('1;Server;;;SPS;;;102;TCP;S7;"Wartung; Fern";'));
@@ -184,4 +185,105 @@ test('Ohne Notfallkopie keine Frage beim Start', async () => {
   const a = attrappen();
   await ladeSeite({ vorher: a.vorher });
   assert.equal(a.log.fragen.length, 0);
+});
+
+test('Druckansicht: Grafik hat eigene IDs, jeder Pfeil findet seine Pfeilspitze in der Kopie', async () => {
+  const { s } = await beispiel();
+  menue(s, 'ausgabe', 'doku');
+  const druck = s.$('#druck svg');
+  const strich = druck.querySelector('.kante .strich');
+  const ziel = strich.getAttribute('marker-end').match(/url\(#(.+)\)/)[1];
+  assert.match(ziel, /^bild-/);
+  assert.ok(druck.querySelector(`[id="${ziel}"]`), 'Marker liegt in der Druckkopie');
+  const ids = s.$$('[id]').map((el) => el.id);
+  assert.equal(new Set(ids).size, ids.length, 'keine doppelten IDs im Dokument');
+});
+
+test('Texte: Regel-Freigaben statt Firewall-Freigaben', async () => {
+  const { s } = await beispiel();
+  menue(s, 'ausgabe', 'freigabe');
+  assert.equal(s.$('#druck h2').textContent, 'Regel-Freigaben');
+  s.klick(s.$('.kopf [data-aktion="ausgabe"]'));
+  assert.match(s.$('.menue [data-menue="csv"]').textContent, /Regel-Freigabeliste/);
+  assert.ok(!s.w.document.body.innerHTML.includes('Firewall-Freigaben'));
+});
+
+test('Speichern unter ohne Dateidialog (Firefox): fragt nach dem Namen, Abbrechen speichert nichts', async () => {
+  const { s, log } = await beispiel();
+  log.antworten.push(null);
+  s.klick(s.$('.kopf [data-aktion="speichernUnter"]'));
+  assert.equal(log.downloads.length, 0);
+  assert.equal(log.prompts[0][1], 'Säge_Halle 2.netzplan.json');
+  log.antworten.push('Kunde A: Halle 3');
+  s.klick(s.$('.kopf [data-aktion="speichernUnter"]'));
+  assert.equal(log.downloads[0].name, 'Kunde A_ Halle 3.netzplan.json');
+  assert.match(await lies(s.w, log.downloads[0].blob), /"formatVersion": 1/);
+  assert.equal(verlassenGewarnt(s), false, 'gilt als gespeichert');
+  log.antworten.push('eigen.json');
+  s.klick(s.$('.kopf [data-aktion="speichernUnter"]'));
+  assert.equal(log.downloads[1].name, 'eigen.json');
+});
+
+// Attrappe der File System Access API (Chrome/Edge): Dateien als Text im Speicher.
+function dateisystem(w, inhalt = {}) {
+  const dateien = { ...inhalt };
+  const handle = (name) => ({
+    name,
+    async createWritable() { let puffer = ''; return { async write(t) { puffer += t; }, async close() { dateien[name] = puffer; } }; },
+    async getFile() { return new w.File([dateien[name] ?? ''], name); },
+  });
+  const log = { speichernDialoge: [], oeffnenDialoge: 0 };
+  w.showSaveFilePicker = async (opts) => { log.speichernDialoge.push(opts); return handle('gewaehlt.netzplan.json'); };
+  w.showOpenFilePicker = async () => { log.oeffnenDialoge += 1; return [handle('vorhanden.netzplan.json')]; };
+  return { dateien, log };
+}
+
+test('Speichern unter mit Dateidialog: schreibt in die gewählte Datei, danach speichert Speichern dorthin', async () => {
+  const { s, log } = await beispiel();
+  const fs = dateisystem(s.w);
+  s.klick(s.$('.kopf [data-aktion="speichernUnter"]'));
+  await warte(20);
+  assert.equal(fs.log.speichernDialoge[0].suggestedName, 'Säge_Halle 2.netzplan.json');
+  assert.match(fs.dateien['gewaehlt.netzplan.json'], /"name": "Säge\/Halle 2"/);
+  assert.match(s.$('#meldung').textContent, /gewaehlt\.netzplan\.json/);
+  assert.equal(verlassenGewarnt(s), false);
+  s.setze(s.$('[data-meta="kunde"]'), 'Neukunde');
+  assert.equal(verlassenGewarnt(s), true);
+  s.klick(s.$('.kopf [data-aktion="speichern"]'));
+  await warte(20);
+  assert.equal(log.downloads.length, 0, 'kein Download mehr');
+  assert.equal(fs.log.speichernDialoge.length, 1, 'kein zweiter Dialog');
+  assert.match(fs.dateien['gewaehlt.netzplan.json'], /"kunde": "Neukunde"/);
+  assert.equal(verlassenGewarnt(s), false);
+});
+
+test('Öffnen über den Dateidialog: Speichern schreibt zurück in dieselbe Datei; Neu löst die Verbindung', async () => {
+  const a = attrappen();
+  const s = await ladeSeite({ vorher: a.vorher });
+  const projekt = { formatVersion: 1, meta: { name: 'Vorhanden' }, devices: [], connections: [] };
+  const fs = dateisystem(s.w, { 'vorhanden.netzplan.json': JSON.stringify(projekt) });
+  s.klick(s.$('.kopf [data-aktion="oeffnen"]'));
+  await warte(20);
+  assert.equal(fs.log.oeffnenDialoge, 1);
+  assert.equal(s.$('[data-meta="name"]').value, 'Vorhanden');
+  s.setze(s.$('[data-meta="kunde"]'), 'K');
+  s.klick(s.$('.kopf [data-aktion="speichern"]'));
+  await warte(20);
+  assert.match(fs.dateien['vorhanden.netzplan.json'], /"kunde": "K"/);
+  s.klick(s.$('.kopf [data-aktion="neu"]'));
+  s.klick(s.$('.kopf [data-aktion="speichern"]'));
+  await warte(20);
+  assert.equal(a.log.downloads.length, 1, 'nach Neu wieder als Download');
+});
+
+test('Strg+S speichert, Strg+Umschalt+S fragt nach dem Namen – auch aus einem Eingabefeld', async () => {
+  const { s, log } = await beispiel();
+  const feld = s.$('[data-meta="kunde"]');
+  feld.focus();
+  feld.value = 'Getippt';
+  feld.dispatchEvent(new s.w.KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
+  assert.equal(log.downloads.length, 1);
+  assert.match(await lies(s.w, log.downloads[0].blob), /"kunde": "Getippt"/);
+  s.taste('S', { ctrlKey: true, shiftKey: true });
+  assert.equal(log.prompts.length, 1);
 });

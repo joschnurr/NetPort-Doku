@@ -103,7 +103,9 @@ export function createStore({ storage = standardStorage(), project, pool } = {})
     },
 
     isDirty: () => zustand.project !== gespeichert,
-    markSaved() { gespeichert = zustand.project; sichereNotfallkopie(); melden(); },
+    // stand: der Stand, der tatsächlich in der Datei steht (beim asynchronen Schreiben kann
+    // sich das Projekt inzwischen geändert haben – dann bleibt es „ungespeichert“).
+    markSaved(stand = zustand.project) { gespeichert = stand; sichereNotfallkopie(); melden(); },
 
     subscribe(h) {
       hoerer.add(h);
