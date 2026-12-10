@@ -1,5 +1,7 @@
-// Dateien: Projekt öffnen/speichern, Pool laden/speichern, CSV, PNG. Alles lokal –
-// Speichern ist ein Download, Öffnen ein Dateiauswahl-Feld, kein Netzwerk.
+// Dateien: Projekt öffnen/speichern, Pool laden/speichern, CSV, PNG. Alles lokal, kein Netzwerk.
+// Speichern: Chrome/Edge können über den Dateidialog des Systems eine Datei wählen und später
+// wieder in dieselbe Datei schreiben (File System Access API). Ohne diese Schnittstelle
+// (Firefox) ist Speichern ein Download; „Speichern unter …“ fragt dann nach dem Dateinamen.
 import { T } from './texte.js';
 import { createProject } from '../core/model.js';
 import { serializeProject, parseProject, dateiname } from '../core/io.js';
@@ -35,27 +37,100 @@ function waehleDatei(accept, beiText) {
   input.click();
 }
 
+const alsText = (datei) => new Promise((ok, fehler) => {
+  const leser = new FileReader();
+  leser.onload = () => ok(String(leser.result));
+  leser.onerror = () => fehler(leser.error);
+  leser.readAsText(datei);
+});
+
 const verwerfenOk = (store) => !store.isDirty() || window.confirm(T.verwerfenFrage);
 
-export function speichere(store) {
+// Datei, in die „Speichern“ schreibt – gesetzt durch „Speichern unter …“ oder Öffnen über den
+// Dateidialog (nur mit File System Access API); „Neu“ löst sie.
+let dateiHandle = null;
+const JSON_TYPEN = [{ description: 'Netzplan-Anlage', accept: { 'application/json': ['.json'] } }];
+const abgebrochen = (e) => e?.name === 'AbortError';
+
+function alsDownload(store, name) {
   const { project } = store.get();
-  herunterladen(dateiname(project), new Blob([serializeProject(project)], { type: 'application/json' }));
-  store.markSaved();
+  herunterladen(name, new Blob([serializeProject(project)], { type: 'application/json' }));
+  store.markSaved(project);
   store.verwerfeNotfallkopie();
 }
 
-export function neu(store) {
-  if (verwerfenOk(store)) store.ersetzeProjekt(createProject());
+async function schreibeIn(store, handle) {
+  const { project } = store.get();
+  const schreiber = await handle.createWritable();
+  await schreiber.write(serializeProject(project));
+  await schreiber.close();
+  dateiHandle = handle;
+  store.markSaved(project);
+  store.verwerfeNotfallkopie();
+  zeigeHinweis(T.gespeichertIn(handle.name));
 }
 
-export function oeffne(store) {
+export async function speichere(store) {
+  if (!dateiHandle) return void alsDownload(store, dateiname(store.get().project));
+  try {
+    await schreibeIn(store, dateiHandle);
+  } catch (e) {
+    if (!abgebrochen(e)) zeigeFehler(T.speichernFehler(e?.message ?? ''));
+  }
+}
+
+// Name aus der Eingabe: ohne Endung bekommt er „.netzplan.json“, Unerlaubtes wird ersetzt.
+export function dateinameAusEingabe(eingabe) {
+  const name = String(eingabe).trim().replace(/[\\/:*?"<>|]+/g, '_');
+  if (!name) return '';
+  return /\.json$/i.test(name) ? name : `${name}.netzplan.json`;
+}
+
+export async function speichereUnter(store) {
+  const vorschlag = dateiHandle?.name ?? dateiname(store.get().project);
+  if (typeof window.showSaveFilePicker !== 'function') {
+    const eingabe = window.prompt(T.speichernUnterFrage, vorschlag);
+    if (eingabe === null) return;
+    const name = dateinameAusEingabe(eingabe);
+    if (!name) return void zeigeFehler(T.dateinameLeer);
+    alsDownload(store, name);
+    zeigeHinweis(T.alsDownloadGespeichert(name));
+    return;
+  }
+  try {
+    await schreibeIn(store, await window.showSaveFilePicker({ suggestedName: vorschlag, types: JSON_TYPEN }));
+  } catch (e) {
+    if (!abgebrochen(e)) zeigeFehler(T.speichernFehler(e?.message ?? ''));
+  }
+}
+
+export function neu(store) {
   if (!verwerfenOk(store)) return;
-  waehleDatei('.json,application/json', (text) => {
-    const r = parseProject(text);
-    if (r.error) return void zeigeFehler(r.error);
-    store.ersetzeProjekt(r.project);
-    if (r.warnung) zeigeHinweis(r.warnung);
-  });
+  dateiHandle = null;
+  store.ersetzeProjekt(createProject());
+}
+
+function uebernehme(store, text, handle) {
+  const r = parseProject(text);
+  if (r.error) return void zeigeFehler(r.error);
+  dateiHandle = handle;
+  store.ersetzeProjekt(r.project);
+  if (r.warnung) zeigeHinweis(r.warnung);
+}
+
+export async function oeffne(store) {
+  if (!verwerfenOk(store)) return;
+  if (typeof window.showOpenFilePicker !== 'function') {
+    waehleDatei('.json,application/json', (text) => uebernehme(store, text, null));
+    return;
+  }
+  try {
+    const [handle] = await window.showOpenFilePicker({ types: JSON_TYPEN, multiple: false });
+    const datei = await handle.getFile();
+    uebernehme(store, await alsText(datei), handle);
+  } catch (e) {
+    if (!abgebrochen(e)) zeigeFehler(T.dateiNichtLesbar);
+  }
 }
 
 export function poolLaden(store) {
@@ -78,7 +153,7 @@ export function poolStandard(store) {
 
 export function exportCsv(store) {
   const { project } = store.get();
-  herunterladen(`${anlagenName(project)}-Freigaben.csv`, new Blob([toCsv(SPALTEN, freigabeZeilen(project))], { type: 'text/csv;charset=utf-8' }));
+  herunterladen(`${anlagenName(project)}-Regel-Freigaben.csv`, new Blob([toCsv(SPALTEN, freigabeZeilen(project))], { type: 'text/csv;charset=utf-8' }));
 }
 
 // SVG als Bild laden, auf ein Canvas mit doppelter Auflösung malen, als PNG herunterladen.

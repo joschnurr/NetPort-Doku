@@ -6,7 +6,7 @@ import { mountPoolPanel } from './ui/pool-panel.js';
 import { mountTable } from './ui/table.js';
 import { mountGeraeteTabelle } from './ui/geraete-tabelle.js';
 import { mountCanvas } from './ui/canvas.js';
-import { speichere, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
+import { speichere, speichereUnter, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
 import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung, setzeGruppenRahmen, setzeLinien, setzeAuffaechern } from './core/anordnung.js';
@@ -14,7 +14,7 @@ import { zeigeHinweis, bearbeiteReihenfolge } from './ui/dialogs.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
 const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete]];
-const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['pool', T.pool], ['anordnen', T.anordnen], ['ausgabe', T.ausgabe]];
+const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['speichernUnter', T.speichernUnter], ['pool', T.pool], ['anordnen', T.anordnen], ['ausgabe', T.ausgabe]];
 
 document.getElementById('app').innerHTML = `
   <header class="kopf">
@@ -95,6 +95,7 @@ const AKTIONEN = {
   neu: () => neu(store),
   oeffnen: () => oeffne(store),
   speichern: () => speichere(store),
+  speichernUnter: () => speichereUnter(store),
   pool: (k) => zeigeMenue(k, [['laden', T.poolLaden, () => poolLaden(store)], ['speichern', T.poolSpeichern, () => poolSpeichern(store)],
     ['standard', T.poolStandard, () => poolStandard(store)]]),
   ausgabe: (k) => zeigeMenue(k, [['csv', T.csv, () => exportCsv(store)], ['png', T.png, () => exportPng(store, svg())],
@@ -142,6 +143,14 @@ document.addEventListener('keydown', (e) => {
   const imFeld = e.target.closest?.('input, select, textarea, [contenteditable="true"]');
   const strg = e.ctrlKey || e.metaKey;
   const taste = e.key.toLowerCase();
+  // Strg+S speichert, Strg+Umschalt+S „Speichern unter …“ – auch aus einem Eingabefeld:
+  // die laufende Eingabe zuerst übernehmen (change), sonst fehlte sie in der Datei.
+  if (strg && taste === 's') {
+    e.preventDefault();
+    if (imFeld) { e.target.dispatchEvent(new Event('change', { bubbles: true })); e.target.blur(); }
+    if (e.shiftKey) speichereUnter(store); else speichere(store);
+    return;
+  }
   if (strg && !imFeld && taste === 'z' && !e.shiftKey) { e.preventDefault(); store.undo(); }
   else if (strg && !imFeld && (taste === 'y' || (taste === 'z' && e.shiftKey))) { e.preventDefault(); store.redo(); }
   else if (e.key === 'Delete' && !imFeld) { e.preventDefault(); loescheAuswahl(); }
