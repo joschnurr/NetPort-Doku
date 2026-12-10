@@ -287,3 +287,52 @@ test('Strg+S speichert, Strg+Umschalt+S fragt nach dem Namen – auch aus einem 
   s.taste('S', { ctrlKey: true, shiftKey: true });
   assert.equal(log.prompts.length, 1);
 });
+
+test('Speichern unter (ohne Dateidialog) merkt den Namen: Speichern nimmt ihn, Kopfzeile zeigt ihn', async () => {
+  const { s, log } = await beispiel();
+  assert.match(s.$('.kopf .stand .datei').textContent, /noch nicht gespeichert/);
+  log.antworten.push('Kunde A');
+  s.klick(s.$('.kopf [data-aktion="speichernUnter"]'));
+  assert.match(log.prompts[0][0], /Speicherort/, 'erklärt, wohin gespeichert wird');
+  assert.equal(s.$('.kopf .stand .datei').textContent, 'Kunde A.netzplan.json');
+  s.setze(s.$('[data-meta="kunde"]'), 'Neu');
+  s.klick(s.$('.kopf [data-aktion="speichern"]'));
+  assert.equal(log.downloads.at(-1).name, 'Kunde A.netzplan.json');
+  s.klick(s.$('.kopf [data-aktion="speichernUnter"]'));
+  assert.equal(log.prompts[1][1], 'Kunde A.netzplan.json', 'Vorschlag = zuletzt gewählter Name');
+  s.klick(s.$('.kopf [data-aktion="neu"]'));
+  s.klick(s.$('.kopf [data-aktion="speichern"]'));
+  assert.equal(log.downloads.at(-1).name, 'Anlage.netzplan.json');
+  assert.match(s.$('.kopf .stand .datei').textContent, /noch nicht gespeichert/);
+});
+
+test('Öffnen ohne Dateidialog: Speichern verwendet den Namen der geöffneten Datei', async () => {
+  const a = attrappen();
+  const s = await ladeSeite({ vorher: a.vorher });
+  s.klick(s.$('.kopf [data-aktion="oeffnen"]'));
+  await waehleDatei(s, a.log, '{"formatVersion":1,"meta":{"name":"X"},"devices":[],"connections":[]}', 'Kunde B.netzplan.json');
+  assert.equal(s.$('.kopf .stand .datei').textContent, 'Kunde B.netzplan.json');
+  s.klick(s.$('.kopf [data-aktion="speichern"]'));
+  assert.equal(a.log.downloads[0].name, 'Kunde B.netzplan.json');
+});
+
+test('Druck: Titel = Projektname (PDF-Name), Seitenrand-Zeilen in der Tabelle, Stand im Druckkopf', async () => {
+  const a = attrappen();
+  let titelBeimDruck = '';
+  const s = await ladeSeite({ vorher: (w) => { a.vorher(w); w.print = () => { titelBeimDruck = w.document.title; }; } });
+  s.setze(s.$('[data-meta="name"]'), 'Säge Halle 2');
+  menue(s, 'ausgabe', 'doku');
+  assert.equal(titelBeimDruck, 'Säge Halle 2');
+  assert.equal(s.$$('#druck thead tr.seitenrand').length, 1);
+  assert.equal(s.$$('#druck tfoot tr.seitenrand').length, 1);
+  assert.match(s.$('#druck .erstellt').textContent, /Erstellt mit Netzplan v\d+\.\d+\.\d+/);
+  s.w.dispatchEvent(new s.w.Event('afterprint'));
+  assert.equal(s.w.document.title, 'Netzplan');
+});
+
+test('Kopfzeile zeigt die Version mit Commit', async () => {
+  const s = await ladeSeite();
+  const v = s.$('.kopf .stand .version');
+  assert.match(v.textContent, /^v\d+\.\d+\.\d+( · [0-9a-f]{4,}\+?)?$/);
+  assert.match(v.title, /^Netzplan \d+\.\d+\.\d+/);
+});

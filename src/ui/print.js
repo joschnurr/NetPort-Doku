@@ -5,6 +5,7 @@ import { SPALTEN, freigabeZeilen } from '../core/exports.js';
 import { belegteRechtecke } from '../core/anordnung.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
 import { zeigeHinweis } from './dialogs.js';
+import { standKurz } from './stand.js';
 
 const RAND = 30;
 // Eigenständige Stile: Ein als Bild geladenes SVG sieht das Stylesheet der Seite nicht.
@@ -77,10 +78,14 @@ export function bildSvg(project, svg) {
 
 const kopf = (meta) => `<header class="druckkopf"><h1>${esc(meta.name || T.ohneName)}</h1>
   <p>${[[T.kunde, meta.kunde], [T.bearbeiter, meta.bearbeiter], [T.datum, meta.datum]].filter(([, v]) => v).map(([l, v]) => `${l}: ${esc(v)}`).join(' · ')}</p>
-  <p class="erstellt">${T.erstelltMit}</p></header>`;
+  <p class="erstellt">${T.erstelltMit} ${esc(standKurz)}</p></header>`;
 
-const tabelle = (project) => `<h2>${T.freigaben}</h2><table class="freigabe"><thead><tr>${SPALTEN.map((s) => `<th>${esc(s)}</th>`).join('')}</tr></thead>
-  <tbody>${freigabeZeilen(project).map((z) => `<tr>${z.map((f) => `<td>${esc(f)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+// Die Leerzeilen in thead/tfoot wiederholen sich auf jeder Druckseite und ersetzen dort den
+// oberen/unteren Seitenrand (der ist 0, damit der Browser keine Kopf-/Fußzeile mit Titel und
+// Adresse druckt).
+const randZeile = `<tr class="seitenrand"><td colspan="${SPALTEN.length}"></td></tr>`;
+const tabelle = (project) => `<h2>${T.freigaben}</h2><table class="freigabe"><thead>${randZeile}<tr>${SPALTEN.map((s) => `<th>${esc(s)}</th>`).join('')}</tr></thead>
+  <tfoot>${randZeile}</tfoot><tbody>${freigabeZeilen(project).map((z) => `<tr>${z.map((f) => `<td>${esc(f)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
 export function druckansicht(store, art, svg) {
   const { project } = store.get();
@@ -91,7 +96,15 @@ export function druckansicht(store, art, svg) {
   if (art !== 'freigabe') druck.querySelector('.druckbild').append(bildSvg(project, svg).element);
   document.body.append(druck);
   document.body.classList.add('druckt');
-  const aufraeumen = () => { druck.remove(); document.body.classList.remove('druckt'); window.removeEventListener('afterprint', aufraeumen); };
+  // Titel = Projektname: der Browser schlägt ihn als PDF-Dateinamen vor.
+  const titelVorher = document.title;
+  document.title = project.meta.name || T.ohneName;
+  const aufraeumen = () => {
+    druck.remove();
+    document.body.classList.remove('druckt');
+    document.title = titelVorher;
+    window.removeEventListener('afterprint', aufraeumen);
+  };
   window.addEventListener('afterprint', aufraeumen);
   zeigeHinweis(T.pdfHinweis);
   window.print();
