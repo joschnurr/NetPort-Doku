@@ -148,3 +148,11 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 4. Strg+S in einem gerade bearbeiteten Feld → die eben getippte Eingabe ist mit gespeichert.
 5. Ausgabe → Drucken/PDF Übersicht und Dokumentation, „Als PDF speichern“ → Pfeile samt Pfeilspitzen sichtbar (auch farbige Zwecke und rechtwinklige Linien).
 6. Überschrift der Tabelle im Druck „REGEL-FREIGABEN“; Menü „Regel-Freigabeliste als CSV“, Datei `<Anlage>-Regel-Freigaben.csv`.
+
+## Speicherort, Dateiname, Ausdruck, Version
+
+1. Über http (Homer) in Chrome: „Speichern unter …“ → Namensabfrage mit Hinweis, warum kein Ordner-Dialog kommt; mit Browser-Einstellung „Vor dem Herunterladen nach dem Speicherort fragen“ erscheint der Speichern-Dialog des Systems.
+2. Lokal per Doppelklick in Chrome/Edge: „Speichern unter …“ zeigt den Ordner-Dialog des Systems.
+3. Nach „Speichern unter …“ mit neuem Namen: oben rechts steht der Dateiname; „Speichern“ verwendet ihn (Download bzw. dieselbe Datei). Nach „Öffnen“ steht dort der Name der geöffneten Datei. „Neu“ → „noch nicht gespeichert“.
+4. Drucken/PDF: keine Kopf-/Fußzeile des Browsers (kein Seitentitel, keine Adresse gbox.home…, kein Datum); oben der eigene Druckkopf mit Anlagenname. Mehrseitige Regel-Freigabeliste: auf jeder Seite Rand oben/unten, Tabellenkopf wiederholt. „Als PDF speichern“ schlägt den Anlagennamen als Dateinamen vor.
+5. Oben rechts klein die Version (z. B. „v0.4.0 · abc1234“), Tooltip mit Datum; im Druckkopf „Erstellt mit Netzplan v…“.

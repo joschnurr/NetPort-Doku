@@ -30,7 +30,7 @@ function waehleDatei(accept, beiText) {
     const datei = input.files?.[0];
     if (!datei) return;
     const leser = new FileReader();
-    leser.onload = () => beiText(String(leser.result));
+    leser.onload = () => beiText(String(leser.result), datei);
     leser.onerror = () => zeigeFehler(T.dateiNichtLesbar);
     leser.readAsText(datei);
   });
@@ -49,6 +49,16 @@ const verwerfenOk = (store) => !store.isDirty() || window.confirm(T.verwerfenFra
 // Datei, in die „Speichern“ schreibt – gesetzt durch „Speichern unter …“ oder Öffnen über den
 // Dateidialog (nur mit File System Access API); „Neu“ löst sie.
 let dateiHandle = null;
+// Name der Datei, in der die Anlage steht (nach Öffnen oder „Speichern unter …“); ohne
+// Dateidialog nimmt „Speichern“ diesen Namen für den Download. Änderungen melden ein Ereignis,
+// damit die Kopfzeile den Namen zeigt.
+let dateiName = '';
+const setzeDatei = (handle, name) => {
+  dateiHandle = handle;
+  dateiName = name;
+  window.dispatchEvent(new CustomEvent('netzplan-datei', { detail: { name } }));
+};
+export const aktuelleDatei = () => dateiName;
 const JSON_TYPEN = [{ description: 'Netzplan-Anlage', accept: { 'application/json': ['.json'] } }];
 const abgebrochen = (e) => e?.name === 'AbortError';
 
@@ -64,14 +74,14 @@ async function schreibeIn(store, handle) {
   const schreiber = await handle.createWritable();
   await schreiber.write(serializeProject(project));
   await schreiber.close();
-  dateiHandle = handle;
+  setzeDatei(handle, handle.name);
   store.markSaved(project);
   store.verwerfeNotfallkopie();
   zeigeHinweis(T.gespeichertIn(handle.name));
 }
 
 export async function speichere(store) {
-  if (!dateiHandle) return void alsDownload(store, dateiname(store.get().project));
+  if (!dateiHandle) return void alsDownload(store, dateiName || dateiname(store.get().project));
   try {
     await schreibeIn(store, dateiHandle);
   } catch (e) {
@@ -87,13 +97,16 @@ export function dateinameAusEingabe(eingabe) {
 }
 
 export async function speichereUnter(store) {
-  const vorschlag = dateiHandle?.name ?? dateiname(store.get().project);
+  const vorschlag = dateiName || dateiname(store.get().project);
   if (typeof window.showSaveFilePicker !== 'function') {
-    const eingabe = window.prompt(T.speichernUnterFrage, vorschlag);
+    // Ohne Dateidialog: Name abfragen und erklären, warum es keinen Ordner-Dialog gibt.
+    const ort = window.isSecureContext === false ? `${T.speichernUnterUnsicher}\n\n${T.speichernUnterOrt}` : T.speichernUnterOrt;
+    const eingabe = window.prompt(`${T.speichernUnterFrage}\n\n${ort}`, vorschlag);
     if (eingabe === null) return;
     const name = dateinameAusEingabe(eingabe);
     if (!name) return void zeigeFehler(T.dateinameLeer);
     alsDownload(store, name);
+    setzeDatei(null, name);
     zeigeHinweis(T.alsDownloadGespeichert(name));
     return;
   }
@@ -106,14 +119,14 @@ export async function speichereUnter(store) {
 
 export function neu(store) {
   if (!verwerfenOk(store)) return;
-  dateiHandle = null;
+  setzeDatei(null, '');
   store.ersetzeProjekt(createProject());
 }
 
-function uebernehme(store, text, handle) {
+function uebernehme(store, text, handle, name) {
   const r = parseProject(text);
   if (r.error) return void zeigeFehler(r.error);
-  dateiHandle = handle;
+  setzeDatei(handle, name);
   store.ersetzeProjekt(r.project);
   if (r.warnung) zeigeHinweis(r.warnung);
 }
@@ -121,13 +134,13 @@ function uebernehme(store, text, handle) {
 export async function oeffne(store) {
   if (!verwerfenOk(store)) return;
   if (typeof window.showOpenFilePicker !== 'function') {
-    waehleDatei('.json,application/json', (text) => uebernehme(store, text, null));
+    waehleDatei('.json,application/json', (text, datei) => uebernehme(store, text, null, datei.name));
     return;
   }
   try {
     const [handle] = await window.showOpenFilePicker({ types: JSON_TYPEN, multiple: false });
     const datei = await handle.getFile();
-    uebernehme(store, await alsText(datei), handle);
+    uebernehme(store, await alsText(datei), handle, handle.name);
   } catch (e) {
     if (!abgebrochen(e)) zeigeFehler(T.dateiNichtLesbar);
   }

@@ -6,11 +6,12 @@ import { mountPoolPanel } from './ui/pool-panel.js';
 import { mountTable } from './ui/table.js';
 import { mountGeraeteTabelle } from './ui/geraete-tabelle.js';
 import { mountCanvas } from './ui/canvas.js';
-import { speichere, speichereUnter, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
+import { speichere, speichereUnter, aktuelleDatei, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
 import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung, setzeGruppenRahmen, setzeLinien, setzeAuffaechern } from './core/anordnung.js';
 import { zeigeHinweis, bearbeiteReihenfolge } from './ui/dialogs.js';
+import { STAND, standKurz } from './ui/stand.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
 const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete]];
@@ -21,7 +22,8 @@ document.getElementById('app').innerHTML = `
     <div class="meta">${META.map(([k, l]) => `<label>${l}<input data-meta="${k}"${k === 'datum' ? ' type="date"' : ''}></label>`).join('')}</div>
     <div class="aktionen">${KNOEPFE.map(([k, l]) => `<button data-aktion="${k}">${esc(l)}</button>`).join('')}
       <button data-aktion="undo" title="${T.rueckgaengig}">↶</button><button data-aktion="redo" title="${T.wiederholen}">↷</button>
-      <button data-aktion="thema" title="${T.thema}"></button></div>
+      <button data-aktion="thema" title="${T.thema}"></button>
+      <span class="stand"><span class="datei" title="${T.datei}"></span><span class="version" title="${esc(T.standTitel(STAND))}">${esc(standKurz)}</span></span></div>
   </header>
   <aside id="pool"></aside>
   <main id="blatt"></main>
@@ -126,6 +128,15 @@ kopf.addEventListener('click', (e) => {
 });
 store.subscribe(zeigeKopf);
 zeigeKopf();
+// Aktuelle Datei klein neben der Version („noch nicht gespeichert“ nach Neu).
+const zeigeDatei = () => {
+  const name = aktuelleDatei();
+  const el = kopf.querySelector('.stand .datei');
+  el.textContent = name || T.keineDatei;
+  el.classList.toggle('leer', !name);
+};
+window.addEventListener('netzplan-datei', zeigeDatei);
+zeigeDatei();
 
 const THEMA_MENUE = [['system', T.themaSystem, '◐'], ['hell', T.themaHell, '☀'], ['dunkel', T.themaDunkel, '☾']];
 const zeigeThema = () => { kopf.querySelector('[data-aktion="thema"]').textContent = THEMA_MENUE.find(([w]) => w === thema.wahl())[2]; };
