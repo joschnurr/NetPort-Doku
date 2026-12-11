@@ -1,4 +1,4 @@
-# Netzplan
+# NetPort Doku
 
 Werkzeug, um Netzwerkverbindungen einer Anlage (Server, SPS, Bedienpanel, Fernwartungsbox …)
 grafisch und als Tabelle zu erfassen und daraus Übersichtsbild, Regel-Freigabeliste (für die Firewall) und
@@ -7,11 +7,11 @@ im Browser läuft – ohne Installation und ohne Internet.
 
 ## Bedienung
 
-1. `netzplan.html` per Doppelklick öffnen (Chrome oder Edge), oben Anlage, Kunde, Bearbeiter, Datum eintragen.
+1. `netport-doku.html` per Doppelklick öffnen (Chrome oder Edge), oben Anlage, Kunde, Bearbeiter, Datum eintragen.
 2. Geräte anlegen: Typ in der linken Pool-Leiste anklicken oder aufs Blatt ziehen; ✎ ändert Name, IP, Subnetzmaske (Eingabe /24, 24 oder 255.255.255.0 – angezeigt wird beides, dazu die Netzadresse), Gateway (Warnung, wenn es nicht im Netz liegt), Zone (schon verwendete Zonen werden vorgeschlagen), Symbol, Eingangsports und Ausgangsports (Verbindungen, die das Gerät selbst nach außen aufbaut – sie werden beim Verbinden zusätzlich vorgeschlagen), „Als Gerätetyp speichern“ übernimmt Ports und Symbol in den Pool. In der Liste links: ⧉ dupliziert, × löscht, Doppelklick auf den Namen benennt um. Reiter „Geräte“ unter dem Blatt: alle Geräte als Tabelle zum direkten Bearbeiten. Symbole: 14 eingebaute (u. a. Maschine, Datenbank) oder ein eigenes Bild (PNG/JPG wird auf 64 px verkleinert, SVG bis 100 KB).
-3. Verbindungen: vom Kreis rechts am Gerät auf das Zielgerät ziehen und Ports ankreuzen – oder unten in der Tabelle eintragen. Schon verwendete Zwecke werden zur Auswahl angeboten; jeder Zweck bekommt eine Farbe, die sich in der Legende unten links auf dem Blatt ändern lässt.
-4. Pfeil, Gerät oder Tabellenzeile anklicken wählt aus, Entf löscht, Doppelklick bearbeitet, Strg+Z/Strg+Y. Hat ein Pfeil mehrere Ports, wählt ein Klick auf die Portnummer genau diese Verbindung. Mit der Maus über einer Portnummer am Pfeil erscheinen Dienst, Richtung, Zweck und die Bemerkung der Verbindung.
-5. **Anordnen** ordnet alle Geräte automatisch: Datenfluss links → rechts oder oben → unten, Spalten je Gruppe, Raster oder Kreis; Strg+Z stellt die vorige Anordnung wieder her. Mit „Gruppen nach Zone“ bzw. „Gruppen nach Zweck“ stehen zusammengehörige Geräte räumlich beieinander (ein Gerät zählt zu dem Zweck, den die meisten seiner Verbindungen haben); „Reihenfolge der Gruppen …“ legt fest, welche Gruppe zuerst kommt; „Rahmen um Gruppen anzeigen“ zeichnet auf Wunsch einen beschrifteten Rahmen um jede Gruppe (auch in PNG und Druck); im selben Dialog lassen sich Gruppenabstand und Abstand Gerät – Rahmen einstellen. „Rechtwinklige Linien (mit Ecken)“ führt die Pfeile nur waagerecht und senkrecht und weicht dabei anderen Geräten aus. Optional fächert „Pfeile im selben Gang auffächern“ übereinanderliegende Pfeile nebeneinander auf. Gruppierung und Reihenfolge werden in der Anlage-Datei mitgespeichert. „Ansicht einpassen“ zeigt alle Geräte.
+3. Verbindungen: vom Kreis rechts am Gerät auf das Zielgerät ziehen und Ports ankreuzen – oder unten in der Tabelle eintragen. Schon verwendete Verwendungen werden zur Auswahl angeboten; jede Verwendung bekommt eine Farbe, die sich in der Legende unten links auf dem Blatt ändern lässt.
+4. Pfeil, Gerät oder Tabellenzeile anklicken wählt aus, Entf löscht, Doppelklick bearbeitet, Strg+Z/Strg+Y. Hat ein Pfeil mehrere Ports, wählt ein Klick auf die Portnummer genau diese Verbindung. Mit der Maus über einer Portnummer am Pfeil erscheinen Dienst, Richtung, Verwendung und die Bemerkung der Verbindung.
+5. **Anordnen** ordnet alle Geräte automatisch: Datenfluss links → rechts oder oben → unten, Spalten je Gruppe, Raster oder Kreis; Strg+Z stellt die vorige Anordnung wieder her. Mit „Gruppen nach Zone“ bzw. „Gruppen nach Verwendung“ stehen zusammengehörige Geräte räumlich beieinander (ein Gerät zählt zu der Verwendung, die die meisten seiner Verbindungen haben); „Reihenfolge der Gruppen …“ legt fest, welche Gruppe zuerst kommt; „Rahmen um Gruppen anzeigen“ zeichnet auf Wunsch einen beschrifteten Rahmen um jede Gruppe (auch in PNG und Druck); im selben Dialog lassen sich Gruppenabstand und Abstand Gerät – Rahmen einstellen. „Rechtwinklige Linien (mit Ecken)“ führt die Pfeile nur waagerecht und senkrecht und weicht dabei anderen Geräten aus. Optional fächert „Pfeile im selben Gang auffächern“ übereinanderliegende Pfeile nebeneinander auf. Gruppierung und Reihenfolge werden in der Anlage-Datei mitgespeichert. „Ansicht einpassen“ zeigt alle Geräte.
 6. ◐ oben rechts schaltet zwischen Hell, Dunkel und „wie das System“ um (Druck und PNG bleiben hell).
 7. Mausrad zoomt, Ziehen auf leerer Fläche verschiebt das Blatt. Mit dem Finger: ziehen wie mit der Maus, zwei Finger zoomen, Doppeltipp bearbeitet.
 8. **Speichern** / **Speichern unter …** (Strg+S / Strg+Umschalt+S): In Chrome und Edge öffnet „Speichern unter …“ den Dateidialog des Systems; danach – und nach „Öffnen“ – schreibt „Speichern“ direkt wieder in diese Datei. Ohne diesen Dialog – Firefox, oder Chrome/Edge bei Aufruf über http statt lokal/https – ist Speichern ein Download, „Speichern unter …“ fragt nach dem Dateinamen (den Ort fragt der Browser, wenn in seinen Einstellungen „Vor dem Herunterladen nach dem Speicherort fragen“ an ist). Der gewählte bzw. geöffnete Dateiname gilt danach auch für „Speichern“ und steht oben rechts; darunter die Version mit Commit-Stand. **Öffnen** lädt eine Anlage; ungespeicherter Stand wird beim nächsten Start angeboten.
@@ -26,7 +26,7 @@ im Browser läuft – ohne Installation und ohne Internet.
 ```bash
 npm install      # einmalig: dagre (Anordnen, wird mit eingebaut), esbuild, jsdom (nur für Tests)
 npm test         # Tests (node --test)
-npm run build    # erzeugt dist/netzplan.html
+npm run build    # erzeugt dist/netport-doku.html
 ```
 
-Anlagen-Dateien (`*.netzplan.json`) gehören nie ins Repo – sie enthalten Kundendaten.
+Anlagen-Dateien (`*.netport.json`, ältere `*.netzplan.json`) gehören nie ins Repo – sie enthalten Kundendaten.

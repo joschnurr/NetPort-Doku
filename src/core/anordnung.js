@@ -21,7 +21,7 @@ export const ANORDNUNGEN = [
 export const GRUPPIERUNGEN = [
   ['keine', 'Ohne Gruppen'],
   ['zone', 'Gruppen nach Zone'],
-  ['zweck', 'Gruppen nach Zweck'],
+  ['zweck', 'Gruppen nach Verwendung'],
 ];
 
 const RAND = 40;

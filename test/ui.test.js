@@ -396,7 +396,7 @@ test('Tooltip: Maus über einem Port am Pfeil zeigt die Bemerkung der Verbindung
   assert.equal(tipp.hidden, false);
   assert.match(tipp.textContent, /102\/TCP · S7/);
   assert.match(tipp.textContent, /Server → SPS/);
-  assert.match(tipp.textContent, /Zweck: Wartung/);
+  assert.match(tipp.textContent, /Verwendung: Wartung/);
   assert.match(tipp.textContent, /Bemerkung: nur während der Inbetriebnahme/);
   assert.equal(tipp.style.left, '114px');
   teil.dispatchEvent(new s.w.PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' }));

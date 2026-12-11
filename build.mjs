@@ -24,7 +24,7 @@ function stand() {
   }
 }
 
-export async function build(outFile = join(wurzel, 'dist', 'netzplan.html')) {
+export async function build(outFile = join(wurzel, 'dist', 'netport-doku.html')) {
   const ergebnis = await esbuild({
     define: { __NETZPLAN_STAND__: JSON.stringify(stand()) },
     entryPoints: [join(wurzel, 'src', 'main.js')],
@@ -47,6 +47,6 @@ export async function build(outFile = join(wurzel, 'dist', 'netzplan.html')) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const ziel = await build().then(() => 'dist/netzplan.html');
+  const ziel = await build().then(() => 'dist/netport-doku.html');
   console.log(`geschrieben: ${ziel}`);
 }

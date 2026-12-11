@@ -57,7 +57,7 @@ test('Ports werden normalisiert, ungültige verworfen', () => {
 });
 
 test('dateiname ersetzt verbotene Zeichen', () => {
-  assert.equal(dateiname(createProject({ name: 'Säge: Halle 2' })), 'Säge_ Halle 2.netzplan.json');
-  assert.equal(dateiname(createProject({ name: '' })), 'Anlage.netzplan.json');
-  assert.equal(dateiname(createProject({ name: 'a/b\\c*?"<>|' })), 'a_b_c______.netzplan.json');
+  assert.equal(dateiname(createProject({ name: 'Säge: Halle 2' })), 'Säge_ Halle 2.netport.json');
+  assert.equal(dateiname(createProject({ name: '' })), 'Anlage.netport.json');
+  assert.equal(dateiname(createProject({ name: 'a/b\\c*?"<>|' })), 'a_b_c______.netport.json');
 });

@@ -66,11 +66,11 @@ const verlassenGewarnt = (s) => {
   return e.defaultPrevented;
 };
 
-test('Speichern lädt <Anlage>.netzplan.json herunter und gilt dann als gespeichert', async () => {
+test('Speichern lädt <Anlage>.netport.json herunter und gilt dann als gespeichert', async () => {
   const { s, log } = await beispiel();
   assert.equal(verlassenGewarnt(s), true);
   s.klick(s.$('.kopf [data-aktion="speichern"]'));
-  assert.equal(log.downloads[0].name, 'Säge_Halle 2.netzplan.json');
+  assert.equal(log.downloads[0].name, 'Säge_Halle 2.netport.json');
   const daten = JSON.parse(await lies(s.w, log.downloads[0].blob));
   assert.equal(daten.devices.length, 2);
   assert.equal(verlassenGewarnt(s), false);
@@ -142,7 +142,7 @@ test('Druckansicht Übersicht: Kopfzeile + Bild ohne Auswahlmarkierung, dann pri
   const { s, log } = await beispiel();
   menue(s, 'ausgabe', 'uebersicht');
   const druck = s.$('#druck');
-  assert.match(druck.querySelector('.druckkopf').textContent, /Säge\/Halle 2.*Erstellt mit Netzplan/s);
+  assert.match(druck.querySelector('.druckkopf').textContent, /Säge\/Halle 2.*Erstellt mit NetPort Doku/s);
   const svg = druck.querySelector('svg');
   assert.ok(svg.getAttribute('viewBox'));
   assert.match(svg.textContent, /Server.*SPS/s);
@@ -214,10 +214,10 @@ test('Speichern unter ohne Dateidialog (Firefox): fragt nach dem Namen, Abbreche
   log.antworten.push(null);
   s.klick(s.$('.kopf [data-aktion="speichernUnter"]'));
   assert.equal(log.downloads.length, 0);
-  assert.equal(log.prompts[0][1], 'Säge_Halle 2.netzplan.json');
+  assert.equal(log.prompts[0][1], 'Säge_Halle 2.netport.json');
   log.antworten.push('Kunde A: Halle 3');
   s.klick(s.$('.kopf [data-aktion="speichernUnter"]'));
-  assert.equal(log.downloads[0].name, 'Kunde A_ Halle 3.netzplan.json');
+  assert.equal(log.downloads[0].name, 'Kunde A_ Halle 3.netport.json');
   assert.match(await lies(s.w, log.downloads[0].blob), /"formatVersion": 1/);
   assert.equal(verlassenGewarnt(s), false, 'gilt als gespeichert');
   log.antworten.push('eigen.json');
@@ -234,8 +234,8 @@ function dateisystem(w, inhalt = {}) {
     async getFile() { return new w.File([dateien[name] ?? ''], name); },
   });
   const log = { speichernDialoge: [], oeffnenDialoge: 0 };
-  w.showSaveFilePicker = async (opts) => { log.speichernDialoge.push(opts); return handle('gewaehlt.netzplan.json'); };
-  w.showOpenFilePicker = async () => { log.oeffnenDialoge += 1; return [handle('vorhanden.netzplan.json')]; };
+  w.showSaveFilePicker = async (opts) => { log.speichernDialoge.push(opts); return handle('gewaehlt.netport.json'); };
+  w.showOpenFilePicker = async () => { log.oeffnenDialoge += 1; return [handle('vorhanden.netport.json')]; };
   return { dateien, log };
 }
 
@@ -244,9 +244,9 @@ test('Speichern unter mit Dateidialog: schreibt in die gewählte Datei, danach s
   const fs = dateisystem(s.w);
   s.klick(s.$('.kopf [data-aktion="speichernUnter"]'));
   await warte(20);
-  assert.equal(fs.log.speichernDialoge[0].suggestedName, 'Säge_Halle 2.netzplan.json');
-  assert.match(fs.dateien['gewaehlt.netzplan.json'], /"name": "Säge\/Halle 2"/);
-  assert.match(s.$('#meldung').textContent, /gewaehlt\.netzplan\.json/);
+  assert.equal(fs.log.speichernDialoge[0].suggestedName, 'Säge_Halle 2.netport.json');
+  assert.match(fs.dateien['gewaehlt.netport.json'], /"name": "Säge\/Halle 2"/);
+  assert.match(s.$('#meldung').textContent, /gewaehlt\.netport\.json/);
   assert.equal(verlassenGewarnt(s), false);
   s.setze(s.$('[data-meta="kunde"]'), 'Neukunde');
   assert.equal(verlassenGewarnt(s), true);
@@ -254,7 +254,7 @@ test('Speichern unter mit Dateidialog: schreibt in die gewählte Datei, danach s
   await warte(20);
   assert.equal(log.downloads.length, 0, 'kein Download mehr');
   assert.equal(fs.log.speichernDialoge.length, 1, 'kein zweiter Dialog');
-  assert.match(fs.dateien['gewaehlt.netzplan.json'], /"kunde": "Neukunde"/);
+  assert.match(fs.dateien['gewaehlt.netport.json'], /"kunde": "Neukunde"/);
   assert.equal(verlassenGewarnt(s), false);
 });
 
@@ -262,7 +262,7 @@ test('Öffnen über den Dateidialog: Speichern schreibt zurück in dieselbe Date
   const a = attrappen();
   const s = await ladeSeite({ vorher: a.vorher });
   const projekt = { formatVersion: 1, meta: { name: 'Vorhanden' }, devices: [], connections: [] };
-  const fs = dateisystem(s.w, { 'vorhanden.netzplan.json': JSON.stringify(projekt) });
+  const fs = dateisystem(s.w, { 'vorhanden.netport.json': JSON.stringify(projekt) });
   s.klick(s.$('.kopf [data-aktion="oeffnen"]'));
   await warte(20);
   assert.equal(fs.log.oeffnenDialoge, 1);
@@ -270,7 +270,7 @@ test('Öffnen über den Dateidialog: Speichern schreibt zurück in dieselbe Date
   s.setze(s.$('[data-meta="kunde"]'), 'K');
   s.klick(s.$('.kopf [data-aktion="speichern"]'));
   await warte(20);
-  assert.match(fs.dateien['vorhanden.netzplan.json'], /"kunde": "K"/);
+  assert.match(fs.dateien['vorhanden.netport.json'], /"kunde": "K"/);
   s.klick(s.$('.kopf [data-aktion="neu"]'));
   s.klick(s.$('.kopf [data-aktion="speichern"]'));
   await warte(20);
@@ -295,15 +295,15 @@ test('Speichern unter (ohne Dateidialog) merkt den Namen: Speichern nimmt ihn, K
   log.antworten.push('Kunde A');
   s.klick(s.$('.kopf [data-aktion="speichernUnter"]'));
   assert.match(log.prompts[0][0], /Speicherort/, 'erklärt, wohin gespeichert wird');
-  assert.equal(s.$('.kopf .stand .datei').textContent, 'Kunde A.netzplan.json');
+  assert.equal(s.$('.kopf .stand .datei').textContent, 'Kunde A.netport.json');
   s.setze(s.$('[data-meta="kunde"]'), 'Neu');
   s.klick(s.$('.kopf [data-aktion="speichern"]'));
-  assert.equal(log.downloads.at(-1).name, 'Kunde A.netzplan.json');
+  assert.equal(log.downloads.at(-1).name, 'Kunde A.netport.json');
   s.klick(s.$('.kopf [data-aktion="speichernUnter"]'));
-  assert.equal(log.prompts[1][1], 'Kunde A.netzplan.json', 'Vorschlag = zuletzt gewählter Name');
+  assert.equal(log.prompts[1][1], 'Kunde A.netport.json', 'Vorschlag = zuletzt gewählter Name');
   s.klick(s.$('.kopf [data-aktion="neu"]'));
   s.klick(s.$('.kopf [data-aktion="speichern"]'));
-  assert.equal(log.downloads.at(-1).name, 'Anlage.netzplan.json');
+  assert.equal(log.downloads.at(-1).name, 'Anlage.netport.json');
   assert.match(s.$('.kopf .stand .datei').textContent, /noch nicht gespeichert/);
 });
 
@@ -311,10 +311,10 @@ test('Öffnen ohne Dateidialog: Speichern verwendet den Namen der geöffneten Da
   const a = attrappen();
   const s = await ladeSeite({ vorher: a.vorher });
   s.klick(s.$('.kopf [data-aktion="oeffnen"]'));
-  await waehleDatei(s, a.log, '{"formatVersion":1,"meta":{"name":"X"},"devices":[],"connections":[]}', 'Kunde B.netzplan.json');
-  assert.equal(s.$('.kopf .stand .datei').textContent, 'Kunde B.netzplan.json');
+  await waehleDatei(s, a.log, '{"formatVersion":1,"meta":{"name":"X"},"devices":[],"connections":[]}', 'Kunde B.netport.json');
+  assert.equal(s.$('.kopf .stand .datei').textContent, 'Kunde B.netport.json');
   s.klick(s.$('.kopf [data-aktion="speichern"]'));
-  assert.equal(a.log.downloads[0].name, 'Kunde B.netzplan.json');
+  assert.equal(a.log.downloads[0].name, 'Kunde B.netport.json');
 });
 
 test('Druck: Titel = Projektname (PDF-Name), Seitenrand-Zeilen in der Tabelle, Stand im Druckkopf', async () => {
@@ -326,16 +326,17 @@ test('Druck: Titel = Projektname (PDF-Name), Seitenrand-Zeilen in der Tabelle, S
   assert.equal(titelBeimDruck, 'Säge Halle 2');
   assert.equal(s.$$('#druck thead tr.seitenrand').length, 1);
   assert.equal(s.$$('#druck tfoot tr.seitenrand').length, 1);
-  assert.match(s.$('#druck .erstellt').textContent, /Erstellt mit Netzplan v\d+\.\d+\.\d+/);
+  assert.match(s.$('#druck .erstellt').textContent, /Erstellt mit NetPort Doku v\d+\.\d+$/);
   s.w.dispatchEvent(new s.w.Event('afterprint'));
-  assert.equal(s.w.document.title, 'Netzplan');
+  assert.equal(s.w.document.title, 'NetPort Doku');
 });
 
-test('Kopfzeile zeigt die Version mit Commit', async () => {
+test('Kopfzeile zeigt die Version kurz (v0.5), Details im Tooltip', async () => {
   const s = await ladeSeite();
   const v = s.$('.kopf .stand .version');
-  assert.match(v.textContent, /^v\d+\.\d+\.\d+( · [0-9a-f]{4,}\+?)?$/);
-  assert.match(v.title, /^Netzplan \d+\.\d+\.\d+/);
+  assert.match(v.textContent, /^v\d+\.\d+(\.[1-9]\d*)?$/);
+  assert.match(v.title, /^NetPort Doku \d+\.\d+\.\d+( – Stand [0-9a-f]{4,}\+?)?/);
+  assert.equal(s.w.document.title, 'NetPort Doku');
 });
 
 test('Ausgabe: Geräteliste als CSV mit allen Geräten', async () => {
@@ -355,7 +356,7 @@ test('Import-Menü: Vorlagen als leere CSV mit Spaltenköpfen, Hinweis zu Excel'
   s.klick(s.$('.menue [data-menue="vorlage-freigabe"]'));
   menue(s, 'import', 'vorlage-geraete');
   assert.deepEqual(log.downloads.map((d) => d.name), ['Vorlage-Regel-Freigaben.csv', 'Vorlage-Geraeteliste.csv']);
-  assert.equal((await lies(s.w, log.downloads[0].blob)).replace(/^\ufeff/, ''), 'Quelle;Quell-Typ;Quell-IP;Quell-Subnetzmaske;Quell-Gateway;Quell-Zone;Ziel;Ziel-Typ;Ziel-IP;Ziel-Subnetzmaske;Ziel-Gateway;Ziel-Zone;Port;Protokoll;Dienst;Zweck;Bemerkung\r\n');
+  assert.equal((await lies(s.w, log.downloads[0].blob)).replace(/^\ufeff/, ''), 'Quelle;Quell-Typ;Quell-IP;Quell-Subnetzmaske;Quell-Gateway;Quell-Zone;Ziel;Ziel-Typ;Ziel-IP;Ziel-Subnetzmaske;Ziel-Gateway;Ziel-Zone;Port;Protokoll;Dienst;Verwendung;Bemerkung\r\n');
 });
 
 // Datei als Bytes wählen (für den Zeichensatz-Test).

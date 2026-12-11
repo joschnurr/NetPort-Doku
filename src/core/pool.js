@@ -71,7 +71,7 @@ export function parsePool(text) {
     }
     return { formatVersion: FORMAT_VERSION, typen };
   }
-  throw new Error('Die Datei ist kein Gerätepool (weder Netzplan-Pool noch PortCheck-AutoRules).');
+  throw new Error('Die Datei ist kein Gerätepool (weder NetPort-Doku-Pool noch PortCheck-AutoRules).');
 }
 
 export function serializePool(pool) {

@@ -1,4 +1,4 @@
-// Projektdatei (<Anlage>.netzplan.json) lesen und schreiben. Beim Lesen wird gründlich
+// Projektdatei (<Anlage>.netport.json, ältere: .netzplan.json) lesen und schreiben. Beim Lesen wird gründlich
 // geprüft, damit eine falsche oder beschädigte Datei den aktuellen Stand nie überschreibt.
 import { FORMAT_VERSION, createProject, normalizePort, normalizeProtokoll } from './model.js';
 import { leseZweckFarben, mitZweckFarben } from './zwecke.js';
@@ -6,7 +6,7 @@ import { normalisiereSymbol } from './symbole.js';
 import { leseAnordnung } from './anordnung.js';
 import { praefixAusEingabe, normalisiereGateway } from './netz.js';
 
-const KEIN_PROJEKT = 'Das ist keine gültige Netzplan-Datei.';
+const KEIN_PROJEKT = 'Das ist keine gültige NetPort-Doku-Datei.';
 const text = (v) => (v === undefined || v === null ? '' : String(v));
 const zahl = (v, standard) => (Number.isFinite(Number(v)) ? Number(v) : standard);
 
@@ -26,7 +26,7 @@ export function parseProject(eingabe) {
   }
   if (!daten || typeof daten !== 'object') return { error: KEIN_PROJEKT };
   if (typeof daten.formatVersion === 'number' && daten.formatVersion > FORMAT_VERSION) {
-    return { error: 'Die Datei stammt aus einer neueren Version von Netzplan und kann hier nicht geöffnet werden.' };
+    return { error: 'Die Datei stammt aus einer neueren Version von NetPort Doku und kann hier nicht geöffnet werden.' };
   }
   if (daten.formatVersion !== FORMAT_VERSION || !Array.isArray(daten.devices) || !Array.isArray(daten.connections)) {
     return { error: KEIN_PROJEKT };
@@ -102,5 +102,5 @@ export function parseProject(eingabe) {
 
 export function dateiname(project) {
   const name = text(project?.meta?.name).trim() || 'Anlage';
-  return `${name.replace(/[\\/:*?"<>|]/g, '_')}.netzplan.json`;
+  return `${name.replace(/[\\/:*?"<>|]/g, '_')}.netport.json`;
 }
