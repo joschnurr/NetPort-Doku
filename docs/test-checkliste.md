@@ -2,7 +2,7 @@
 
 Die automatischen Tests (`npm test`) prüfen die Abläufe in jsdom. Was jsdom nicht kann –
 echte Darstellung, Maus, Datei-Dialoge, Drucken – wird hier von Hand in **Chrome und Edge**
-geprüft, jeweils mit `dist/netzplan.html` direkt per Doppelklick geöffnet (`file://`).
+geprüft, jeweils mit `dist/netport-doku.html` direkt per Doppelklick geöffnet (`file://`).
 
 ## Tabelle
 
@@ -12,16 +12,16 @@ geprüft, jeweils mit `dist/netzplan.html` direkt per Doppelklick geöffnet (`fi
 4. Klick auf „Server“ → Gerät „Server“ in der Geräteliste mit 3389/TCP; zweiter Klick → „Server 2“.
 5. Gerät über ✎ öffnen, „+ Port“, 8080 eintragen, OK → Port steht unter dem Gerät.
 6. Klick auf „SPS“, in der Tabelle unten Quelle „Server“, Ziel „SPS“ wählen → Port-Feld schlägt 102 vor.
-7. Port 2001, Zweck „Produktion“, „Hinzufügen“ → Zeile erscheint, Dienst leer.
+7. Port 2001, Verwendung „Produktion“, „Hinzufügen“ → Zeile erscheint, Dienst leer.
 8. Dieselbe Verbindung noch einmal → rote Meldung „gibt es schon“, keine zweite Zeile.
 9. Port 70000 → Meldung „Ungültiger Port“.
 10. Port in einer bestehenden Zeile auf „abc“ ändern → Meldung, alter Wert kommt zurück.
-11. In einer Zeile mit Tab durch Port → Zweck → Bemerkung springen und dabei ändern → Fokus bleibt erhalten.
+11. In einer Zeile mit Tab durch Port → Verwendung → Bemerkung springen und dabei ändern → Fokus bleibt erhalten.
 12. Klick auf Spaltenkopf „Port“ → aufsteigend (▲), nochmal → absteigend (▼).
 13. Strg+Z macht die letzte Änderung rückgängig, Strg+Y stellt sie wieder her; Knöpfe ↶/↷ ausgegraut, wenn nichts da ist.
 14. Gerät in der Liste anklicken, Entf → Gerät und seine Verbindungen sind weg. Entf in einem Eingabefeld löscht nur Text.
 15. Kopfleiste: Anlage/Kunde/Bearbeiter/Datum ändern → Strg+Z nimmt es zurück.
-16. Nach „Port“ sortieren, in der obersten Zeile den Port auf 9000 ändern und mit Tab weiter zu Zweck → Zeile bleibt oben, Cursor steht in „Zweck“; Klick aufs Blatt → Zeile rutscht ans Ende.
+16. Nach „Port“ sortieren, in der obersten Zeile den Port auf 9000 ändern und mit Tab weiter zu Verwendung → Zeile bleibt oben, Cursor steht in „Verwendung“; Klick aufs Blatt → Zeile rutscht ans Ende.
 
 ## Blatt
 
@@ -49,31 +49,31 @@ geprüft, jeweils mit `dist/netzplan.html` direkt per Doppelklick geöffnet (`fi
 
 Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine** Anfrage erscheinen.
 
-1. Speichern → `<Anlage>.netzplan.json` im Download-Ordner; Neu → leer; Öffnen derselben Datei → gleicher Stand (Geräte, Positionen, Verbindungen, Kopfdaten).
+1. Speichern → `<Anlage>.netport.json` im Download-Ordner; Neu → leer; Öffnen derselben Datei → gleicher Stand (Geräte, Positionen, Verbindungen, Kopfdaten).
 2. Änderung machen, Neu bzw. Öffnen → Rückfrage „ungespeicherte Änderungen“; Abbrechen lässt alles stehen.
 3. PortCheck-`AutoRules.json` über „Öffnen“ wählen → Meldung, dass es ein Gerätepool ist; Stand unverändert.
 4. Pool → „Pool laden“ mit derselben AutoRules-Datei → deren Typen erscheinen; „Pool speichern“ → Datei; „Standard-Pool wiederherstellen“ → 14 Typen.
 5. Ausgabe → CSV, in Excel öffnen: Umlaute korrekt, ein Gerät mit „;“ im Namen steht in einer Zelle.
 6. Ausgabe → PNG: alle Geräte und Pfeile sichtbar, keine blaue Auswahl, weißer Hintergrund, scharf.
-7. Ausgabe → je Druckansicht (Übersicht, Freigabeliste, Dokumentation) „Als PDF speichern“: Kopfzeile mit Anlage/Kunde/Bearbeiter/Datum, „Erstellt mit Netzplan“, Querformat, Tabellenkopf wiederholt sich auf Folgeseiten.
+7. Ausgabe → je Druckansicht (Übersicht, Freigabeliste, Dokumentation) „Als PDF speichern“: Kopfzeile mit Anlage/Kunde/Bearbeiter/Datum, „Erstellt mit NetPort Doku“, Querformat, Tabellenkopf wiederholt sich auf Folgeseiten.
 8. Nach dem Drucken ist die normale Ansicht wieder da.
 9. Mit ungespeicherter Änderung den Tab schließen → Browser warnt.
 10. Ohne zu speichern schließen, Datei neu öffnen → Frage „Letzten Stand wiederherstellen?“; Ja → Stand da; Nein → leer, beim nächsten Start keine Frage mehr.
 11. Gespeichert schließen und neu öffnen → keine Frage.
-12. Datei über „Öffnen“ laden, nichts ändern, Tab schließen, netzplan.html neu öffnen → keine Frage.
+12. Datei über „Öffnen“ laden, nichts ändern, Tab schließen, netport-doku.html neu öffnen → keine Frage.
 13. Änderung machen, mit Strg+Z bis zum geöffneten Stand zurück, schließen und neu öffnen → keine Frage.
 
-## Hell/Dunkel, Zwecke, Farben
+## Hell/Dunkel, Verwendungen, Farben
 
 1. Knopf ◐ oben rechts → „Dunkel“: Kopf, Pool, Blatt (Punkte), Geräte, Tabelle, Dialoge, Menüs und Meldungen dunkel und gut lesbar; Eingabefelder und Auswahllisten ebenfalls dunkel.
 2. Neu laden → Thema bleibt; „Wie das System“ → folgt der Windows-Einstellung (Einstellungen → Personalisierung → Farben), Umschalten im System wirkt ohne Neuladen.
 3. Im Dunkelmodus Ausgabe → PNG und Druckansicht: trotzdem hell (weißer Hintergrund, dunkle Schrift).
-4. Zwei Verbindungen mit Zweck „Fernwartung“ und „Backup“ anlegen; bei einer dritten im Zweck-Feld (Tabelle, Verbindungsdialog, Dialog nach dem Ziehen) → beide Zwecke werden zur Auswahl angeboten, freier Text geht weiterhin.
-5. Pfeile sind je Zweck verschieden gefärbt, Pfeilspitze in derselben Farbe; Legende „Zwecke“ unten links auf dem Blatt.
+4. Zwei Verbindungen mit Verwendung „Fernwartung“ und „Backup“ anlegen; bei einer dritten im Feld „Verwendung“ (Tabelle, Verbindungsdialog, Dialog nach dem Ziehen) → beide Verwendungen werden zur Auswahl angeboten, freier Text geht weiterhin.
+5. Pfeile sind je Verwendung verschieden gefärbt, Pfeilspitze in derselben Farbe; Legende „Verwendungen“ unten links auf dem Blatt.
 6. Farbfeld in der Legende anklicken, andere Farbe wählen → Pfeile ändern sich; Strg+Z nimmt es zurück; Speichern/Öffnen → Farbe bleibt.
-7. Zwei Ports mit verschiedenem Zweck am selben Pfeil → Linie grau, Portnummern in ihrer jeweiligen Farbe.
+7. Zwei Ports mit verschiedener Verwendung am selben Pfeil → Linie grau, Portnummern in ihrer jeweiligen Farbe.
 8. Ausgewählter Pfeil ist trotz Farbe deutlich als ausgewählt erkennbar (blau, dicker).
-9. PNG und Druckansicht zeigen die Farben und unter dem Bild eine Legende der Zwecke.
+9. PNG und Druckansicht zeigen die Farben und unter dem Bild eine Legende der Verwendungen.
 
 ## Geräteliste, Gerätetabelle, Symbole
 
@@ -102,12 +102,12 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 ## Zonen-Vorschläge, Gruppen beim Anordnen
 
 1. Zone „Produktion“ an einem Gerät setzen → im Gerätedialog eines anderen Geräts und in der Gerätetabelle wird „Produktion“ im Zonenfeld vorgeschlagen; beim Tippen in der Tabelle bleibt der Fokus im Feld.
-2. Anordnen → „Gruppen nach Zweck“ (Häkchen): mit „Datenfluss links → rechts“ stehen Geräte mit Zweck „Production“ in einem Band, „Support“ in einem eigenen Band darunter; Pfeilrichtung bleibt links → rechts. Geräte ohne Zweck zuletzt.
-3. „Reihenfolge der Gruppen …“ → Liste der Zwecke (mit Farbpunkt), ↑/↓ verschieben, OK → sofort neu angeordnet; Strg+Z stellt die vorige Lage wieder her.
+2. Anordnen → „Gruppen nach Verwendung“ (Häkchen): mit „Datenfluss links → rechts“ stehen Geräte mit Verwendung „Production“ in einem Band, „Support“ in einem eigenen Band darunter; Pfeilrichtung bleibt links → rechts. Geräte ohne Verwendung zuletzt.
+3. „Reihenfolge der Gruppen …“ → Liste der Verwendungen (mit Farbpunkt), ↑/↓ verschieben, OK → sofort neu angeordnet; Strg+Z stellt die vorige Lage wieder her.
 4. „Gruppen nach Zone“ mit „Datenfluss oben → unten“: je Zone ein Band nebeneinander; mit „Spalten je Gruppe“ eine Spalte je Zone in der gewählten Reihenfolge; Raster: jede Zone beginnt eine neue Zeile; Kreis: jede Zone ein zusammenhängender Bogen.
 5. Speichern und neu öffnen → Gruppierung und Reihenfolge sind noch eingestellt (Häkchen im Menü, Reihenfolge im Dialog).
 6. „Reihenfolge der Gruppen …“ bei „Ohne Gruppen“ → Hinweis, erst Gruppen zu wählen.
-7. „Rahmen um Gruppen anzeigen“ (Häkchen): gestrichelter Rahmen mit Namen um jede Zone bzw. jeden Zweck (bei Zweck in dessen Farbe), Geräte ohne Zone/Zweck ohne Rahmen; Gerät ziehen → Rahmen wächst mit; hell und dunkel lesbar.
+7. „Rahmen um Gruppen anzeigen“ (Häkchen): gestrichelter Rahmen mit Namen um jede Zone bzw. jede Verwendung (bei Verwendung in deren Farbe), Geräte ohne Zone/Verwendung ohne Rahmen; Gerät ziehen → Rahmen wächst mit; hell und dunkel lesbar.
 8. Rahmen in PNG und Druckansicht Übersicht sichtbar und nicht abgeschnitten; „Ansicht einpassen“ zeigt die Rahmen ganz.
 9. Ausschalten → Rahmen weg, Geräte bleiben stehen; Strg+Z schaltet wieder ein. Speichern/Öffnen behält die Einstellung.
 10. „Gruppen: Reihenfolge und Abstände …“: „Abstand zwischen Gruppen“ auf 200 → Gruppen rücken weiter auseinander; „Abstand Gerät – Rahmen“ auf 40 → Rahmen weiter um die Geräte; 5 oder 999 eingeben → Fehlermeldung im Dialog. Speichern/Öffnen behält die Werte.
@@ -142,11 +142,11 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 
 ## Speichern unter, PDF-Pfeile, Bezeichnungen
 
-1. Chrome/Edge: „Speichern unter …“ → Dateidialog des Systems mit Vorschlag `<Anlage>.netzplan.json`; Ort und Namen wählen → Hinweis „Gespeichert in …“. Danach etwas ändern, „Speichern“ (oder Strg+S) → kein neuer Download, die gewählte Datei ist aktualisiert (im Explorer prüfen).
+1. Chrome/Edge: „Speichern unter …“ → Dateidialog des Systems mit Vorschlag `<Anlage>.netport.json`; Ort und Namen wählen → Hinweis „Gespeichert in …“. Danach etwas ändern, „Speichern“ (oder Strg+S) → kein neuer Download, die gewählte Datei ist aktualisiert (im Explorer prüfen).
 2. Chrome/Edge: „Öffnen“ → Dateidialog; nach einer Änderung „Speichern“ → Browser fragt einmal nach Schreibrecht, danach steht der neue Stand in derselben Datei. „Neu“ → „Speichern“ ist wieder ein Download.
-3. Firefox: „Speichern unter …“ fragt nach dem Dateinamen; Abbrechen speichert nichts; Name ohne Endung bekommt `.netzplan.json`. (Wohin, entscheidet die Firefox-Einstellung „Jedes Mal nachfragen, wo gespeichert werden soll“.)
+3. Firefox: „Speichern unter …“ fragt nach dem Dateinamen; Abbrechen speichert nichts; Name ohne Endung bekommt `.netport.json`. (Wohin, entscheidet die Firefox-Einstellung „Jedes Mal nachfragen, wo gespeichert werden soll“.)
 4. Strg+S in einem gerade bearbeiteten Feld → die eben getippte Eingabe ist mit gespeichert.
-5. Ausgabe → Drucken/PDF Übersicht und Dokumentation, „Als PDF speichern“ → Pfeile samt Pfeilspitzen sichtbar (auch farbige Zwecke und rechtwinklige Linien).
+5. Ausgabe → Drucken/PDF Übersicht und Dokumentation, „Als PDF speichern“ → Pfeile samt Pfeilspitzen sichtbar (auch farbige Verwendungen und rechtwinklige Linien).
 6. Überschrift der Tabelle im Druck „REGEL-FREIGABEN“; Menü „Regel-Freigabeliste als CSV“, Datei `<Anlage>-Regel-Freigaben.csv`.
 
 ## Speicherort, Dateiname, Ausdruck, Version
@@ -155,7 +155,7 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 2. Lokal per Doppelklick in Chrome/Edge: „Speichern unter …“ zeigt den Ordner-Dialog des Systems.
 3. Nach „Speichern unter …“ mit neuem Namen: oben rechts steht der Dateiname; „Speichern“ verwendet ihn (Download bzw. dieselbe Datei). Nach „Öffnen“ steht dort der Name der geöffneten Datei. „Neu“ → „noch nicht gespeichert“.
 4. Drucken/PDF: keine Kopf-/Fußzeile des Browsers (kein Seitentitel, keine Adresse gbox.home…, kein Datum); oben der eigene Druckkopf mit Anlagenname. Mehrseitige Regel-Freigabeliste: auf jeder Seite Rand oben/unten, Tabellenkopf wiederholt. „Als PDF speichern“ schlägt den Anlagennamen als Dateinamen vor.
-5. Oben rechts klein die Version (z. B. „v0.4.0 · abc1234“), Tooltip mit Datum; im Druckkopf „Erstellt mit Netzplan v…“.
+5. Oben rechts klein die Version (z. B. „v0.5“), Tooltip mit Commit und Datum; im Druckkopf „Erstellt mit NetPort Doku v…“.
 
 ## Subnetzmaske, Gateway, Tooltip am Port
 
@@ -164,7 +164,7 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 3. Box auf dem Blatt: „192.168.1.10/24“ und Zeile „GW 192.168.1.1“; Liste links zeigt die IP mit /24.
 4. Reiter „Geräte“: Spalten Subnetzmaske und Gateway; „16“ eintippen → Feld zeigt „255.255.0.0 /16“; Ungültiges → Meldung, Feld springt zurück.
 5. Speichern/Öffnen behält Maske und Gateway; Duplizieren übernimmt beide (IP bleibt leer).
-6. Maus über einer Portnummer am Pfeil → Tooltip mit „102/TCP · S7“, „Server → SPS“, Zweck und Bemerkung (ohne Bemerkung: „(keine Bemerkung)“); verschwindet beim Wegfahren, Klick oder Zoomen; in hell und dunkel lesbar.
+6. Maus über einer Portnummer am Pfeil → Tooltip mit „102/TCP · S7“, „Server → SPS“, Verwendung und Bemerkung (ohne Bemerkung: „(keine Bemerkung)“); verschwindet beim Wegfahren, Klick oder Zoomen; in hell und dunkel lesbar.
 
 ## CSV-Export und -Import
 

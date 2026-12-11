@@ -11,7 +11,7 @@ import { importiereCsv } from '../core/csvimport.js';
 import { zeigeFehler, zeigeHinweis, zeigeBericht } from './dialogs.js';
 import { bildSvg } from './print.js';
 
-const anlagenName = (project) => dateiname(project).replace(/\.netzplan\.json$/, '');
+const anlagenName = (project) => dateiname(project).replace(/\.netport\.json$/, '');
 
 export function herunterladen(name, blob) {
   const a = document.createElement('a');
@@ -60,7 +60,7 @@ const setzeDatei = (handle, name) => {
   window.dispatchEvent(new CustomEvent('netzplan-datei', { detail: { name } }));
 };
 export const aktuelleDatei = () => dateiName;
-const JSON_TYPEN = [{ description: 'Netzplan-Anlage', accept: { 'application/json': ['.json'] } }];
+const JSON_TYPEN = [{ description: 'NetPort-Doku-Anlage', accept: { 'application/json': ['.json'] } }];
 const abgebrochen = (e) => e?.name === 'AbortError';
 
 function alsDownload(store, name) {
@@ -90,11 +90,11 @@ export async function speichere(store) {
   }
 }
 
-// Name aus der Eingabe: ohne Endung bekommt er „.netzplan.json“, Unerlaubtes wird ersetzt.
+// Name aus der Eingabe: ohne Endung bekommt er „.netport.json“, Unerlaubtes wird ersetzt.
 export function dateinameAusEingabe(eingabe) {
   const name = String(eingabe).trim().replace(/[\\/:*?"<>|]+/g, '_');
   if (!name) return '';
-  return /\.json$/i.test(name) ? name : `${name}.netzplan.json`;
+  return /\.json$/i.test(name) ? name : `${name}.netport.json`;
 }
 
 export async function speichereUnter(store) {
@@ -158,7 +158,7 @@ export function poolLaden(store) {
 }
 
 export function poolSpeichern(store) {
-  herunterladen('Geraetepool.netzplan-pool.json', new Blob([serializePool(store.get().pool)], { type: 'application/json' }));
+  herunterladen('Geraetepool.netport-pool.json', new Blob([serializePool(store.get().pool)], { type: 'application/json' }));
 }
 
 export function poolStandard(store) {

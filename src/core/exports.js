@@ -8,11 +8,11 @@ import { maskeAusPraefix, ipMitPraefix } from './netz.js';
 export const SPALTEN = [
   'Nr.', 'Quelle', 'Quell-Typ', 'Quell-IP', 'Quell-Subnetzmaske', 'Quell-Gateway', 'Quell-Zone',
   'Ziel', 'Ziel-Typ', 'Ziel-IP', 'Ziel-Subnetzmaske', 'Ziel-Gateway', 'Ziel-Zone',
-  'Port', 'Protokoll', 'Dienst', 'Zweck', 'Bemerkung',
+  'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung',
 ];
 
 // Druck: kompakt für A4 quer – IP mit /Präfix, ohne Typ, Maske und Gateway.
-export const DRUCK_SPALTEN = ['Nr.', 'Quelle', 'Quell-IP', 'Quell-Zone', 'Ziel', 'Ziel-IP', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Zweck', 'Bemerkung'];
+export const DRUCK_SPALTEN = ['Nr.', 'Quelle', 'Quell-IP', 'Quell-Zone', 'Ziel', 'Ziel-IP', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung'];
 
 export const GERAETE_SPALTEN = ['Name', 'Typ', 'IP', 'Subnetzmaske', 'Gateway', 'Zone', 'Eingangsports', 'Ausgangsports', 'Bemerkung'];
 

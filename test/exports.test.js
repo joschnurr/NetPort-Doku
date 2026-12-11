@@ -17,8 +17,8 @@ function beispiel() {
 
 test('SPALTEN (CSV) und DRUCK_SPALTEN in festgelegter Reihenfolge', () => {
   assert.deepEqual(SPALTEN, ['Nr.', 'Quelle', 'Quell-Typ', 'Quell-IP', 'Quell-Subnetzmaske', 'Quell-Gateway', 'Quell-Zone',
-    'Ziel', 'Ziel-Typ', 'Ziel-IP', 'Ziel-Subnetzmaske', 'Ziel-Gateway', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Zweck', 'Bemerkung']);
-  assert.deepEqual(DRUCK_SPALTEN, ['Nr.', 'Quelle', 'Quell-IP', 'Quell-Zone', 'Ziel', 'Ziel-IP', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Zweck', 'Bemerkung']);
+    'Ziel', 'Ziel-Typ', 'Ziel-IP', 'Ziel-Subnetzmaske', 'Ziel-Gateway', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung']);
+  assert.deepEqual(DRUCK_SPALTEN, ['Nr.', 'Quelle', 'Quell-IP', 'Quell-Zone', 'Ziel', 'Ziel-IP', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung']);
 });
 
 test('druckZeilen: eine Zeile je Verbindung, sortiert nach Quelle, Ziel, Port', () => {

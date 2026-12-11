@@ -70,7 +70,7 @@ const VARIANTEN = {
   port: ['port', 'ports', 'zielport', 'dport', 'destinationport', 'dstport'],
   protokoll: ['protokoll', 'protocol', 'proto'],
   dienst: ['dienst', 'service', 'dienstname'],
-  zweck: ['zweck', 'purpose', 'verwendung'],
+  zweck: ['verwendung', 'zweck', 'purpose', 'grund', 'kategorie'],
   bemerkung: ['bemerkung', 'bemerkungen', 'kommentar', 'comment', 'notiz', 'hinweis'],
   name: ['name', 'geraet', 'geraetename', 'hostname', 'device'],
   typ: ['typ', 'geraetetyp', 'type'],
@@ -106,7 +106,7 @@ const GERAETE_FELDER = ['name', 'typ', 'ip', 'maske', 'gateway', 'zone', 'ports'
 
 export const FEHLER_IMPORT = {
   LEER: 'Die Datei enthält keine Zeilen.',
-  SPALTEN: 'Spalten nicht erkannt. Erwartet wird eine Regel-Freigabeliste (Spalten Quelle, Ziel, Port …) oder eine Geräteliste (Spalte Name …) – am einfachsten mit den Vorlagen bzw. dem CSV-Export von Netzplan.',
+  SPALTEN: 'Spalten nicht erkannt. Erwartet wird eine Regel-Freigabeliste (Spalten Quelle, Ziel, Port …) oder eine Geräteliste (Spalte Name …) – am einfachsten mit den Vorlagen bzw. dem CSV-Export von NetPort Doku.',
 };
 
 // ---- Werte lesen -----------------------------------------------------------------------
