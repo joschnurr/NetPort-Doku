@@ -120,6 +120,10 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
 .menue button:hover { background: var(--auswahl-hg); }
 .menue button.aktiv { font-weight: 600; }
 .menue hr { border: 0; border-top: 1px solid var(--rand); margin: 4px 2px; }
+.menue .menue-hinweis { max-width: 340px; margin: 6px 8px 4px; font-size: 11px; color: var(--text-2); }
+.import-bericht p { margin: 4px 0; }
+.import-bericht .fehler-titel { margin-top: 10px; font-weight: 600; color: #d1242f; }
+.import-fehler { max-height: 240px; overflow: auto; margin: 4px 0; padding-left: 18px; font-size: 12px; }
 .reihenfolge { list-style: none; margin: 8px 0; padding: 0; min-width: 280px; }
 .reihenfolge li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid var(--rand); border-radius: 4px; margin-bottom: 4px; }
 .reihenfolge li .name { flex: 1; }

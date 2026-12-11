@@ -43,7 +43,7 @@ test('Dienst: Bezeichnung am Ziel vor Ausgang der Quelle vor Standardname', () =
   const a = addDevice(createProject(), { name: 'Panel', ausgangsports: [HTTPS] });
   const b = addDevice(a.project, { name: 'Internet' });
   const p = addConnection(b.project, { von: a.id, nach: b.id, port: 443 }).project;
-  assert.equal(freigabeZeilen(p)[0][9], 'Cloud-Update');
+  assert.equal(freigabeZeilen(p)[0][15], 'Cloud-Update', 'Spalte Dienst');
 });
 
 test('Oberfläche: Ausgangsports im Gerätedialog und als Vorschlag beim Verbinden', async () => {

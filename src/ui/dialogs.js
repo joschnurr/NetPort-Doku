@@ -83,6 +83,16 @@ const zweckFeld = (project, wert0) => `${feld('zweck', T.zweck, wert0, 'list="dl
 const zoneFeld = (project, wert0) => `${feld('zone', T.zone, wert0, 'list="dlg-zonen"')}<datalist id="dlg-zonen">${zonenListe(project)
   .map((z) => `<option value="${esc(z)}">`).join('')}</datalist>`;
 
+// Ergebnis eines Imports: Zusammenfassung und fehlerhafte Zeilen (nur OK).
+export function zeigeBericht(titel, bericht) {
+  const zeilen = T.importBericht(bericht);
+  const nichts = !bericht.geraeteNeu && !bericht.geraeteGeaendert && !bericht.verbindungenNeu;
+  const fehler = bericht.fehler.length ? `<p class="fehler-titel">${esc(T.importFehlerTitel(bericht.fehler.length))}</p><ul class="import-fehler">${bericht.fehler
+    .map((f) => `<li><b>${esc(T.importZeile(f.zeile))}:</b> ${esc(f.text)}</li>`).join('')}</ul>` : '';
+  const dlg = oeffne(titel, `<div class="import-bericht">${zeilen.map((z) => `<p>${esc(z)}</p>`).join('')}${nichts ? `<p>${T.importNichts}</p>` : ''}${fehler}</div>`, () => undefined);
+  dlg.querySelector('[data-aktion="abbrechen"]').hidden = true;
+}
+
 // Unter IP/Maske/Gateway: Maske in der anderen Schreibweise, Netzadresse, Gateway-Warnung –
 // aktualisiert bei jeder Eingabe.
 function verdrahteNetzinfo(dlg) {

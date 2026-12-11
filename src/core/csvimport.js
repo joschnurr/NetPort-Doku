@@ -1,0 +1,270 @@
+// Import aus CSV (auch aus Excel über „Speichern unter → CSV“): Regel-Freigabeliste (eine
+// Zeile je Verbindung) oder Geräteliste (eine Zeile je Gerät). Welche es ist, ergibt sich aus
+// den Spaltenköpfen – dieselben wie beim Export, dazu gängige Varianten (z. B. „Source“,
+// „Ziel IP“, „Netzmaske“). Trennzeichen ; , oder Tab werden erkannt.
+//
+// Geräte werden über den Namen zugeordnet (Groß/Klein egal): vorhandene bekommen die nicht
+// leeren Werte aus der Datei, neue werden angelegt – mit Ports und Symbol aus dem Gerätepool,
+// wenn der Typ dort steht – und unter bzw. neben den vorhandenen Geräten aufgereiht. Doppelte
+// Verbindungen werden übersprungen, fehlerhafte Zeilen mit Zeilennummer gemeldet.
+// Rein und ohne DOM; das Ergebnis übernimmt die Oberfläche als EINEN Rückgängig-Schritt.
+import { addDevice, updateDevice, addConnection, normalizePort, normalizeProtokoll, FEHLER } from './model.js';
+import { portsFuerTyp, ausgangsportsFuerTyp, symbolFuerTyp, PORT_NAMEN } from './pool.js';
+import { rateSymbol } from './symbole.js';
+import { praefixAusEingabe, normalisiereGateway } from './netz.js';
+import { geraetRechteck, GERAET_BREITE } from './geometry.js';
+
+// ---- CSV lesen -------------------------------------------------------------------------
+
+// Trennzeichen aus der Kopfzeile: das häufigste von ; , Tab außerhalb von Anführungszeichen.
+function trennzeichen(text) {
+  const kopf = text.split(/\r?\n/, 1)[0] ?? '';
+  let inQuote = false;
+  const zaehler = { ';': 0, ',': 0, '\t': 0 };
+  for (const z of kopf) {
+    if (z === '"') inQuote = !inQuote;
+    else if (!inQuote && z in zaehler) zaehler[z] += 1;
+  }
+  const [bestes, anzahl] = Object.entries(zaehler).sort((a, b) => b[1] - a[1])[0];
+  return anzahl ? bestes : ';';
+}
+
+// CSV nach RFC 4180 (Anführungszeichen, "" als ", Zeilenumbrüche im Feld). Ergebnis: Zeilen
+// als Arrays, je mit der Zeilennummer in der Datei (für Fehlermeldungen).
+export function leseCsv(eingabe) {
+  const text = String(eingabe).replace(/^﻿/, '');
+  const t = trennzeichen(text);
+  const zeilen = [];
+  let feld = ''; let zeile = []; let inQuote = false; let nr = 1; let start = 1;
+  const zeileFertig = () => { zeile.push(feld); feld = ''; zeilen.push({ nr: start, felder: zeile }); zeile = []; start = nr; };
+  for (let i = 0; i < text.length; i += 1) {
+    const z = text[i];
+    if (inQuote) {
+      if (z === '"' && text[i + 1] === '"') { feld += '"'; i += 1; } else if (z === '"') inQuote = false;
+      else { if (z === '\n') nr += 1; feld += z; }
+    } else if (z === '"' && feld === '') inQuote = true;
+    else if (z === t) { zeile.push(feld); feld = ''; } else if (z === '\r') { /* CRLF: das \n beendet die Zeile */ } else if (z === '\n') { nr += 1; zeileFertig(); } else feld += z;
+  }
+  if (feld !== '' || zeile.length) zeileFertig();
+  return zeilen.filter((z) => z.felder.some((f) => f.trim() !== ''));
+}
+
+// ---- Spalten erkennen ------------------------------------------------------------------
+
+const schluessel = (s) => String(s).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+
+// Feld → mögliche Spaltennamen (als schluessel()).
+const VARIANTEN = {
+  von: ['quelle', 'source', 'src', 'von', 'quellgeraet', 'quellname'],
+  vonTyp: ['quelltyp', 'sourcetype'],
+  vonIp: ['quellip', 'sourceip', 'srcip', 'quelladresse', 'quellipadresse'],
+  vonMaske: ['quellsubnetzmaske', 'quellmaske', 'quellsubnet', 'quellnetzmaske', 'sourcemask', 'sourcesubnet'],
+  vonGateway: ['quellgateway', 'quellgw', 'sourcegateway'],
+  vonZone: ['quellzone', 'sourcezone', 'srczone'],
+  nach: ['ziel', 'destination', 'dest', 'dst', 'nach', 'zielgeraet', 'zielname'],
+  nachTyp: ['zieltyp', 'destinationtype'],
+  nachIp: ['zielip', 'destinationip', 'dstip', 'destip', 'zieladresse', 'zielipadresse'],
+  nachMaske: ['zielsubnetzmaske', 'zielmaske', 'zielsubnet', 'zielnetzmaske', 'destinationmask', 'destinationsubnet'],
+  nachGateway: ['zielgateway', 'zielgw', 'destinationgateway'],
+  nachZone: ['zielzone', 'destinationzone', 'dstzone'],
+  port: ['port', 'ports', 'zielport', 'dport', 'destinationport', 'dstport'],
+  protokoll: ['protokoll', 'protocol', 'proto'],
+  dienst: ['dienst', 'service', 'dienstname'],
+  zweck: ['zweck', 'purpose', 'verwendung'],
+  bemerkung: ['bemerkung', 'bemerkungen', 'kommentar', 'comment', 'notiz', 'hinweis'],
+  name: ['name', 'geraet', 'geraetename', 'hostname', 'device'],
+  typ: ['typ', 'geraetetyp', 'type'],
+  ip: ['ip', 'ipadresse', 'adresse', 'ipnetz', 'address'],
+  maske: ['subnetzmaske', 'maske', 'subnetmask', 'subnet', 'netzmaske', 'netmask', 'praefix', 'prefix'],
+  gateway: ['gateway', 'gw', 'standardgateway', 'defaultgateway'],
+  zone: ['zone', 'netzzone', 'segment', 'vlan'],
+  ports: ['eingangsports', 'ports', 'eingehend', 'inbound'],
+  ausgangsports: ['ausgangsports', 'ausgehend', 'outbound'],
+  symbol: ['symbol', 'icon'],
+};
+
+// Auch umgekehrte Wortstellung: „IP Ziel“, „Netzmaske Quelle“, „Gateway Ziel“ …
+for (const [f, liste] of Object.entries(VARIANTEN)) {
+  for (const [seite, vorn] of [['von', 'quell'], ['nach', 'ziel']]) {
+    if (!f.startsWith(seite) || f === seite) continue;
+    for (const v of liste.filter((x) => x.startsWith(vorn))) liste.push(`${v.slice(vorn.length)}${vorn === 'quell' ? 'quelle' : 'ziel'}`);
+  }
+}
+
+function spaltenVon(kopf, felder) {
+  const index = {};
+  const keys = kopf.map(schluessel);
+  for (const f of felder) {
+    const i = keys.findIndex((k) => VARIANTEN[f].includes(k));
+    if (i >= 0) index[f] = i;
+  }
+  return index;
+}
+
+const FREIGABE_FELDER = ['von', 'vonTyp', 'vonIp', 'vonMaske', 'vonGateway', 'vonZone', 'nach', 'nachTyp', 'nachIp', 'nachMaske', 'nachGateway', 'nachZone', 'port', 'protokoll', 'dienst', 'zweck', 'bemerkung'];
+const GERAETE_FELDER = ['name', 'typ', 'ip', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports', 'bemerkung', 'symbol'];
+
+export const FEHLER_IMPORT = {
+  LEER: 'Die Datei enthält keine Zeilen.',
+  SPALTEN: 'Spalten nicht erkannt. Erwartet wird eine Regel-Freigabeliste (Spalten Quelle, Ziel, Port …) oder eine Geräteliste (Spalte Name …) – am einfachsten mit den Vorlagen bzw. dem CSV-Export von Netzplan.',
+};
+
+// ---- Werte lesen -----------------------------------------------------------------------
+
+// „102 S7, 443 HTTPS, 161/UDP SNMP“ → Ports; ein neuer Port beginnt nach einem Komma mit Ziffer.
+export function portsAusText(text) {
+  const ports = [];
+  for (const teil of String(text ?? '').split(/[,;]\s*(?=\d)/).map((s) => s.trim()).filter(Boolean)) {
+    const m = /^(\d+)\s*(?:\/\s*([A-Za-z]+))?\s*(.*)$/.exec(teil);
+    const port = normalizePort(m?.[1] ?? '');
+    const protokoll = normalizeProtokoll(m?.[2] ?? 'TCP');
+    if (port === null) return { error: `${FEHLER.PORT_UNGUELTIG} („${teil}“)` };
+    if (protokoll === null) return { error: `${FEHLER.PROTOKOLL_UNGUELTIG} („${teil}“)` };
+    if (!ports.some((p) => p.port === port && p.protokoll === protokoll)) ports.push({ port, protokoll, bezeichnung: m[3].trim() || PORT_NAMEN[port] || '' });
+  }
+  return { ports };
+}
+
+// Port-Spalte einer Freigabe: eine Zahl oder mehrere („102, 443“) → je eine Verbindung.
+function portListe(text) {
+  const teile = String(text ?? '').split(/[,;\s]+/).filter(Boolean);
+  if (!teile.length) return { error: FEHLER.PORT_UNGUELTIG };
+  const ports = teile.map(normalizePort);
+  return ports.includes(null) ? { error: `${FEHLER.PORT_UNGUELTIG} („${text}“)` } : { ports };
+}
+
+// Netzfelder eines Geräts aus der Zeile; Fehler mit Spaltenhinweis.
+function netzfelder(werte) {
+  const aus = {};
+  if (werte.maske) {
+    const m = praefixAusEingabe(werte.maske);
+    if (m.error) return { error: m.error };
+    aus.maske = m.praefix;
+  }
+  if (werte.gateway) {
+    const g = normalisiereGateway(werte.gateway);
+    if (g.error) return { error: g.error };
+    aus.gateway = g.gateway;
+  }
+  return { felder: aus };
+}
+
+// ---- Import ----------------------------------------------------------------------------
+
+// project, text, pool → { project, bericht } oder { error }.
+// bericht: { art: 'freigabe' | 'geraete', geraeteNeu, geraeteGeaendert, verbindungenNeu, doppelt, fehler: [{ zeile, text }] }
+export function importiereCsv(project, text, pool) {
+  const zeilen = leseCsv(text);
+  if (!zeilen.length) return { error: FEHLER_IMPORT.LEER };
+  const kopf = zeilen[0].felder;
+  const fs = spaltenVon(kopf, FREIGABE_FELDER);
+  const gs = spaltenVon(kopf, GERAETE_FELDER);
+  const art = fs.von !== undefined && fs.nach !== undefined && fs.port !== undefined ? 'freigabe' : (gs.name !== undefined ? 'geraete' : null);
+  if (!art) return { error: FEHLER_IMPORT.SPALTEN };
+
+  const bericht = { art, geraeteNeu: 0, geraeteGeaendert: 0, verbindungenNeu: 0, doppelt: 0, fehler: [] };
+  let p = project;
+  const neueIds = [];
+  const geaendert = new Set();
+  const finde = (name) => p.devices.find((d) => d.name.trim().toLowerCase() === name.trim().toLowerCase());
+
+  // Gerät holen oder anlegen; nicht leere Werte aus der Datei übernehmen.
+  const geraet = (werte) => {
+    const netz = netzfelder(werte);
+    if (netz.error) return netz;
+    const felder = { ...netz.felder };
+    for (const k of ['typ', 'ip', 'zone', 'bemerkung']) if (werte[k]) felder[k] = werte[k];
+    for (const k of ['ports', 'ausgangsports']) {
+      if (!werte[k]) continue;
+      const r = portsAusText(werte[k]);
+      if (r.error) return r;
+      felder[k] = r.ports;
+    }
+    const vorhanden = finde(werte.name);
+    if (vorhanden) {
+      const aenderung = Object.fromEntries(Object.entries(felder).filter(([k, v]) => JSON.stringify(vorhanden[k]) !== JSON.stringify(v)));
+      if (Object.keys(aenderung).length) {
+        p = updateDevice(p, vorhanden.id, aenderung);
+        if (!neueIds.includes(vorhanden.id)) geaendert.add(vorhanden.id);
+      }
+      return { id: vorhanden.id };
+    }
+    const typ = felder.typ ?? '';
+    const r = addDevice(p, {
+      name: werte.name.trim(),
+      ports: portsFuerTyp(pool, typ),
+      ausgangsports: ausgangsportsFuerTyp(pool, typ),
+      symbol: symbolFuerTyp(pool, typ) || rateSymbol(typ || werte.name),
+      ...felder,
+    });
+    p = r.project;
+    neueIds.push(r.id);
+    return { id: r.id };
+  };
+
+  // Dienstname am Zielgerät hinterlegen, wenn der Port dort noch fehlt.
+  const portAmZiel = (id, port, protokoll, dienst) => {
+    const d = p.devices.find((x) => x.id === id);
+    if (d.ports.some((q) => q.port === port && q.protokoll === protokoll)) return;
+    p = updateDevice(p, id, { ports: [...d.ports, { port, protokoll, bezeichnung: dienst || PORT_NAMEN[port] || '' }] });
+    if (!neueIds.includes(id)) geaendert.add(id);
+  };
+
+  for (const { nr, felder } of zeilen.slice(1)) {
+    const fehler = (text2) => bericht.fehler.push({ zeile: nr, text: text2 });
+    const lies = (index, f) => (index[f] === undefined ? '' : String(felder[index[f]] ?? '').trim());
+    if (art === 'geraete') {
+      const name = lies(gs, 'name');
+      if (!name) { fehler('Name fehlt.'); continue; }
+      const werte = Object.fromEntries(GERAETE_FELDER.map((f) => [f, lies(gs, f)]));
+      const r = geraet(werte);
+      if (r.error) fehler(r.error);
+      continue;
+    }
+    const vonName = lies(fs, 'von'); const nachName = lies(fs, 'nach');
+    if (!vonName || !nachName) { fehler('Quelle oder Ziel fehlt.'); continue; }
+    const pl = portListe(lies(fs, 'port'));
+    if (pl.error) { fehler(pl.error); continue; }
+    const protokoll = normalizeProtokoll(lies(fs, 'protokoll') || 'TCP');
+    if (protokoll === null) { fehler(FEHLER.PROTOKOLL_UNGUELTIG); continue; }
+    const seite = (prefix) => ({
+      name: prefix === 'von' ? vonName : nachName,
+      typ: lies(fs, `${prefix}Typ`), ip: lies(fs, `${prefix}Ip`), maske: lies(fs, `${prefix}Maske`),
+      gateway: lies(fs, `${prefix}Gateway`), zone: lies(fs, `${prefix}Zone`),
+    });
+    const von = geraet(seite('von'));
+    if (von.error) { fehler(`Quelle: ${von.error}`); continue; }
+    const nach = geraet(seite('nach'));
+    if (nach.error) { fehler(`Ziel: ${nach.error}`); continue; }
+    for (const port of pl.ports) {
+      const r = addConnection(p, { von: von.id, nach: nach.id, port, protokoll, zweck: lies(fs, 'zweck'), bemerkung: lies(fs, 'bemerkung') });
+      if (r.error === FEHLER.DOPPELT) { bericht.doppelt += 1; continue; }
+      if (r.error) { fehler(r.error); continue; }
+      p = r.project;
+      bericht.verbindungenNeu += 1;
+      portAmZiel(nach.id, port, protokoll, lies(fs, 'dienst'));
+    }
+  }
+
+  p = reiheNeueAuf(p, project, neueIds);
+  bericht.geraeteNeu = neueIds.length;
+  bericht.geraeteGeaendert = geaendert.size;
+  return { project: p, bericht };
+}
+
+// Neue Geräte in einem Raster unter den vorhandenen aufreihen (danach hilft „Anordnen“).
+function reiheNeueAuf(p, vorher, neueIds) {
+  if (!neueIds.length) return p;
+  const alte = vorher.devices.map(geraetRechteck);
+  const y0 = alte.length ? Math.max(...alte.map((r) => r.y + r.h)) + 80 : 40;
+  const spalten = Math.max(1, Math.ceil(Math.sqrt(neueIds.length * 1.5)));
+  const pos = new Map();
+  let y = y0;
+  for (let i = 0; i < neueIds.length; i += spalten) {
+    const ids = neueIds.slice(i, i + spalten);
+    const hoehe = Math.max(...ids.map((id) => geraetRechteck(p.devices.find((d) => d.id === id)).h));
+    ids.forEach((id, j) => pos.set(id, { x: 40 + j * (GERAET_BREITE + 120), y }));
+    y += hoehe + 70;
+  }
+  return { ...p, devices: p.devices.map((d) => (pos.has(d.id) ? { ...d, ...pos.get(d.id) } : d)) };
+}

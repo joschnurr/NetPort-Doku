@@ -165,3 +165,14 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 4. Reiter „Geräte“: Spalten Subnetzmaske und Gateway; „16“ eintippen → Feld zeigt „255.255.0.0 /16“; Ungültiges → Meldung, Feld springt zurück.
 5. Speichern/Öffnen behält Maske und Gateway; Duplizieren übernimmt beide (IP bleibt leer).
 6. Maus über einer Portnummer am Pfeil → Tooltip mit „102/TCP · S7“, „Server → SPS“, Zweck und Bemerkung (ohne Bemerkung: „(keine Bemerkung)“); verschwindet beim Wegfahren, Klick oder Zoomen; in hell und dunkel lesbar.
+
+## CSV-Export und -Import
+
+1. Ausgabe → Regel-Freigabeliste als CSV, in Excel öffnen: Spalten Quell-/Ziel-Typ, -IP, -Subnetzmaske (255.255.255.0), -Gateway, -Zone; Umlaute korrekt.
+2. Ausgabe → Geräteliste als CSV: alle Geräte, auch ohne Verbindung; Ports als „102 S7, 443 HTTPS“.
+3. Import → Vorlage Regel-Freigabeliste: in Excel ausfüllen (Quelle, Ziel, Port reichen), „Speichern unter → CSV (Trennzeichen-getrennt)“, dann Import → Bericht „x neue Geräte, y neue Verbindungen“; Geräte stehen unter den vorhandenen, „Anordnen“ ordnet.
+4. Dieselbe Datei nochmals importieren → „… gab es schon – übersprungen“, keine doppelten Geräte.
+5. Zeile mit Port „abc“ → im Bericht „Zeile n: Ungültiger Port“, übrige Zeilen übernommen.
+6. Export → Neu → Import derselben CSV → gleiche Verbindungen, Masken, Gateways, Zonen (Positionen neu).
+7. Geräteliste in bestehende Anlage importieren mit geänderter IP → Gerät gleichen Namens bekommt die neue IP, leere Zellen ändern nichts.
+8. Strg+Z nach dem Import → Stand vor dem Import.
