@@ -16,10 +16,10 @@ im Browser läuft – ohne Installation und ohne Internet.
 7. Mausrad zoomt, Ziehen auf leerer Fläche verschiebt das Blatt. Mit dem Finger: ziehen wie mit der Maus, zwei Finger zoomen, Doppeltipp bearbeitet.
 8. **Speichern** / **Speichern unter …** (Strg+S / Strg+Umschalt+S): In Chrome und Edge öffnet „Speichern unter …“ den Dateidialog des Systems; danach – und nach „Öffnen“ – schreibt „Speichern“ direkt wieder in diese Datei. Ohne diesen Dialog – Firefox, oder Chrome/Edge bei Aufruf über http statt lokal/https – ist Speichern ein Download, „Speichern unter …“ fragt nach dem Dateinamen (den Ort fragt der Browser, wenn in seinen Einstellungen „Vor dem Herunterladen nach dem Speicherort fragen“ an ist). Der gewählte bzw. geöffnete Dateiname gilt danach auch für „Speichern“ und steht oben rechts; darunter die Version mit Commit-Stand. **Öffnen** lädt eine Anlage; ungespeicherter Stand wird beim nächsten Start angeboten.
 9. **Import**: Regel-Freigabeliste oder Geräteliste aus CSV einlesen (Excel-Tabellen in Excel mit „Speichern unter → CSV“ speichern; Trennzeichen ; , Tab und Zeichensatz UTF-8/Windows werden erkannt; Spaltennamen wie beim Export, auch Varianten wie „Source“, „Ziel IP“, „Netzmaske“). Geräte werden über den Namen zugeordnet, neue erscheinen unter den vorhandenen; doppelte Verbindungen werden übersprungen, fehlerhafte Zeilen mit Zeilennummer gemeldet; Strg+Z nimmt den ganzen Import zurück. Leere Vorlagen gibt es im selben Menü.
-9a. **Pool**: eigene Gerätetypen speichern/laden, auch die `AutoRules.json` aus PortCheck.
-10. **Ausgabe**: Regel-Freigabeliste als CSV (Excel; je Seite Typ, IP, Subnetzmaske, Gateway, Zone), Geräteliste als CSV (alle Geräte mit Ports, auch ohne Verbindung), Grafik als PNG, Druckansichten Übersicht/Regel-Freigabeliste/Dokumentation – PDF über „Als PDF speichern“ im Druckdialog (ohne Kopf-/Fußzeile des Browsers, vorgeschlagener Dateiname = Anlagenname).
-11. Die Datei schickt nichts ins Netz; alles bleibt auf dem Rechner.
-12. Manuelle Prüfliste für neue Versionen: `docs/test-checkliste.md`.
+10. **Pool**: eigene Gerätetypen speichern/laden, auch die `AutoRules.json` aus PortCheck.
+11. **Ausgabe**: Regel-Freigabeliste als CSV (Excel; je Seite Typ, IP, Subnetzmaske, Gateway, Zone), Geräteliste als CSV (alle Geräte mit Ports, auch ohne Verbindung), Grafik als PNG, Druckansichten Übersicht/Regel-Freigabeliste/Dokumentation – PDF über „Als PDF speichern“ im Druckdialog (ohne Kopf-/Fußzeile des Browsers, vorgeschlagener Dateiname = Anlagenname).
+12. Die Datei schickt nichts ins Netz; alles bleibt auf dem Rechner.
+13. Manuelle Prüfliste für neue Versionen: `docs/test-checkliste.md`.
 
 ## Entwickeln
 
