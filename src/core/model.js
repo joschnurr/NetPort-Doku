@@ -49,6 +49,8 @@ export function addDevice(project, felder) {
     name: felder.name ?? '',
     typ: felder.typ ?? '',
     ip: felder.ip ?? '',
+    maske: Number.isInteger(felder.maske) ? felder.maske : null, // Präfixlänge, siehe netz.js
+    gateway: felder.gateway ?? '',
     zone: felder.zone ?? '',
     bemerkung: felder.bemerkung ?? '',
     x: felder.x ?? 40,

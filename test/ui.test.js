@@ -340,3 +340,67 @@ test('Gerätetabelle: Reiter, Werte in Zellen ändern, sortieren, hinzufügen, l
   s.klick(s.$('[data-reiter="verbindungen"]'));
   assert.equal(s.$('#tab-verbindungen').hidden, false);
 });
+
+test('Gerätedialog: Maske wird umgerechnet und geprüft, Gateway-Warnung, Box und Liste zeigen /Präfix', async () => {
+  const s = await mitZweiGeraeten();
+  s.klick(s.$(`li[data-device="${geraetId(s, 'SPS')}"] [data-aktion="bearbeiten"]`));
+  const dlg = s.$('.dialog');
+  s.setze(dlg.querySelector('[name="ip"]'), '192.168.1.10');
+  s.setze(dlg.querySelector('[name="maske"]'), '/24');
+  assert.match(dlg.querySelector('.netzinfo').textContent, /= 255\.255\.255\.0 \/24 · Netz 192\.168\.1\.0\/24/);
+  s.setze(dlg.querySelector('[name="gateway"]'), '192.168.2.1');
+  assert.match(dlg.querySelector('.netzinfo').textContent, /nicht in diesem Netz/);
+  s.setze(dlg.querySelector('[name="maske"]'), '255.0.255.0');
+  assert.match(dlg.querySelector('.netzinfo').textContent, /zusammenhängen/);
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.match(s.$('.dialog .fehler').textContent, /zusammenhängen/, 'Dialog bleibt offen');
+  s.setze(dlg.querySelector('[name="maske"]'), '255.255.255.0');
+  s.setze(dlg.querySelector('[name="gateway"]'), '192.168.1.1');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.equal(s.$('.dialog'), null);
+  const li = s.$(`li[data-device="${geraetId(s, 'SPS')}"]`);
+  assert.equal(li.querySelector('.ip').textContent, '192.168.1.10/24');
+  const texte = s.$$(`#blatt .geraet[data-device="${geraetId(s, 'SPS')}"] text`).map((t) => t.textContent);
+  assert.ok(texte.includes('192.168.1.10/24') && texte.includes('GW 192.168.1.1'), texte.join('|'));
+  s.klick(li.querySelector('[data-aktion="bearbeiten"]'));
+  assert.equal(s.$('.dialog [name="maske"]').value, '255.255.255.0 /24');
+});
+
+test('Gerätetabelle: Maske und Gateway direkt eingeben, Umrechnung im Feld, Fehler setzt zurück', async () => {
+  const s = await mitZweiGeraeten();
+  s.klick(s.$('[data-reiter="geraete"]'));
+  const zeile = s.$$('#tab-geraete tr[data-device]').find((tr) => tr.querySelector('[name="name"]').value === 'SPS');
+  const maske = zeile.querySelector('[name="maske"]');
+  maske.focus();
+  s.setze(maske, '16');
+  assert.equal(maske.value, '255.255.0.0 /16', 'auch im fokussierten Feld vereinheitlicht');
+  s.setze(maske, '255.255.0.255');
+  assert.match(s.$('#meldung').textContent, /zusammenhängen/);
+  assert.equal(maske.value, '255.255.0.0 /16', 'zurück auf den gespeicherten Wert');
+  const gw = zeile.querySelector('[name="gateway"]');
+  s.setze(gw, '10.0.0.1');
+  assert.equal(gw.value, '10.0.0.1');
+  s.setze(gw, '10.0.0');
+  assert.match(s.$('#meldung').textContent, /Gateway/);
+  assert.equal(gw.value, '10.0.0.1');
+  assert.equal(s.$$('#tab-geraete thead th').length, s.$$('#tab-geraete tbody tr:first-child td').length);
+});
+
+test('Tooltip: Maus über einem Port am Pfeil zeigt die Bemerkung der Verbindung', async () => {
+  const s = await mitZweiGeraeten();
+  neueVerbindung(s, { von: geraetId(s, 'Server'), nach: geraetId(s, 'SPS'), port: '102', zweck: 'Wartung' });
+  s.setze(s.$('tr[data-connection] [name="bemerkung"]'), 'nur während der Inbetriebnahme');
+  const teil = s.$('#blatt .teil[data-connection]');
+  teil.dispatchEvent(new s.w.PointerEvent('pointerover', { bubbles: true, clientX: 100, clientY: 80, pointerType: 'mouse' }));
+  const tipp = s.$('#blatt .tipp');
+  assert.equal(tipp.hidden, false);
+  assert.match(tipp.textContent, /102\/TCP · S7/);
+  assert.match(tipp.textContent, /Server → SPS/);
+  assert.match(tipp.textContent, /Zweck: Wartung/);
+  assert.match(tipp.textContent, /Bemerkung: nur während der Inbetriebnahme/);
+  assert.equal(tipp.style.left, '114px');
+  teil.dispatchEvent(new s.w.PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' }));
+  assert.equal(tipp.hidden, true);
+  teil.dispatchEvent(new s.w.PointerEvent('pointerover', { bubbles: true, pointerType: 'touch' }));
+  assert.equal(tipp.hidden, true, 'Finger: kein Tooltip');
+});

@@ -1,4 +1,5 @@
 // Linke Leiste: Gerätetypen des Pools (Klick legt ein Gerät an) und die Geräte der Anlage.
+import { ipMitPraefix } from '../core/netz.js';
 import { T, esc } from './texte.js';
 import { addDevice, freierName, removeDevice, updateDevice, dupliziereGeraet } from '../core/model.js';
 import { portsFuerTyp, ausgangsportsFuerTyp, symbolFuerTyp, entferneTyp, dupliziereTyp } from '../core/pool.js';
@@ -41,7 +42,7 @@ export function mountPoolPanel(el, store) {
       <h2>${T.geraete}</h2>
       ${project.devices.length ? '' : `<p class="leer">${T.keineGeraete}</p>`}
       <ul class="geraete">${project.devices.map((d) => `<li data-device="${esc(d.id)}"${auswahl?.art === 'device' && auswahl.id === d.id ? ' class="ausgewaehlt"' : ''}>
-        <div class="kopfzeile">${symbolIcon(d.symbol, 16)}<span class="name" title="${T.umbenennenTitel}">${esc(d.name)}</span><span class="ip">${esc(d.ip)}</span>
+        <div class="kopfzeile">${symbolIcon(d.symbol, 16)}<span class="name" title="${T.umbenennenTitel}">${esc(d.name)}</span><span class="ip">${esc(ipMitPraefix(d))}</span>
         <button data-aktion="bearbeiten" title="${T.bearbeiten}">✎</button><button data-aktion="duplizieren" title="${T.duplizieren}">⧉</button><button data-aktion="loeschen" title="${T.geraetLoeschen}">×</button></div>
         <div class="ports">${esc(portZeile(d))}</div></li>`).join('')}</ul>`;
   };

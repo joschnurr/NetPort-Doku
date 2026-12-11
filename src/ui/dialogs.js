@@ -5,6 +5,7 @@ import { PROTOKOLLE, updateDevice, updateConnection, addConnection, zonenListe }
 import { normalisierePorts, setzeTyp, portVorschlaege } from '../core/pool.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
 import { anordnungsWahl, gruppen, waehleAnordnung, ABSTAENDE } from '../core/anordnung.js';
+import { praefixAusEingabe, normalisiereGateway, maskeText, netzInfo } from '../core/netz.js';
 import { symbolWahl, leseSymbol, verdrahteSymbolWahl } from './symbolwahl.js';
 
 let meldungsTimer;
@@ -82,20 +83,44 @@ const zweckFeld = (project, wert0) => `${feld('zweck', T.zweck, wert0, 'list="dl
 const zoneFeld = (project, wert0) => `${feld('zone', T.zone, wert0, 'list="dlg-zonen"')}<datalist id="dlg-zonen">${zonenListe(project)
   .map((z) => `<option value="${esc(z)}">`).join('')}</datalist>`;
 
+// Unter IP/Maske/Gateway: Maske in der anderen Schreibweise, Netzadresse, Gateway-Warnung –
+// aktualisiert bei jeder Eingabe.
+function verdrahteNetzinfo(dlg) {
+  const info = dlg.querySelector('.netzinfo');
+  const zeige = () => {
+    const m = praefixAusEingabe(wert(dlg, 'maske'));
+    const teile = [];
+    if (m.error) teile.push(`<span class="fehlerhaft">${esc(m.error)}</span>`);
+    else if (m.praefix !== null) teile.push(esc(T.maskeAls(maskeText(m.praefix))));
+    const n = netzInfo({ ip: wert(dlg, 'ip'), maske: m.error ? null : m.praefix, gateway: wert(dlg, 'gateway') });
+    if (n.netz) teile.push(`${T.netz} ${esc(n.netz)}`);
+    if (n.gatewayImNetz === false) teile.push(`<span class="warnung">${T.gatewayAusserhalb}</span>`);
+    info.innerHTML = teile.join(' · ');
+  };
+  dlg.addEventListener('input', (e) => { if (['ip', 'maske', 'gateway'].includes(e.target.name)) zeige(); });
+  zeige();
+}
+
 export function bearbeiteGeraet(store, id) {
   const d = store.get().project.devices.find((x) => x.id === id);
   if (!d) return;
   const typen = store.get().pool.typen.map((t) => `<option value="${esc(t.name)}">`).join('');
   const dlg = oeffne(T.dlgGeraet, `<div class="felder">${feld('name', T.name, d.name)}${feld('typ', T.typ, d.typ, 'list="dlg-typen"')}<datalist id="dlg-typen">${typen}</datalist>
-    ${feld('ip', T.ip, d.ip)}${zoneFeld(store.get().project, d.zone)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol)}${portListe(d.ports)}${portListe(d.ausgangsports, 'aus')}`, (dlg) => {
+    ${feld('ip', T.ip, d.ip)}${feld('maske', T.maske, maskeText(d.maske), `placeholder="${T.maskeHinweis}"`)}${feld('gateway', T.gateway, d.gateway, 'placeholder="192.168.1.1"')}
+    <p class="netzinfo" aria-live="polite"></p>${zoneFeld(store.get().project, d.zone)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol)}${portListe(d.ports)}${portListe(d.ausgangsports, 'aus')}`, (dlg) => {
     const ports = lesePorts(dlg);
     if (ports.error) return ports;
     const aus = lesePorts(dlg, 'aus');
     if (aus.error) return aus;
+    const maske = praefixAusEingabe(wert(dlg, 'maske'));
+    if (maske.error) return maske;
+    const gw = normalisiereGateway(wert(dlg, 'gateway'));
+    if (gw.error) return gw;
     return store.apply((p) => updateDevice(p, id, {
-      name: wert(dlg, 'name'), typ: wert(dlg, 'typ'), ip: wert(dlg, 'ip'), zone: wert(dlg, 'zone'), bemerkung: wert(dlg, 'bemerkung'), ports: ports.ports, ausgangsports: aus.ports, symbol: leseSymbol(dlg),
+      name: wert(dlg, 'name'), typ: wert(dlg, 'typ'), ip: wert(dlg, 'ip'), maske: maske.praefix, gateway: gw.gateway, zone: wert(dlg, 'zone'), bemerkung: wert(dlg, 'bemerkung'), ports: ports.ports, ausgangsports: aus.ports, symbol: leseSymbol(dlg),
     }));
   }, `<button type="button" data-aktion="als-typ" title="${T.alsTypTitel}">${T.alsTyp}</button>`);
+  verdrahteNetzinfo(dlg);
   dlg.querySelector('[data-aktion="als-typ"]').addEventListener('click', () => {
     const r = alsTypSpeichern(store, dlg);
     dlg.querySelector('.fehler').textContent = r?.error ?? '';
