@@ -6,7 +6,7 @@ import { mountPoolPanel } from './ui/pool-panel.js';
 import { mountTable } from './ui/table.js';
 import { mountGeraeteTabelle } from './ui/geraete-tabelle.js';
 import { mountCanvas } from './ui/canvas.js';
-import { speichere, speichereUnter, aktuelleDatei, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
+import { speichere, speichereUnter, aktuelleDatei, importiere, exportGeraeteCsv, vorlageCsv, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
 import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung, setzeGruppenRahmen, setzeLinien, setzeAuffaechern } from './core/anordnung.js';
@@ -15,7 +15,7 @@ import { STAND, standKurz } from './ui/stand.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
 const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete]];
-const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['speichernUnter', T.speichernUnter], ['pool', T.pool], ['anordnen', T.anordnen], ['ausgabe', T.ausgabe]];
+const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['speichernUnter', T.speichernUnter], ['import', T.import], ['pool', T.pool], ['anordnen', T.anordnen], ['ausgabe', T.ausgabe]];
 
 document.getElementById('app').innerHTML = `
   <header class="kopf">
@@ -100,7 +100,12 @@ const AKTIONEN = {
   speichernUnter: () => speichereUnter(store),
   pool: (k) => zeigeMenue(k, [['laden', T.poolLaden, () => poolLaden(store)], ['speichern', T.poolSpeichern, () => poolSpeichern(store)],
     ['standard', T.poolStandard, () => poolStandard(store)]]),
-  ausgabe: (k) => zeigeMenue(k, [['csv', T.csv, () => exportCsv(store)], ['png', T.png, () => exportPng(store, svg())],
+  import: (k) => {
+    zeigeMenue(k, [['csv', T.importCsv, () => importiere(store)], ['-'],
+      ['vorlage-freigabe', T.vorlageFreigabe, () => vorlageCsv('freigabe')], ['vorlage-geraete', T.vorlageGeraete, () => vorlageCsv('geraete')]]);
+    document.querySelector('.menue')?.insertAdjacentHTML('beforeend', `<p class="menue-hinweis">${esc(T.importHinweis)}</p>`);
+  },
+  ausgabe: (k) => zeigeMenue(k, [['csv', T.csv, () => exportCsv(store)], ['geraete-csv', T.geraeteCsv, () => exportGeraeteCsv(store)], ['png', T.png, () => exportPng(store, svg())],
     ['uebersicht', T.druckUebersicht, () => druckansicht(store, 'uebersicht', svg())], ['freigabe', T.druckFreigabe, () => druckansicht(store, 'freigabe', svg())],
     ['doku', T.druckDoku, () => druckansicht(store, 'doku', svg())]]),
   anordnen: (k) => {

@@ -13,6 +13,8 @@ export async function ladeSeite({ url = 'http://localhost/netzplan.html', vorher
     beforeParse(window) {
       // jsdom fehlt structuredClone (Chrome/Edge haben es seit Version 98) – aus Node durchreichen.
       window.structuredClone ??= globalThis.structuredClone;
+      // TextDecoder (Zeichensatz beim CSV-Import) haben alle Browser; jsdom reicht Node durch.
+      window.TextDecoder ??= globalThis.TextDecoder;
       // jsdom kennt keine Pointer-Events (Chrome/Edge seit Version 55) – schmaler Ersatz.
       window.PointerEvent ??= class PointerEvent extends window.MouseEvent {
         constructor(typ, init = {}) {

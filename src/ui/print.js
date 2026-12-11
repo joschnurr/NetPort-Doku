@@ -1,7 +1,7 @@
 // Druckansichten (Übersicht, Freigabeliste, Dokumentation) und das eigenständige Bild-SVG,
 // das auch der PNG-Export nutzt. „PDF“ = im Druckdialog „Als PDF speichern“.
 import { T, esc } from './texte.js';
-import { SPALTEN, freigabeZeilen } from '../core/exports.js';
+import { DRUCK_SPALTEN, druckZeilen } from '../core/exports.js';
 import { belegteRechtecke } from '../core/anordnung.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
 import { zeigeHinweis } from './dialogs.js';
@@ -83,9 +83,9 @@ const kopf = (meta) => `<header class="druckkopf"><h1>${esc(meta.name || T.ohneN
 // Die Leerzeilen in thead/tfoot wiederholen sich auf jeder Druckseite und ersetzen dort den
 // oberen/unteren Seitenrand (der ist 0, damit der Browser keine Kopf-/Fußzeile mit Titel und
 // Adresse druckt).
-const randZeile = `<tr class="seitenrand"><td colspan="${SPALTEN.length}"></td></tr>`;
-const tabelle = (project) => `<h2>${T.freigaben}</h2><table class="freigabe"><thead>${randZeile}<tr>${SPALTEN.map((s) => `<th>${esc(s)}</th>`).join('')}</tr></thead>
-  <tfoot>${randZeile}</tfoot><tbody>${freigabeZeilen(project).map((z) => `<tr>${z.map((f) => `<td>${esc(f)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const randZeile = `<tr class="seitenrand"><td colspan="${DRUCK_SPALTEN.length}"></td></tr>`;
+const tabelle = (project) => `<h2>${T.freigaben}</h2><table class="freigabe"><thead>${randZeile}<tr>${DRUCK_SPALTEN.map((s) => `<th>${esc(s)}</th>`).join('')}</tr></thead>
+  <tfoot>${randZeile}</tfoot><tbody>${druckZeilen(project).map((z) => `<tr>${z.map((f) => `<td>${esc(f)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
 export function druckansicht(store, art, svg) {
   const { project } = store.get();

@@ -67,6 +67,12 @@ svg.blatt { width: 100%; height: 100%; display: block; cursor: grab; touch-actio
 /* Ports in der Beschriftung einzeln anklickbar (Text selbst bleibt sonst durchlässig). */
 .kante .label .teil { pointer-events: auto; cursor: pointer; }
 .kante .label .teil:hover { text-decoration: underline; }
+.tipp { position: fixed; z-index: 30; max-width: 320px; padding: 6px 9px; background: var(--flaeche); color: var(--text); border: 1px solid var(--rand); border-radius: 6px; box-shadow: 0 6px 20px var(--schatten); font-size: 12px; line-height: 1.4; pointer-events: none; }
+.tipp .bemerkung { white-space: pre-wrap; }
+.tipp .kopf-zeile { font-weight: 600; }
+.tipp .richtung { font-weight: 400; color: var(--text-2); }
+.tipp .etikett { color: var(--text-2); }
+.tipp .bemerkung.leer { color: var(--text-2); font-style: italic; }
 .kante .label .teil.ausgewaehlt { fill: var(--akzent); font-weight: 700; }
 .kante.ausgewaehlt .strich { stroke: var(--akzent); stroke-width: 2.5; }
 .kante.ausgewaehlt .label-hg { stroke: var(--akzent); }
@@ -102,6 +108,9 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
 .dialog { background: var(--flaeche); color: var(--text); border-radius: 8px; padding: 16px 20px; min-width: 380px; max-height: 90vh; overflow: auto; box-shadow: 0 8px 30px var(--schatten); }
 .dialog h2 { margin-top: 0; }
 .dialog .felder { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dialog .netzinfo { grid-column: 1 / -1; margin: -2px 0 0; min-height: 1.2em; font-size: 12px; color: var(--text-2); }
+.netzinfo .warnung { color: #bc4c00; }
+.netzinfo .fehlerhaft { color: #d1242f; }
 .dialog fieldset { margin-top: 12px; border: 1px solid var(--rand); border-radius: 6px; }
 .dialog .fehler { color: var(--fehler); min-height: 1.2em; }
 .dialog .knoepfe { display: flex; justify-content: flex-end; gap: 8px; }
@@ -111,6 +120,10 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
 .menue button:hover { background: var(--auswahl-hg); }
 .menue button.aktiv { font-weight: 600; }
 .menue hr { border: 0; border-top: 1px solid var(--rand); margin: 4px 2px; }
+.menue .menue-hinweis { max-width: 340px; margin: 6px 8px 4px; font-size: 11px; color: var(--text-2); }
+.import-bericht p { margin: 4px 0; }
+.import-bericht .fehler-titel { margin-top: 10px; font-weight: 600; color: #d1242f; }
+.import-fehler { max-height: 240px; overflow: auto; margin: 4px 0; padding-left: 18px; font-size: 12px; }
 .reihenfolge { list-style: none; margin: 8px 0; padding: 0; min-width: 280px; }
 .reihenfolge li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid var(--rand); border-radius: 4px; margin-bottom: 4px; }
 .reihenfolge li .name { flex: 1; }

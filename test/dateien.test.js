@@ -134,7 +134,8 @@ test('CSV-Regel-Freigabeliste: Dateiname, BOM, Semikolon im Zweck gequotet', asy
   assert.equal(log.downloads[0].name, 'Säge_Halle 2-Regel-Freigaben.csv');
   const text = await lies(s.w, log.downloads[0].blob);
   assert.ok(text.includes('Nr.;Quelle;'));
-  assert.ok(text.includes('1;Server;;;SPS;;;102;TCP;S7;"Wartung; Fern";'));
+  assert.ok(text.includes('Nr.;Quelle;Quell-Typ;Quell-IP;Quell-Subnetzmaske;Quell-Gateway;Quell-Zone;Ziel;'));
+  assert.ok(text.includes('1;Server;Server;;;;;SPS;SPS;;;;;102;TCP;S7;"Wartung; Fern";'), text);
 });
 
 test('Druckansicht Übersicht: Kopfzeile + Bild ohne Auswahlmarkierung, dann print()', async () => {
@@ -335,4 +336,61 @@ test('Kopfzeile zeigt die Version mit Commit', async () => {
   const v = s.$('.kopf .stand .version');
   assert.match(v.textContent, /^v\d+\.\d+\.\d+( · [0-9a-f]{4,}\+?)?$/);
   assert.match(v.title, /^Netzplan \d+\.\d+\.\d+/);
+});
+
+test('Ausgabe: Geräteliste als CSV mit allen Geräten', async () => {
+  const { s, log } = await beispiel();
+  s.klick(s.$('[data-typ="Webcam"]'));
+  menue(s, 'ausgabe', 'geraete-csv');
+  assert.equal(log.downloads[0].name, 'Säge_Halle 2-Geraeteliste.csv');
+  const text = await lies(s.w, log.downloads[0].blob);
+  assert.ok(text.includes('Name;Typ;IP;Subnetzmaske;Gateway;Zone;Eingangsports;Ausgangsports;Bemerkung'));
+  assert.ok(text.includes('Webcam;Webcam;'), 'auch ohne Verbindung');
+});
+
+test('Import-Menü: Vorlagen als leere CSV mit Spaltenköpfen, Hinweis zu Excel', async () => {
+  const { s, log } = await beispiel();
+  s.klick(s.$('.kopf [data-aktion="import"]'));
+  assert.match(s.$('.menue .menue-hinweis').textContent, /Speichern unter → CSV/);
+  s.klick(s.$('.menue [data-menue="vorlage-freigabe"]'));
+  menue(s, 'import', 'vorlage-geraete');
+  assert.deepEqual(log.downloads.map((d) => d.name), ['Vorlage-Regel-Freigaben.csv', 'Vorlage-Geraeteliste.csv']);
+  assert.equal((await lies(s.w, log.downloads[0].blob)).replace(/^\ufeff/, ''), 'Quelle;Quell-Typ;Quell-IP;Quell-Subnetzmaske;Quell-Gateway;Quell-Zone;Ziel;Ziel-Typ;Ziel-IP;Ziel-Subnetzmaske;Ziel-Gateway;Ziel-Zone;Port;Protokoll;Dienst;Zweck;Bemerkung\r\n');
+});
+
+// Datei als Bytes wählen (für den Zeichensatz-Test).
+async function waehleBytes(s, log, bytes, name) {
+  const input = log.eingaben.at(-1);
+  const vorher = log.gelesen;
+  Object.defineProperty(input, 'files', { value: [new s.w.File([bytes], name)], configurable: true });
+  input.dispatchEvent(new s.w.Event('change', { bubbles: true }));
+  for (let i = 0; i < 500 && !s.$('.dialog') && !s.$('#meldung').textContent && log.gelesen === vorher; i += 1) await warte(10);
+  await warte(20);
+}
+
+test('Import aus Excel-CSV (Windows-1252, Semikolon): Geräte und Verbindungen, Bericht mit Fehlerzeile, Strg+Z', async () => {
+  const a = attrappen();
+  const s = await ladeSeite({ vorher: a.vorher });
+  const text = 'Quelle;Ziel;Ziel-IP;Port;Zweck;Bemerkung\r\nBüro-PC;Säge 1;192.168.10.5;5900;Wartung;nur Öffnungszeit\r\nBüro-PC;Säge 1;;abc;;\r\n';
+  const bytes = Uint8Array.from([...text].map((z) => z.charCodeAt(0))); // ä, ö, ü als Windows-1252 (Latin-1)
+  menue(s, 'import', 'csv');
+  await waehleBytes(s, a.log, bytes, 'Freigaben.csv');
+  const bericht = s.$('.dialog .import-bericht').textContent;
+  assert.match(bericht, /Regel-Freigabeliste importiert/);
+  assert.match(bericht, /2 neue Geräte.*1 neue Verbindungen/s);
+  assert.match(bericht, /Zeile 3:.*Ungültiger Port/s);
+  s.klick(s.$('.dialog [data-aktion="ok"]'));
+  assert.deepEqual(s.$$('li[data-device] .name').map((el) => el.textContent).sort(), ['Büro-PC', 'Säge 1']);
+  assert.equal(s.$$('tr[data-connection]').length, 1);
+  s.taste('z', { ctrlKey: true });
+  assert.equal(s.$$('li[data-device]').length, 0, 'ein Schritt Rückgängig nimmt den ganzen Import zurück');
+});
+
+test('Import: unbekannte Spalten → Fehlermeldung, nichts geändert', async () => {
+  const a = attrappen();
+  const s = await ladeSeite({ vorher: a.vorher });
+  menue(s, 'import', 'csv');
+  await waehleBytes(s, a.log, new TextEncoder().encode('Spalte A;Spalte B\n1;2\n'), 'x.csv');
+  assert.match(s.$('#meldung').textContent, /Spalten nicht erkannt/);
+  assert.equal(s.$('.dialog'), null);
 });

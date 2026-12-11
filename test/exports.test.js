@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createProject, addDevice, addConnection } from '../src/core/model.js';
-import { SPALTEN, freigabeZeilen, toCsv } from '../src/core/exports.js';
+import { SPALTEN, DRUCK_SPALTEN, freigabeZeilen, druckZeilen, toCsv } from '../src/core/exports.js';
 
 function beispiel() {
   let p = createProject({ name: 'Testanlage' });
@@ -15,12 +15,14 @@ function beispiel() {
   return p;
 }
 
-test('SPALTEN in festgelegter Reihenfolge', () => {
-  assert.deepEqual(SPALTEN, ['Nr.', 'Quelle', 'Quell-IP', 'Quell-Zone', 'Ziel', 'Ziel-IP', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Zweck', 'Bemerkung']);
+test('SPALTEN (CSV) und DRUCK_SPALTEN in festgelegter Reihenfolge', () => {
+  assert.deepEqual(SPALTEN, ['Nr.', 'Quelle', 'Quell-Typ', 'Quell-IP', 'Quell-Subnetzmaske', 'Quell-Gateway', 'Quell-Zone',
+    'Ziel', 'Ziel-Typ', 'Ziel-IP', 'Ziel-Subnetzmaske', 'Ziel-Gateway', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Zweck', 'Bemerkung']);
+  assert.deepEqual(DRUCK_SPALTEN, ['Nr.', 'Quelle', 'Quell-IP', 'Quell-Zone', 'Ziel', 'Ziel-IP', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Zweck', 'Bemerkung']);
 });
 
-test('freigabeZeilen: eine Zeile je Verbindung, sortiert nach Quelle, Ziel, Port', () => {
-  const zeilen = freigabeZeilen(beispiel());
+test('druckZeilen: eine Zeile je Verbindung, sortiert nach Quelle, Ziel, Port', () => {
+  const zeilen = druckZeilen(beispiel());
   assert.deepEqual(zeilen, [
     ['1', 'Genubox', '192.0.2.5', 'Fernwartung', 'SPS', '192.0.2.20', 'Produktion', '102', 'TCP', 'S7', 'Fernwartung', ''],
     ['2', 'Genubox', '192.0.2.5', 'Fernwartung', 'SPS', '192.0.2.20', 'Produktion', '443', 'TCP', 'Webserver SPS', 'Fernwartung Web', ''],
@@ -32,7 +34,7 @@ test('Dienst fällt auf PORT_NAMEN zurück, wenn das Ziel den Port nicht kennt',
   let p = createProject();
   const a = addDevice(p, { name: 'A' }); const b = addDevice(a.project, { name: 'B' });
   p = addConnection(b.project, { von: a.id, nach: b.id, port: 3389 }).project;
-  assert.equal(freigabeZeilen(p)[0][9], 'RDP');
+  assert.equal(freigabeZeilen(p)[0][SPALTEN.indexOf('Dienst')], 'RDP');
 });
 
 test('toCsv beginnt mit BOM, trennt mit Semikolon, Zeilenende CRLF', () => {

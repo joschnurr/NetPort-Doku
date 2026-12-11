@@ -4,6 +4,7 @@ import { FORMAT_VERSION, createProject, normalizePort, normalizeProtokoll } from
 import { leseZweckFarben, mitZweckFarben } from './zwecke.js';
 import { normalisiereSymbol } from './symbole.js';
 import { leseAnordnung } from './anordnung.js';
+import { praefixAusEingabe, normalisiereGateway } from './netz.js';
 
 const KEIN_PROJEKT = 'Das ist keine gültige Netzplan-Datei.';
 const text = (v) => (v === undefined || v === null ? '' : String(v));
@@ -46,11 +47,25 @@ export function parseProject(eingabe) {
   const meta = { ...basis.meta };
   for (const k of Object.keys(meta)) if (daten.meta && k in daten.meta) meta[k] = text(daten.meta[k]);
 
+  // Maske und Gateway sind Zusatzfelder; Ungültiges fällt mit Hinweis weg.
+  let netzVerworfen = 0;
+  const maske = (v) => {
+    const r = praefixAusEingabe(v === null || v === undefined ? '' : String(v));
+    if (r.error) { netzVerworfen += 1; return null; }
+    return r.praefix;
+  };
+  const gateway = (v) => {
+    const r = normalisiereGateway(text(v));
+    if (r.error) { netzVerworfen += 1; return ''; }
+    return r.gateway;
+  };
   const devices = daten.devices.map((d) => ({
     id: d.id,
     name: text(d.name),
     typ: text(d.typ),
     ip: text(d.ip),
+    maske: maske(d.maske),
+    gateway: gateway(d.gateway),
     zone: text(d.zone),
     bemerkung: text(d.bemerkung),
     x: zahl(d.x, 40),
@@ -74,6 +89,7 @@ export function parseProject(eingabe) {
 
   const hinweise = [];
   if (verbindungenVerworfen) hinweise.push(`${verbindungenVerworfen} Verbindung(en) waren unvollständig oder zeigten auf fehlende Geräte und wurden weggelassen.`);
+  if (netzVerworfen) hinweise.push(`${netzVerworfen} ungültige Subnetzmaske(n) bzw. Gateway(s) wurde(n) weggelassen.`);
   if (portsVerworfen) hinweise.push(`${portsVerworfen} ungültige(r) Port-Eintrag/Einträge an Geräten wurde(n) weggelassen.`);
 
   // zweckFarben ist ein Zusatzfeld (gleiche formatVersion): ältere Dateien bekommen hier Farben.

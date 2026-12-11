@@ -1,4 +1,5 @@
 // Geometrie fürs Blatt – rein und ohne DOM, damit sie in Node testbar bleibt.
+import { ipMitPraefix } from './netz.js';
 
 export const GERAET_BREITE = 160;
 const ZEILE = 16;
@@ -7,11 +8,14 @@ const RAND = 10;
 // Ports kurz: „102, 443“, nur Nicht-TCP mit Protokoll („161/UDP“).
 export const portKurz = (ports) => (ports ?? []).map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ');
 
-// Textzeilen eines Geräts: Name, Typ, IP, Eingangsports (⇢), Ausgangsports (↗); leere entfallen.
+// Textzeilen eines Geräts: Name, Typ, IP (mit /Präfix), Gateway, Eingangsports (⇢), Ausgangsports (↗); leere entfallen.
 export function geraetZeilen(d) {
   const ein = d.ports?.length ? `⇢ ${portKurz(d.ports)}` : '';
   const aus = d.ausgangsports?.length ? `↗ ${portKurz(d.ausgangsports)}` : '';
-  return [d.name || '–', d.typ, d.ip, ein, aus].filter(Boolean);
+  // IP mit Präfix („192.168.1.10/24“), sofern die IP nicht schon eins trägt; Gateway eigene Zeile.
+  const ip = ipMitPraefix(d);
+  const gw = d.gateway ? `GW ${d.gateway}` : '';
+  return [d.name || '–', d.typ, ip, gw, ein, aus].filter(Boolean);
 }
 
 // Breite wächst mit dem längsten Text (ohne DOM geschätzt: Zeichen × mittlere Breite der

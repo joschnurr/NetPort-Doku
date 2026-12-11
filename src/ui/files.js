@@ -6,8 +6,9 @@ import { T } from './texte.js';
 import { createProject } from '../core/model.js';
 import { serializeProject, parseProject, dateiname } from '../core/io.js';
 import { parsePool, serializePool, STANDARD_POOL } from '../core/pool.js';
-import { SPALTEN, freigabeZeilen, toCsv } from '../core/exports.js';
-import { zeigeFehler, zeigeHinweis } from './dialogs.js';
+import { SPALTEN, freigabeZeilen, GERAETE_SPALTEN, geraeteZeilen, toCsv } from '../core/exports.js';
+import { importiereCsv } from '../core/csvimport.js';
+import { zeigeFehler, zeigeHinweis, zeigeBericht } from './dialogs.js';
 import { bildSvg } from './print.js';
 
 const anlagenName = (project) => dateiname(project).replace(/\.netzplan\.json$/, '');
@@ -162,6 +163,47 @@ export function poolSpeichern(store) {
 
 export function poolStandard(store) {
   if (window.confirm(T.poolStandardFrage)) store.setPool(STANDARD_POOL);
+}
+
+export function exportGeraeteCsv(store) {
+  const { project } = store.get();
+  herunterladen(`${anlagenName(project)}-Geraeteliste.csv`, new Blob([toCsv(GERAETE_SPALTEN, geraeteZeilen(project))], { type: 'text/csv;charset=utf-8' }));
+}
+
+export function vorlageCsv(art) {
+  const [name, spalten] = art === 'geraete' ? ['Vorlage-Geraeteliste.csv', GERAETE_SPALTEN] : ['Vorlage-Regel-Freigaben.csv', SPALTEN.slice(1)];
+  herunterladen(name, new Blob([toCsv(spalten, [])], { type: 'text/csv;charset=utf-8' }));
+}
+
+// Text einer CSV: UTF-8 (auch „CSV UTF-8“ aus Excel); ist das ungültig, Windows-1252 – so
+// speichert das deutsche Excel „CSV (Trennzeichen-getrennt)“.
+export function csvText(bytes) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
+export function importiere(store) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.csv,.txt,text/csv';
+  input.addEventListener('change', () => {
+    const datei = input.files?.[0];
+    if (!datei) return;
+    const leser = new FileReader();
+    leser.onload = () => {
+      const r = importiereCsv(store.get().project, csvText(new Uint8Array(leser.result)), store.get().pool);
+      if (r.error) return void zeigeFehler(r.error);
+      const { bericht } = r;
+      if (bericht.geraeteNeu || bericht.geraeteGeaendert || bericht.verbindungenNeu) store.apply(() => r.project);
+      zeigeBericht(T.dlgImport, bericht);
+    };
+    leser.onerror = () => zeigeFehler(T.dateiNichtLesbar);
+    leser.readAsArrayBuffer(datei);
+  });
+  input.click();
 }
 
 export function exportCsv(store) {

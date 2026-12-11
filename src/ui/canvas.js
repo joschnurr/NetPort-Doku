@@ -11,6 +11,7 @@ import { gruppenRahmen, belegteRechtecke, anordnungsWahl } from '../core/anordnu
 import { umgehePunkte, faechereAuf } from '../core/linienfuehrung.js';
 import { platziereBeschriftungen } from '../core/beschriftung.js';
 import { legeGeraetAn } from './pool-panel.js';
+import { dienstName } from '../core/pool.js';
 import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler } from './dialogs.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -25,7 +26,7 @@ export function mountCanvas(el, store) {
     <defs><marker id="pfeil" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path class="spitze" d="M0,0 L10,5 L0,10 z"/></marker></defs>
     <g class="welt"><g class="rahmen"></g><g class="kanten"></g><g class="geraete"></g><line class="vorschau" visibility="hidden" marker-end="url(#pfeil)"/></g></svg>
-    <div class="legende" hidden></div>`;
+    <div class="legende" hidden></div><div class="tipp" role="tooltip" hidden></div>`;
   const svg = el.querySelector('svg');
   const welt = svg.querySelector('.welt');
   const vorschau = svg.querySelector('.vorschau');
@@ -343,6 +344,31 @@ export function mountCanvas(el, store) {
     ansicht.y = (hoehe - (y1 - y0) * k) / 2 - y0 * k;
     setzeAnsicht();
   };
+
+  // Tooltip über einem Port am Pfeil: Port/Dienst, Zweck und vor allem die Bemerkung der
+  // Verbindung. Nur mit Maus/Stift (Finger haben kein „darüber“); weg bei Klick oder Zug.
+  const tipp = el.querySelector('.tipp');
+  const versteckeTipp = () => { tipp.hidden = true; };
+  svg.addEventListener('pointerover', (e) => {
+    const teil = e.pointerType === 'touch' ? null : e.target.closest?.('.teil[data-connection]');
+    if (!teil || verschoben) return;
+    const { project } = store.get();
+    const c = project.connections.find((x) => x.id === teil.dataset.connection);
+    if (!c) return versteckeTipp();
+    const von = project.devices.find((d) => d.id === c.von); const nach = project.devices.find((d) => d.id === c.nach);
+    const dienst = dienstName(nach?.ports ?? [], c.port, c.protokoll, von?.ausgangsports ?? []);
+    tipp.innerHTML = `<div class="kopf-zeile">${esc(`${c.port}/${c.protokoll}`)}${dienst ? ` · ${esc(dienst)}` : ''} <span class="richtung">${esc(von?.name ?? '?')} → ${esc(nach?.name ?? '?')}</span></div>
+      ${c.zweck ? `<div><span class="etikett">${T.zweck}:</span> ${esc(c.zweck)}</div>` : ''}
+      <div class="bemerkung${c.bemerkung ? '' : ' leer'}"><span class="etikett">${T.bemerkung}:</span> ${c.bemerkung ? esc(c.bemerkung) : T.keineBemerkung}</div>`;
+    tipp.hidden = false;
+    Object.assign(tipp.style, { left: `${e.clientX + 14}px`, top: `${e.clientY + 16}px` });
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (!tipp.hidden) Object.assign(tipp.style, { left: `${e.clientX + 14}px`, top: `${e.clientY + 16}px` });
+  });
+  svg.addEventListener('pointerout', (e) => { if (e.target.closest?.('.teil[data-connection]')) versteckeTipp(); });
+  svg.addEventListener('pointerdown', versteckeTipp);
+  svg.addEventListener('wheel', versteckeTipp, { passive: true });
 
   setzeAnsicht();
   store.subscribe(zeichne);
