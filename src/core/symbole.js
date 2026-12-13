@@ -16,6 +16,14 @@ export const SYMBOLE = {
   kamera: { name: 'Kamera', svg: '<rect x="2" y="7" width="14" height="10" rx="1"/><path d="m16 10 6-3v10l-6-3"/>' },
   sensor: { name: 'Sensor / E/A', svg: '<circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/>' },
   cloud: { name: 'Internet / extern', svg: '<path d="M7 19h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 4.7 4.7 0 0 0 7 19z"/>' },
+  roboter: { name: 'Industrieroboter', svg: '<path d="M4 21h8M6 21v-3h4v3M8 18v-5l5-4M13 9l4 3M17 12l2-2M17 12l1 3"/><circle cx="8" cy="13" r="1.5"/><circle cx="13" cy="9" r="1.5"/>' },
+  nas: { name: 'NAS / Speicher', svg: '<rect x="5" y="2" width="14" height="20" rx="1.5"/><path d="M8 6h8M8 10h8M8 14h8"/><path d="M9 18.5h.01M15 18.5h.01"/>' },
+  backup: { name: 'Backup', svg: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/><path d="M12 8v4l3 2"/>' },
+  usv: { name: 'USV', svg: '<rect x="5" y="3" width="14" height="18" rx="1"/><path d="m13 6-3 6h4l-3 6"/>' },
+  drucker: { name: 'Drucker', svg: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="1"/><path d="M7 14h10v7H7z"/>' },
+  wlan: { name: 'WLAN-Access-Point', svg: '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/>' },
+  leser: { name: 'Barcode-/RFID-Leser', svg: '<path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3"/><path d="M7 8v8M10 8v8M12.5 8v8M15 8v8M17 8v8"/>' },
+  antrieb: { name: 'Antrieb / Umrichter', svg: '<circle cx="12" cy="12" r="8"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3"/><path d="m9 15 3-6 3 6"/>' },
   sonstiges: { name: 'Sonstiges', svg: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9.5 9.5a2.5 2.5 0 1 1 2.5 2.5v1.5M12 17h.01"/>' },
 };
 
@@ -27,16 +35,26 @@ export const istSymbol = (s) => s === '' || Object.hasOwn(SYMBOLE, s) || istBild
 export const normalisiereSymbol = (s) => (istSymbol(s) ? s : '');
 
 // Für Typen ohne Symbol (AutoRules, alte Pools): anhand des Namens raten.
+// Reihenfolge zählt: die genaueren Begriffe zuerst („NAS Backup-Ziel“ ist ein NAS,
+// „Backup-Server“ ein Backup), die allgemeinen (Server, Maschine) danach.
 const RATEN = [
-  [/internet|extern|cloud|wan/i, 'cloud'],
+  [/\bnas\b|synology|qnap/i, 'nas'],
+  [/backup|sicherung/i, 'backup'],
+  [/roboter|robot|kuka|fanuc|\babb\b/i, 'roboter'],
+  [/\busv\b|\bups\b/i, 'usv'],
+  [/drucker|printer/i, 'drucker'],
+  [/wlan|wi-?fi|access ?point|\bap\b/i, 'wlan'],
+  [/barcode|rfid|scanner|leser|reader/i, 'leser'],
+  [/umrichter|\bfu\b|antrieb|\bdrive\b|servo/i, 'antrieb'],
+  [/internet|extern|cloud|\bwan\b/i, 'cloud'],
   [/firewall|fw\b/i, 'firewall'],
   [/router|gateway/i, 'router'],
   [/switch/i, 'switch'],
   [/genubox|vpn|fernwart|remote|ewon|tosibox/i, 'fernwartung'],
   [/cam|kamera/i, 'kamera'],
   [/datenbank|database|\bsql|\bdb\b|historian/i, 'datenbank'],
-  [/server|nas\b/i, 'server'],
-  [/maschine|machine|säge|saege|presse|roboter|robot|cnc|fräse|fraese|anlage/i, 'maschine'],
+  [/server/i, 'server'],
+  [/maschine|machine|säge|saege|presse|cnc|fräse|fraese|anlage/i, 'maschine'],
   [/terminal|panel|hmi|wall|touch|bedien/i, 'panel'],
   [/\b(i?pc|client|laptop|arbeitsplatz)\b/i, 'pc'],
   [/sensor|i\/o|e\/a|io-?link|pnoz/i, 'sensor'],
