@@ -67,7 +67,7 @@ test('Oberfläche: Anordnen-Menü ordnet an, Strg+Z stellt die vorige Anordnung 
   const lage = () => [...s.w.document.querySelectorAll('#blatt .geraet rect')].map((r) => `${r.getAttribute('x')},${r.getAttribute('y')}`).join(' ');
   const vorher = lage();
   s.klick(s.$('.kopf [data-aktion="anordnen"]'));
-  assert.equal(s.w.document.querySelectorAll('.menue [data-menue]').length, 13);
+  assert.equal(s.w.document.querySelectorAll('.menue [data-menue]').length, 14); // seit 0.7 mit „Darstellung“
   assert.ok(s.$('.menue [data-menue="gruppe-keine"]').classList.contains('aktiv'));
   s.klick(s.$('.menue [data-menue="fluss-ob"]'));
   assert.notEqual(lage(), vorher);
