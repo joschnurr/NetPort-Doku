@@ -91,10 +91,13 @@ export function createStore({ storage = standardStorage(), project, pool } = {})
       setzeProjekt(p);
     },
 
+    // Rückgabe gespeichert:false = Browserspeicher voll/gesperrt; der Pool gilt im Fenster
+    // trotzdem, die Oberfläche bittet dann, die Bibliothek als Datei zu sichern.
     setPool(neuerPool) {
       zustand = { ...zustand, pool: neuerPool };
-      sicher(() => storage?.setItem(KEY_POOL, serializePool(neuerPool)));
+      const gespeichert = sicher(() => { storage?.setItem(KEY_POOL, serializePool(neuerPool)); return true; }, false);
       melden();
+      return { gespeichert };
     },
 
     setAuswahl(auswahl) {
