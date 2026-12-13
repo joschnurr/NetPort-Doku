@@ -4,7 +4,7 @@ import { T, esc } from './texte.js';
 import { addDevice, freierName, removeDevice, updateDevice, dupliziereGeraet } from '../core/model.js';
 import { portsFuerTyp, ausgangsportsFuerTyp, symbolFuerTyp, entferneTyp, dupliziereTyp } from '../core/pool.js';
 import { symbolIcon } from '../core/symbole.js';
-import { bearbeiteGeraet, bearbeiteTyp } from './dialogs.js';
+import { bearbeiteGeraet, bearbeiteTyp, speicherePool } from './dialogs.js';
 
 export function legeGeraetAn(store, typName, pos) {
   let neueId;
@@ -55,9 +55,9 @@ export function mountPoolPanel(el, store) {
     const geraet = e.target.closest('[data-device]')?.dataset.device;
     if (aktion === 'typ-neu') bearbeiteTyp(store);
     else if (aktion === 'typ-bearbeiten') bearbeiteTyp(store, ziel.dataset.name);
-    else if (aktion === 'typ-duplizieren') store.setPool(dupliziereTyp(store.get().pool, ziel.dataset.name));
+    else if (aktion === 'typ-duplizieren') speicherePool(store, dupliziereTyp(store.get().pool, ziel.dataset.name));
     else if (aktion === 'typ-loeschen') {
-      if (window.confirm(T.typLoeschenFrage(ziel.dataset.name))) store.setPool(entferneTyp(store.get().pool, ziel.dataset.name));
+      if (window.confirm(T.typLoeschenFrage(ziel.dataset.name))) speicherePool(store, entferneTyp(store.get().pool, ziel.dataset.name));
     } else if (aktion === 'bearbeiten' && geraet) bearbeiteGeraet(store, geraet);
     else if (aktion === 'duplizieren' && geraet) {
       let neu;

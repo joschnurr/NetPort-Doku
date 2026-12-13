@@ -27,8 +27,27 @@ test('rateSymbol erkennt typische Namen', () => {
   assert.equal(rateSymbol('SQL-Server'), 'datenbank');
   assert.equal(rateSymbol('Datenbank'), 'datenbank');
   assert.equal(rateSymbol('Säge Halle 2'), 'maschine');
-  assert.equal(rateSymbol('Roboterzelle'), 'maschine');
+  assert.equal(rateSymbol('Roboterzelle'), 'roboter'); // seit 0.7 eigenes Symbol (vorher Maschine)
   assert.ok(SYMBOLE.maschine && SYMBOLE.datenbank);
+});
+
+const NEUE = ['roboter', 'nas', 'backup', 'usv', 'drucker', 'wlan', 'leser', 'antrieb'];
+
+test('neue Symbole vorhanden und gültig', () => {
+  for (const k of NEUE) {
+    assert.ok(SYMBOLE[k]?.name, k);
+    assert.ok(istSymbol(k), k);
+    assert.match(symbolSvg(k, 0, 0, 24), /<svg/, k);
+  }
+});
+
+test('rateSymbol erkennt die neuen Begriffe', () => {
+  const erwartet = {
+    'NAS Backup-Ziel': 'nas', 'Synology NAS': 'nas', Industrieroboter: 'roboter', 'KUKA Robot': 'roboter',
+    'Backup-Server': 'backup', USV: 'usv', Drucker: 'drucker', 'WLAN AP': 'wlan', 'RFID-Leser': 'leser',
+    Frequenzumrichter: 'antrieb', Server: 'server', 'Säge Halle 2': 'maschine',
+  };
+  for (const [name, symbol] of Object.entries(erwartet)) assert.equal(rateSymbol(name), symbol, name);
 });
 
 test('symbolSvg: eingebaut als <svg>, Bild als <image>, sonst leer', () => {

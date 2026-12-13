@@ -108,21 +108,21 @@ test('AutoRules-Datei als Projekt öffnen → Meldung „Gerätepool“, Stand u
   assert.equal(s.$$('li[data-device]').length, 2);
 });
 
-test('AutoRules als Pool laden → Typen erscheinen; Pool speichern lädt herunter', async () => {
+test('AutoRules als Bibliothek laden (ersetzen) → Typen erscheinen; Bibliothek speichern lädt herunter', async () => {
   const a = attrappen();
   const s = await ladeSeite({ vorher: a.vorher });
-  menue(s, 'pool', 'laden');
+  menue(s, 'bibliothek', 'ersetzen');
   await waehleDatei(s, a.log, '﻿[{"Name":"Testpanel","Ports":[102,5900]}]');
   assert.deepEqual(s.$$('[data-typ]').map((b) => b.dataset.typ), ['Testpanel']);
-  menue(s, 'pool', 'speichern');
+  menue(s, 'bibliothek', 'speichern');
   assert.match(a.log.downloads[0].name, /\.json$/);
   assert.match(await lies(s.w, a.log.downloads[0].blob), /Testpanel/);
 });
 
-test('Projektdatei als Pool laden → Meldung, Pool unverändert', async () => {
+test('Projektdatei als Bibliothek laden → Meldung, Bibliothek unverändert', async () => {
   const a = attrappen();
   const s = await ladeSeite({ vorher: a.vorher });
-  menue(s, 'pool', 'laden');
+  menue(s, 'bibliothek', 'ersetzen');
   await waehleDatei(s, a.log, '{"formatVersion":1,"meta":{},"devices":[],"connections":[]}');
   assert.match(s.$('#meldung').textContent, /Gerätepool/);
   assert.equal(s.$$('[data-typ]').length, 18);
@@ -130,7 +130,7 @@ test('Projektdatei als Pool laden → Meldung, Pool unverändert', async () => {
 
 test('CSV-Regel-Freigabeliste: Dateiname, BOM, Semikolon im Zweck gequotet', async () => {
   const { s, log } = await beispiel();
-  menue(s, 'ausgabe', 'csv');
+  menue(s, 'export', 'csv');
   assert.equal(log.downloads[0].name, 'Säge_Halle 2-Regel-Freigaben.csv');
   const text = await lies(s.w, log.downloads[0].blob);
   assert.ok(text.includes('Nr.;Quelle;'));
@@ -140,7 +140,7 @@ test('CSV-Regel-Freigabeliste: Dateiname, BOM, Semikolon im Zweck gequotet', asy
 
 test('Druckansicht Übersicht: Kopfzeile + Bild ohne Auswahlmarkierung, dann print()', async () => {
   const { s, log } = await beispiel();
-  menue(s, 'ausgabe', 'uebersicht');
+  menue(s, 'export', 'uebersicht');
   const druck = s.$('#druck');
   assert.match(druck.querySelector('.druckkopf').textContent, /Säge\/Halle 2.*Erstellt mit NetPort Doku/s);
   const svg = druck.querySelector('svg');
@@ -151,12 +151,38 @@ test('Druckansicht Übersicht: Kopfzeile + Bild ohne Auswahlmarkierung, dann pri
   assert.equal(log.drucke, 1);
 });
 
+test('Darstellung kräftig: Blatt, Pfeilspitzen und Druckbild übernehmen die Strichstärken, Strg+Z nimmt sie zurück', async () => {
+  const { s } = await beispiel();
+  const blatt = s.$('#blatt svg');
+  const breiten = (el) => [el.style.getPropertyValue('--rahmen-breite'), el.style.getPropertyValue('--linien-breite')];
+  assert.deepEqual(breiten(blatt), ['1.2', '1.6']);
+
+  s.klick(s.$('.kopf [data-aktion="anordnen"]'));
+  s.klick(s.$('.menue [data-menue="darstellung"]'));
+  const dlg = s.$('.dialog');
+  s.setze(dlg.querySelector('[name="rahmen"]'), 'kraeftig');
+  s.setze(dlg.querySelector('[name="linie"]'), 'kraeftig');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.deepEqual(breiten(blatt), ['2.2', '2.6']);
+  // Spitze 12.8·√(2.6/1.6) ≈ 16.3 px, in Einheiten der Linienstärke 2.6
+  const marker = blatt.querySelector('marker');
+  assert.ok(Math.abs(Number(marker.getAttribute('markerWidth')) - 16.3 / 2.6) < 0.05, marker.getAttribute('markerWidth'));
+
+  menue(s, 'export', 'uebersicht');
+  const bild = s.$('#druck svg');
+  assert.deepEqual(breiten(bild), ['2.2', '2.6']);
+  assert.match(bild.querySelector('style').textContent, /var\(--rahmen-breite[\s\S]*var\(--linien-breite/);
+
+  s.taste('z', { ctrlKey: true });
+  assert.deepEqual(breiten(blatt), ['1.2', '1.6']);
+});
+
 test('Druckansicht Freigabe nur Tabelle, Doku beides', async () => {
   const { s } = await beispiel();
-  menue(s, 'ausgabe', 'freigabe');
+  menue(s, 'export', 'freigabe');
   assert.equal(s.$('#druck svg'), null);
   assert.equal(s.$$('#druck tbody tr').length, 1);
-  menue(s, 'ausgabe', 'doku');
+  menue(s, 'export', 'doku');
   assert.equal(s.$$('#druck').length, 1);
   assert.ok(s.$('#druck svg'));
   assert.equal(s.$$('#druck tbody tr').length, 1);
@@ -190,7 +216,7 @@ test('Ohne Notfallkopie keine Frage beim Start', async () => {
 
 test('Druckansicht: Grafik hat eigene IDs, jeder Pfeil findet seine Pfeilspitze in der Kopie', async () => {
   const { s } = await beispiel();
-  menue(s, 'ausgabe', 'doku');
+  menue(s, 'export', 'doku');
   const druck = s.$('#druck svg');
   const strich = druck.querySelector('.kante .strich');
   const ziel = strich.getAttribute('marker-end').match(/url\(#(.+)\)/)[1];
@@ -202,9 +228,9 @@ test('Druckansicht: Grafik hat eigene IDs, jeder Pfeil findet seine Pfeilspitze 
 
 test('Texte: Regel-Freigaben statt Firewall-Freigaben', async () => {
   const { s } = await beispiel();
-  menue(s, 'ausgabe', 'freigabe');
+  menue(s, 'export', 'freigabe');
   assert.equal(s.$('#druck h2').textContent, 'Regel-Freigaben');
-  s.klick(s.$('.kopf [data-aktion="ausgabe"]'));
+  s.klick(s.$('.kopf [data-aktion="export"]'));
   assert.match(s.$('.menue [data-menue="csv"]').textContent, /Regel-Freigabeliste/);
   assert.ok(!s.w.document.body.innerHTML.includes('Firewall-Freigaben'));
 });
@@ -322,7 +348,7 @@ test('Druck: Titel = Projektname (PDF-Name), Seitenrand-Zeilen in der Tabelle, S
   let titelBeimDruck = '';
   const s = await ladeSeite({ vorher: (w) => { a.vorher(w); w.print = () => { titelBeimDruck = w.document.title; }; } });
   s.setze(s.$('[data-meta="name"]'), 'Säge Halle 2');
-  menue(s, 'ausgabe', 'doku');
+  menue(s, 'export', 'doku');
   assert.equal(titelBeimDruck, 'Säge Halle 2');
   assert.equal(s.$$('#druck thead tr.seitenrand').length, 1);
   assert.equal(s.$$('#druck tfoot tr.seitenrand').length, 1);
@@ -342,7 +368,7 @@ test('Kopfzeile zeigt die Version kurz (v0.5), Details im Tooltip', async () => 
 test('Ausgabe: Geräteliste als CSV mit allen Geräten', async () => {
   const { s, log } = await beispiel();
   s.klick(s.$('[data-typ="Webcam"]'));
-  menue(s, 'ausgabe', 'geraete-csv');
+  menue(s, 'export', 'geraete-csv');
   assert.equal(log.downloads[0].name, 'Säge_Halle 2-Geraeteliste.csv');
   const text = await lies(s.w, log.downloads[0].blob);
   assert.ok(text.includes('Name;Typ;IP;Subnetzmaske;Gateway;Zone;Eingangsports;Ausgangsports;Bemerkung'));
@@ -394,4 +420,89 @@ test('Import: unbekannte Spalten → Fehlermeldung, nichts geändert', async () 
   await waehleBytes(s, a.log, new TextEncoder().encode('Spalte A;Spalte B\n1;2\n'), 'x.csv');
   assert.match(s.$('#meldung').textContent, /Spalten nicht erkannt/);
   assert.equal(s.$('.dialog'), null);
+});
+
+const BILD_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>';
+const BILD_URL = `data:image/svg+xml;base64,${Buffer.from(BILD_SVG).toString('base64')}`;
+
+test('Bibliothek: Menü mit Speichern, Hinzuladen, Ersetzen, Bildern und Standard', async () => {
+  const s = await ladeSeite();
+  s.klick(s.$('.kopf [data-aktion="bibliothek"]'));
+  assert.equal(s.$('.kopf [data-aktion="bibliothek"]').textContent, 'Bibliothek');
+  assert.deepEqual(s.$$('.menue [data-menue]').map((b) => b.dataset.menue),
+    ['speichern', 'hinzuladen', 'ersetzen', 'bilder-anlage', 'bilder-verwalten', 'standard']);
+});
+
+test('Bibliothek hinzuladen: Datei eines Kollegen wird zusammengeführt und gemeldet', async () => {
+  const a = attrappen();
+  const s = await ladeSeite({ vorher: a.vorher });
+  const kollege = JSON.stringify({ formatVersion: 1, typen: [{ name: 'Fremdtyp', symbol: 'nas', ports: [{ port: 445 }] }], bilder: [{ name: 'Logo', bild: BILD_URL }] });
+  menue(s, 'bibliothek', 'hinzuladen');
+  await waehleDatei(s, a.log, kollege);
+  assert.match(s.$('#meldung').textContent, /1 Gerätetyp.*1 Bild/);
+  assert.ok(s.$('[data-typ="Fremdtyp"]'));
+  assert.equal(s.$$('[data-typ]').length, 19, 'die 18 eigenen bleiben');
+  menue(s, 'bibliothek', 'speichern');
+  const d = a.log.downloads.at(-1);
+  assert.equal(d.name, 'Bibliothek.netport-bibliothek.json');
+  assert.deepEqual(JSON.parse(await lies(s.w, d.blob)).bilder, [{ name: 'Logo', bild: BILD_URL }]);
+});
+
+test('Hochgeladenes Bild steht in der Symbolauswahl jedes weiteren Geräts', async () => {
+  const s = await ladeSeite();
+  s.klick(s.$('[data-typ="Server"]'));
+  s.klick(s.$('[data-typ="SPS"]'));
+  const dialogVon = (i) => { s.$$('li[data-device]')[i].dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true })); return s.$('.dialog'); };
+  let dlg = dialogVon(0);
+  const input = dlg.querySelector('.bild-laden input');
+  Object.defineProperty(input, 'files', { value: [new s.w.File([BILD_SVG], 'firmenlogo.svg', { type: 'image/svg+xml' })], configurable: true });
+  input.dispatchEvent(new s.w.Event('change', { bubbles: true }));
+  for (let i = 0; i < 100 && !dlg.querySelector('[name="symbol"][value^="data:"]'); i += 1) await warte(10);
+  s.klick(dlg.querySelector('[data-aktion="abbrechen"]'));
+  dlg = dialogVon(1);
+  const option = dlg.querySelector(`[name="symbol"][value="${BILD_URL}"]`);
+  assert.ok(option, 'Bild aus der Bibliothek angeboten');
+  assert.equal(option.closest('label').title, 'firmenlogo');
+});
+
+test('Bilder aus dieser Anlage übernehmen und verwalten (umbenennen, löschen)', async () => {
+  const a = attrappen();
+  const s = await ladeSeite({ vorher: a.vorher });
+  const anlage = { formatVersion: 1, meta: { name: 'Tor' }, connections: [],
+    devices: [{ id: 'd-1', name: 'Kamera Tor', typ: '', ip: '', zone: '', bemerkung: '', x: 40, y: 40, ports: [], symbol: BILD_URL }] };
+  s.klick(s.$('.kopf [data-aktion="oeffnen"]'));
+  await waehleDatei(s, a.log, JSON.stringify(anlage));
+  menue(s, 'bibliothek', 'bilder-anlage');
+  assert.match(s.$('#meldung').textContent, /1 Bild/);
+  menue(s, 'bibliothek', 'bilder-verwalten');
+  let dlg = s.$('.dialog');
+  assert.equal(dlg.querySelectorAll('[data-bild]').length, 1);
+  s.setze(dlg.querySelector('[data-bild] [name="bildname"]'), 'Torkamera');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  menue(s, 'bibliothek', 'bilder-verwalten');
+  dlg = s.$('.dialog');
+  assert.equal(dlg.querySelector('[data-bild] [name="bildname"]').value, 'Torkamera');
+  s.klick(dlg.querySelector('[data-bild] [data-aktion="bild-weg"]'));
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  menue(s, 'bibliothek', 'bilder-verwalten');
+  assert.equal(s.$('.dialog [data-bild]'), null);
+  assert.match(s.$('#blatt .geraet image.symbol-bild').getAttribute('href'), /^data:image\/svg/, 'Gerät behält sein Bild');
+});
+
+test('Voller Browserspeicher: Meldung, die Bibliothek bleibt im Fenster', async () => {
+  const a = attrappen();
+  const s = await ladeSeite({ vorher: (w) => { a.vorher(w); w.Storage.prototype.setItem = function () { throw new Error('QuotaExceededError'); }; } });
+  menue(s, 'bibliothek', 'hinzuladen');
+  await waehleDatei(s, a.log, JSON.stringify({ formatVersion: 1, typen: [{ name: 'Fremdtyp', ports: [] }] }));
+  assert.match(s.$('#meldung').textContent, /Browserspeicher/);
+  assert.ok(s.$('[data-typ="Fremdtyp"]'));
+});
+
+test('Menü heißt „Export“ und enthält CSV, PNG und die Druckansichten', async () => {
+  const s = await ladeSeite();
+  const knopf = s.$('.kopf [data-aktion="export"]');
+  assert.equal(knopf.textContent, 'Export');
+  s.klick(knopf);
+  assert.deepEqual(s.$$('.menue [data-menue]').map((b) => b.dataset.menue), ['csv', 'geraete-csv', 'png', 'uebersicht', 'freigabe', 'doku']);
+  assert.equal(s.$('.kopf [data-aktion="ausgabe"]'), null);
 });

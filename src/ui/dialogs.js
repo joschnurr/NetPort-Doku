@@ -2,11 +2,13 @@
 // Fehler aus Modell/Pool erscheinen im Dialog, damit keine Eingabe verloren geht.
 import { T, esc } from './texte.js';
 import { PROTOKOLLE, updateDevice, updateConnection, addConnection, zonenListe } from '../core/model.js';
-import { normalisierePorts, setzeTyp, portVorschlaege } from '../core/pool.js';
+import { normalisierePorts, setzeTyp, portVorschlaege, bildHinzufuegen, bildUmbenennen, bildEntfernen } from '../core/pool.js';
+import { symbolIcon } from '../core/symbole.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
 import { anordnungsWahl, gruppen, waehleAnordnung, ABSTAENDE } from '../core/anordnung.js';
 import { praefixAusEingabe, normalisiereGateway, maskeText, netzInfo } from '../core/netz.js';
 import { symbolWahl, leseSymbol, verdrahteSymbolWahl } from './symbolwahl.js';
+import { darstellungsWahl, setzeDarstellung } from '../core/darstellung.js';
 
 let meldungsTimer;
 export function zeigeFehler(text, art = 'fehler') {
@@ -20,6 +22,17 @@ export function zeigeFehler(text, art = 'fehler') {
 }
 
 export const zeigeHinweis = (text) => zeigeFehler(text, 'hinweis');
+
+// Bibliothek setzen und das Ergebnis melden: erfolg als Hinweis – oder, wenn der Browserspeicher
+// voll ist, zusammen mit der Bitte, die Bibliothek als Datei zu sichern (als Fehler).
+export function speicherePool(store, pool, erfolg = '') {
+  const { gespeichert } = store.setPool(pool);
+  if (!gespeichert) zeigeFehler(`${erfolg} ${T.bibliothekZuGross}`.trim());
+  else if (erfolg) zeigeHinweis(erfolg);
+  return gespeichert;
+}
+
+const nimmInBibliothek = (store) => (name, bild) => speicherePool(store, bildHinzufuegen(store.get().pool, { name, bild }));
 
 const protokollAuswahl = (wert) => `<select name="protokoll">${PROTOKOLLE.map((p) => `<option${p === wert ? ' selected' : ''}>${p}</option>`).join('')}</select>`;
 
@@ -69,7 +82,6 @@ function oeffne(titel, inhalt, beiOk, extraKnoepfe = '') {
   });
   dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') schliessen(); e.stopPropagation(); });
   document.body.append(hinter);
-  verdrahteSymbolWahl(dlg);
   dlg.querySelector('input, select')?.focus();
   return dlg;
 }
@@ -117,7 +129,7 @@ export function bearbeiteGeraet(store, id) {
   const typen = store.get().pool.typen.map((t) => `<option value="${esc(t.name)}">`).join('');
   const dlg = oeffne(T.dlgGeraet, `<div class="felder">${feld('name', T.name, d.name)}${feld('typ', T.typ, d.typ, 'list="dlg-typen"')}<datalist id="dlg-typen">${typen}</datalist>
     ${feld('ip', T.ip, d.ip)}${feld('maske', T.maske, maskeText(d.maske), `placeholder="${T.maskeHinweis}"`)}${feld('gateway', T.gateway, d.gateway, 'placeholder="192.168.1.1"')}
-    <p class="netzinfo" aria-live="polite"></p>${zoneFeld(store.get().project, d.zone)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol)}${portListe(d.ports)}${portListe(d.ausgangsports, 'aus')}`, (dlg) => {
+    <p class="netzinfo" aria-live="polite"></p>${zoneFeld(store.get().project, d.zone)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol, store.get().pool.bilder)}${portListe(d.ports)}${portListe(d.ausgangsports, 'aus')}`, (dlg) => {
     const ports = lesePorts(dlg);
     if (ports.error) return ports;
     const aus = lesePorts(dlg, 'aus');
@@ -131,6 +143,7 @@ export function bearbeiteGeraet(store, id) {
     }));
   }, `<button type="button" data-aktion="als-typ" title="${T.alsTypTitel}">${T.alsTyp}</button>`);
   verdrahteNetzinfo(dlg);
+  verdrahteSymbolWahl(dlg, nimmInBibliothek(store));
   dlg.querySelector('[data-aktion="als-typ"]').addEventListener('click', () => {
     const r = alsTypSpeichern(store, dlg);
     dlg.querySelector('.fehler').textContent = r?.error ?? '';
@@ -150,7 +163,7 @@ function alsTypSpeichern(store, dlg) {
   if (vorhanden && !window.confirm(T.typUeberschreibenFrage(name))) return undefined;
   const neu = setzeTyp(pool, { name, ports: ports.ports, ausgangsports: aus.ports, symbol: leseSymbol(dlg) }, vorhanden ? name : undefined);
   if (neu.error) return neu;
-  store.setPool(neu);
+  speicherePool(store, neu);
   if (!wert(dlg, 'typ')) dlg.querySelector('[name="typ"]').value = name;
   zeigeHinweis(T.alsTypGespeichert(name));
   return undefined;
@@ -172,16 +185,17 @@ export function bearbeiteVerbindung(store, id) {
 export function bearbeiteTyp(store, name) {
   const t = name === undefined ? { name: '', ports: [], ausgangsports: [], symbol: '' } : store.get().pool.typen.find((x) => x.name === name);
   if (!t) return;
-  oeffne(name === undefined ? T.dlgTypNeu : T.dlgTyp, `<div class="felder">${feld('name', T.name, t.name)}</div>${symbolWahl(t.symbol)}${portListe(t.ports)}${portListe(t.ausgangsports, 'aus')}`, (dlg) => {
+  const dlg = oeffne(name === undefined ? T.dlgTypNeu : T.dlgTyp, `<div class="felder">${feld('name', T.name, t.name)}</div>${symbolWahl(t.symbol, store.get().pool.bilder)}${portListe(t.ports)}${portListe(t.ausgangsports, 'aus')}`, (dlg) => {
     const ports = lesePorts(dlg);
     if (ports.error) return ports;
     const aus = lesePorts(dlg, 'aus');
     if (aus.error) return aus;
     const neu = setzeTyp(store.get().pool, { name: wert(dlg, 'name'), ports: ports.ports, ausgangsports: aus.ports, symbol: leseSymbol(dlg) }, name);
     if (neu.error) return neu;
-    store.setPool(neu);
+    speicherePool(store, neu);
     return undefined;
   });
+  verdrahteSymbolWahl(dlg, nimmInBibliothek(store));
 }
 
 // Nach dem Ziehen von Gerät zu Gerät: Eingangsports des Ziels und Ausgangsports der Quelle
@@ -252,5 +266,44 @@ export function bearbeiteReihenfolge(store, danach) {
     if (knopf.dataset.schiebe === '-1') li.previousElementSibling?.before(li);
     else li.nextElementSibling?.after(li);
     knopf.focus();
+  });
+}
+
+// Strichstärken der Anlage: Geräterahmen und Verbindungslinien je dünn/normal/kräftig.
+// Ein Schritt für Strg+Z; gilt auch für PNG und Druck (CSS-Variablen am Blatt).
+export function bearbeiteDarstellung(store) {
+  const wahl = darstellungsWahl(store.get().project);
+  const stufen = [['duenn', T.stufeDuenn], ['normal', T.stufeNormal], ['kraeftig', T.stufeKraeftig]];
+  const auswahl = (name, titel) => `<label>${titel}<select name="${name}">${stufen
+    .map(([k, l]) => `<option value="${k}"${wahl[name] === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  oeffne(T.dlgDarstellung, `<div class="felder">${auswahl('rahmen', T.rahmenStaerke)}${auswahl('linie', T.linienStaerke)}</div>
+    <p class="leer">${T.darstellungHinweis}</p>`, (d) => {
+    store.apply((p) => setzeDarstellung(p, { rahmen: wert(d, 'rahmen'), linie: wert(d, 'linie') }));
+    return undefined;
+  });
+}
+
+// Eigene Bilder der Bibliothek umbenennen und löschen. Gelöschte Bilder bleiben an Geräten und
+// Typen, die sie schon nutzen – das Bild steht in ihnen selbst.
+export function verwalteBilder(store) {
+  const { bilder } = store.get().pool;
+  const zeile = (b) => `<li data-bild="${esc(b.name)}">${symbolIcon(b.bild, 22)}
+    <input name="bildname" value="${esc(b.name)}" aria-label="${T.bildName}">
+    <button type="button" data-aktion="bild-weg" title="${T.bildLoeschen}">×</button></li>`;
+  const dlg = oeffne(T.dlgBilder, bilder.length ? `<ul class="bilderliste">${bilder.map(zeile).join('')}</ul>` : `<p class="leer">${T.keineBilder}</p>`, (d) => {
+    const bleiben = new Map([...d.querySelectorAll('[data-bild]')].map((li) => [li.dataset.bild, li.querySelector('[name="bildname"]').value]));
+    let pool = store.get().pool;
+    for (const b of bilder) if (!bleiben.has(b.name)) pool = bildEntfernen(pool, b.name);
+    for (const [alt, neu] of bleiben) {
+      if (alt === neu.trim()) continue;
+      const r = bildUmbenennen(pool, alt, neu);
+      if (r.error) return r;
+      pool = r;
+    }
+    if (pool !== store.get().pool) speicherePool(store, pool);
+    return undefined;
+  });
+  dlg.addEventListener('click', (e) => {
+    if (e.target.closest('[data-aktion="bild-weg"]')) e.target.closest('li').remove();
   });
 }

@@ -45,8 +45,9 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: v
 .leer { color: var(--text-2); font-size: 12px; }
 #blatt { grid-area: blatt; position: relative; overflow: hidden; }
 svg.blatt { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; /* Gesten macht das Blatt selbst */ background-image: radial-gradient(var(--punkte) 1px, transparent 1px); background-size: 20px 20px; }
-.geraet rect { fill: var(--flaeche); stroke: var(--geraet-rand); stroke-width: 1.2; cursor: move; }
-.geraet.ausgewaehlt rect { stroke: var(--akzent); stroke-width: 2.5; }
+.geraet rect { fill: var(--flaeche); stroke: var(--geraet-rand); stroke-width: var(--rahmen-breite, 1.2); cursor: move; }
+/* Auswahl immer etwas kräftiger als die gewählte Stufe (Darstellung). */
+.geraet.ausgewaehlt rect { stroke: var(--akzent); stroke-width: calc(var(--rahmen-breite, 1.2) * 1px + 1.2px); }
 .geraet text { font-size: 12px; fill: var(--text-2); pointer-events: none; }
 .geraet text.name { font-size: 13px; font-weight: 600; fill: var(--text); }
 .geraet .symbol, .icon .symbol { stroke: var(--text-2); pointer-events: none; }
@@ -54,11 +55,11 @@ svg.blatt { width: 100%; height: 100%; display: block; cursor: grab; touch-actio
 .icon { vertical-align: -4px; flex: none; }
 .geraet circle { fill: var(--flaeche); stroke: var(--akzent); stroke-width: 1.5; cursor: crosshair; }
 .geraet circle:hover { fill: var(--akzent); }
-.kante .strich { stroke: var(--farbe, var(--linie)); stroke-width: 1.6; fill: none; stroke-linejoin: round; }
+.kante .strich { stroke: var(--farbe, var(--linie)); stroke-width: var(--linien-breite, 1.6); fill: none; stroke-linejoin: round; }
 .gruppe-rahmen { pointer-events: none; }
 .gruppe-rahmen rect { fill: var(--farbe, var(--text-2)); fill-opacity: .05; stroke: var(--farbe, var(--text-2)); stroke-width: 1.2; stroke-dasharray: 6 4; }
 .gruppe-rahmen text { font-size: 12px; font-weight: 600; fill: var(--farbe, var(--text-2)); }
-.vorschau { stroke: var(--linie); stroke-width: 1.6; }
+.vorschau { stroke: var(--linie); stroke-width: var(--linien-breite, 1.6); }
 .spitze { fill: var(--linie); }
 .vorschau { stroke-dasharray: 4 3; pointer-events: none; }
 .kante .treffer { stroke: transparent; stroke-width: 12; fill: none; cursor: pointer; }
@@ -74,7 +75,7 @@ svg.blatt { width: 100%; height: 100%; display: block; cursor: grab; touch-actio
 .tipp .etikett { color: var(--text-2); }
 .tipp .bemerkung.leer { color: var(--text-2); font-style: italic; }
 .kante .label .teil.ausgewaehlt { fill: var(--akzent); font-weight: 700; }
-.kante.ausgewaehlt .strich { stroke: var(--akzent); stroke-width: 2.5; }
+.kante.ausgewaehlt .strich { stroke: var(--akzent); stroke-width: calc(var(--linien-breite, 1.6) * 1px + 1.2px); }
 .kante.ausgewaehlt .label-hg { stroke: var(--akzent); }
 .dialog .haken { flex-direction: row; gap: 6px; align-items: center; font-size: 13px; color: var(--text); }
 #tabelle { grid-area: tabelle; overflow: auto; padding: 0 12px 12px; background: var(--flaeche); border-top: 1px solid var(--rand); }
@@ -153,3 +154,8 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
   .freigabe thead { display: table-header-group; }
   .freigabe tr { break-inside: avoid; }
 }
+
+/* Bibliothek → Bilder verwalten */
+.bilderliste { list-style: none; margin: 0 0 8px; padding: 0; max-height: 50vh; overflow: auto; }
+.bilderliste li { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.bilderliste input { flex: 1; }

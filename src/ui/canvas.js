@@ -10,6 +10,7 @@ import { geraetRechteck, geraetLayout, gruppiereVerbindungen, kantenPunkte, ecki
 import { gruppenRahmen, belegteRechtecke, anordnungsWahl } from '../core/anordnung.js';
 import { umgehePunkte, faechereAuf } from '../core/linienfuehrung.js';
 import { platziereBeschriftungen } from '../core/beschriftung.js';
+import { darstellungsWerte } from '../core/darstellung.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { dienstName } from '../core/pool.js';
 import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler } from './dialogs.js';
@@ -47,6 +48,13 @@ export function mountCanvas(el, store) {
 
   const zeichne = () => {
     const { project, auswahl } = store.get();
+    // Strichstärken als CSS-Variablen am SVG – der Klon für PNG/Druck nimmt sie mit. Die Größe
+    // der Pfeilspitzen zählt in Einheiten der Linienstärke (markerUnits strokeWidth).
+    const dw = darstellungsWerte(project);
+    svg.style.setProperty('--rahmen-breite', String(dw.rahmen));
+    svg.style.setProperty('--linien-breite', String(dw.linie));
+    const spitzeGroesse = String(Math.round((dw.spitze / dw.linie) * 100) / 100);
+    for (const a of ['markerWidth', 'markerHeight']) svg.querySelector('#pfeil').setAttribute(a, spitzeGroesse);
     const devices = project.devices.map(mitZug);
     const rechtecke = new Map(devices.map((d) => [d.id, geraetRechteck(d)]));
     const gruppen = gruppiereVerbindungen(project);
@@ -109,7 +117,7 @@ export function mountCanvas(el, store) {
         <rect class="label-hg" x="${k.lx - breite / 2}" y="${k.ly - 9}" width="${breite}" height="18" rx="3"/>
         <text class="label" x="${k.lx}" y="${k.ly + 4}" text-anchor="middle">${teile}${esc(g.suffix)}</text></g>`;
     }).join('');
-    svg.querySelector('.kanten').innerHTML = `<defs>${[...spitzen].map((f) => `<marker id="${spitzeId(f)}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    svg.querySelector('.kanten').innerHTML = `<defs>${[...spitzen].map((f) => `<marker id="${spitzeId(f)}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="${spitzeGroesse}" markerHeight="${spitzeGroesse}" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="${f}"/></marker>`).join('')}</defs>${kanten}`;
     zeigeLegende(project);
     // Gruppenrahmen hinter Pfeilen und Geräten; folgen auch einem Gerät, das gerade gezogen wird.

@@ -4,6 +4,7 @@ import { FORMAT_VERSION, createProject, normalizePort, normalizeProtokoll } from
 import { leseZweckFarben, mitZweckFarben } from './zwecke.js';
 import { normalisiereSymbol } from './symbole.js';
 import { leseAnordnung } from './anordnung.js';
+import { leseDarstellung } from './darstellung.js';
 import { praefixAusEingabe, normalisiereGateway } from './netz.js';
 
 const KEIN_PROJEKT = 'Das ist keine gültige NetPort-Doku-Datei.';
@@ -97,6 +98,9 @@ export function parseProject(eingabe) {
   // anordnung (Gruppierung und Reihenfolge der Gruppen) ist ebenfalls ein Zusatzfeld.
   const anordnung = leseAnordnung(daten.anordnung);
   if (anordnung) project.anordnung = anordnung;
+  // darstellung (Strichstärken, seit 0.7) ebenso.
+  const darstellung = leseDarstellung(daten.darstellung);
+  if (darstellung) project.darstellung = darstellung;
   return hinweise.length ? { project, warnung: hinweise.join(' ') } : { project };
 }
 
