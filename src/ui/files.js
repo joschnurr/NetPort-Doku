@@ -5,10 +5,10 @@
 import { T } from './texte.js';
 import { createProject } from '../core/model.js';
 import { serializeProject, parseProject, dateiname } from '../core/io.js';
-import { parsePool, serializePool, STANDARD_POOL } from '../core/pool.js';
+import { parsePool, serializePool, fuehreZusammen, bilderAusProjekt, standardTypenBehalteBilder } from '../core/pool.js';
 import { SPALTEN, freigabeZeilen, GERAETE_SPALTEN, geraeteZeilen, toCsv } from '../core/exports.js';
 import { importiereCsv } from '../core/csvimport.js';
-import { zeigeFehler, zeigeHinweis, zeigeBericht } from './dialogs.js';
+import { zeigeFehler, zeigeHinweis, zeigeBericht, speicherePool } from './dialogs.js';
 import { bildSvg } from './print.js';
 
 const anlagenName = (project) => dateiname(project).replace(/\.netport\.json$/, '');
@@ -147,22 +147,41 @@ export async function oeffne(store) {
   }
 }
 
-export function poolLaden(store) {
-  waehleDatei('.json,application/json', (text) => {
-    try {
-      store.setPool(parsePool(text));
-    } catch (e) {
-      zeigeFehler(e.message);
-    }
+// Bibliothek = Gerätetypen + eigene Bilder in einer Datei (seit 0.7, vorher „Pool“). Zum
+// Weitergeben an Kollegen und für den anderen Rechner; Hinzuladen führt zusammen.
+const leseBibliothek = (beiPool) => waehleDatei('.json,application/json', (text) => {
+  let pool;
+  try {
+    pool = parsePool(text);
+  } catch (e) {
+    return void zeigeFehler(e.message);
+  }
+  beiPool(pool);
+});
+
+export function bibliothekSpeichern(store) {
+  herunterladen('Bibliothek.netport-bibliothek.json', new Blob([serializePool(store.get().pool)], { type: 'application/json' }));
+}
+
+export function bibliothekHinzuladen(store) {
+  leseBibliothek((fremd) => {
+    const r = fuehreZusammen(store.get().pool, fremd);
+    speicherePool(store, r.pool, T.hinzugeladen(r.typen, r.bilder, r.uebersprungen));
   });
 }
 
-export function poolSpeichern(store) {
-  herunterladen('Geraetepool.netport-pool.json', new Blob([serializePool(store.get().pool)], { type: 'application/json' }));
+export function bibliothekErsetzen(store) {
+  leseBibliothek((pool) => { if (window.confirm(T.bibliothekErsetzenFrage)) speicherePool(store, pool); });
 }
 
-export function poolStandard(store) {
-  if (window.confirm(T.poolStandardFrage)) store.setPool(STANDARD_POOL);
+export function bilderAusAnlage(store) {
+  const r = bilderAusProjekt(store.get().pool, store.get().project);
+  if (!r.anzahl) return void zeigeHinweis(T.bilderUebernommen(0));
+  speicherePool(store, r.pool, T.bilderUebernommen(r.anzahl));
+}
+
+export function standardTypen(store) {
+  if (window.confirm(T.poolStandardFrage)) speicherePool(store, standardTypenBehalteBilder(store.get().pool));
 }
 
 export function exportGeraeteCsv(store) {

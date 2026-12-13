@@ -154,3 +154,8 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
   .freigabe thead { display: table-header-group; }
   .freigabe tr { break-inside: avoid; }
 }
+
+/* Bibliothek → Bilder verwalten */
+.bilderliste { list-style: none; margin: 0 0 8px; padding: 0; max-height: 50vh; overflow: auto; }
+.bilderliste li { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.bilderliste input { flex: 1; }

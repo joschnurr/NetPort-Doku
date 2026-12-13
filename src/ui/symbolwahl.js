@@ -11,11 +11,14 @@ const option = (wert, inhalt, titel, gewaehlt) => `<label class="symbol-option" 
 
 const eigenesOption = (bild, gewaehlt) => option(bild, symbolIcon(bild, 22), T.eigenesBild, gewaehlt);
 
-export function symbolWahl(aktuell = '') {
+// bilder: die eigenen Bilder der Bibliothek ([{ name, bild }]) – nach den eingebauten Symbolen.
+export function symbolWahl(aktuell = '', bilder = []) {
+  const ausBibliothek = bilder.some((b) => b.bild === aktuell);
   return `<fieldset class="symbolwahl"><legend>${T.symbol}</legend><div class="symbol-optionen">
     ${option('', `<span class="kein-symbol">–</span>`, T.keinSymbol, !aktuell)}
     ${Object.entries(SYMBOLE).map(([k, s]) => option(k, symbolIcon(k, 22), s.name, k === aktuell)).join('')}
-    ${istBild(aktuell) ? eigenesOption(aktuell, true) : ''}</div>
+    ${bilder.map((b) => option(b.bild, symbolIcon(b.bild, 22), b.name, b.bild === aktuell)).join('')}
+    ${istBild(aktuell) && !ausBibliothek ? eigenesOption(aktuell, true) : ''}</div>
     <label class="bild-laden"><span>${T.eigenesBild} …</span><input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" hidden></label>
     </fieldset>`;
 }
@@ -52,18 +55,22 @@ export async function bildZuSymbol(datei) {
   return ergebnis;
 }
 
-// Im geöffneten Dialog: Bild wählen → als (einzige) eigene Option einsetzen und auswählen.
-export function verdrahteSymbolWahl(dlg) {
+// Im geöffneten Dialog: Bild wählen → auswählen (neue Option, falls es noch keine gibt) und
+// beiNeuemBild(name, bild) melden – der Aufrufer nimmt es in die Bibliothek auf.
+export function verdrahteSymbolWahl(dlg, beiNeuemBild = () => {}) {
   dlg.querySelector('.bild-laden input')?.addEventListener('change', async (e) => {
     const datei = e.target.files?.[0];
     e.target.value = '';
     if (!datei) return;
     try {
       const bild = await bildZuSymbol(datei);
+      const name = datei.name.replace(/\.[^.]+$/, '');
       const optionen = dlg.querySelector('.symbol-optionen');
-      optionen.querySelector('[name="symbol"][value^="data:"]')?.closest('label').remove();
-      optionen.insertAdjacentHTML('beforeend', eigenesOption(bild, true));
+      const da = [...optionen.querySelectorAll('[name="symbol"]')].find((o) => o.value === bild);
+      if (da) da.checked = true;
+      else optionen.insertAdjacentHTML('beforeend', option(bild, symbolIcon(bild, 22), name, true));
       dlg.querySelector('.fehler').textContent = '';
+      beiNeuemBild(name, bild);
     } catch (err) {
       dlg.querySelector('.fehler').textContent = err.message;
     }

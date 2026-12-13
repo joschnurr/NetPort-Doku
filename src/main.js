@@ -6,16 +6,16 @@ import { mountPoolPanel } from './ui/pool-panel.js';
 import { mountTable } from './ui/table.js';
 import { mountGeraeteTabelle } from './ui/geraete-tabelle.js';
 import { mountCanvas } from './ui/canvas.js';
-import { speichere, speichereUnter, aktuelleDatei, importiere, exportGeraeteCsv, vorlageCsv, oeffne, neu, poolLaden, poolSpeichern, poolStandard, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
+import { speichere, speichereUnter, aktuelleDatei, importiere, exportGeraeteCsv, vorlageCsv, oeffne, neu, bibliothekSpeichern, bibliothekHinzuladen, bibliothekErsetzen, bilderAusAnlage, standardTypen, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
 import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung, setzeGruppenRahmen, setzeLinien, setzeAuffaechern } from './core/anordnung.js';
-import { zeigeHinweis, bearbeiteReihenfolge, bearbeiteDarstellung } from './ui/dialogs.js';
+import { zeigeHinweis, bearbeiteReihenfolge, bearbeiteDarstellung, verwalteBilder } from './ui/dialogs.js';
 import { STAND, standKurz } from './ui/stand.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
 const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete]];
-const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['speichernUnter', T.speichernUnter], ['import', T.import], ['pool', T.pool], ['anordnen', T.anordnen], ['ausgabe', T.ausgabe]];
+const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['speichernUnter', T.speichernUnter], ['import', T.import], ['bibliothek', T.bibliothek], ['anordnen', T.anordnen], ['ausgabe', T.ausgabe]];
 
 document.getElementById('app').innerHTML = `
   <header class="kopf">
@@ -98,8 +98,10 @@ const AKTIONEN = {
   oeffnen: () => oeffne(store),
   speichern: () => speichere(store),
   speichernUnter: () => speichereUnter(store),
-  pool: (k) => zeigeMenue(k, [['laden', T.poolLaden, () => poolLaden(store)], ['speichern', T.poolSpeichern, () => poolSpeichern(store)],
-    ['standard', T.poolStandard, () => poolStandard(store)]]),
+  bibliothek: (k) => zeigeMenue(k, [['speichern', T.bibliothekSpeichern, () => bibliothekSpeichern(store)],
+    ['hinzuladen', T.bibliothekHinzuladen, () => bibliothekHinzuladen(store)], ['ersetzen', T.bibliothekErsetzen, () => bibliothekErsetzen(store)], ['-'],
+    ['bilder-anlage', T.bilderAusAnlage, () => bilderAusAnlage(store)], ['bilder-verwalten', T.bilderVerwalten, () => verwalteBilder(store)], ['-'],
+    ['standard', T.standardTypen, () => standardTypen(store)]]),
   import: (k) => {
     zeigeMenue(k, [['csv', T.importCsv, () => importiere(store)], ['-'],
       ['vorlage-freigabe', T.vorlageFreigabe, () => vorlageCsv('freigabe')], ['vorlage-geraete', T.vorlageGeraete, () => vorlageCsv('geraete')]]);

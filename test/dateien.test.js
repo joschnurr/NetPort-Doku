@@ -108,21 +108,21 @@ test('AutoRules-Datei als Projekt öffnen → Meldung „Gerätepool“, Stand u
   assert.equal(s.$$('li[data-device]').length, 2);
 });
 
-test('AutoRules als Pool laden → Typen erscheinen; Pool speichern lädt herunter', async () => {
+test('AutoRules als Bibliothek laden (ersetzen) → Typen erscheinen; Bibliothek speichern lädt herunter', async () => {
   const a = attrappen();
   const s = await ladeSeite({ vorher: a.vorher });
-  menue(s, 'pool', 'laden');
+  menue(s, 'bibliothek', 'ersetzen');
   await waehleDatei(s, a.log, '﻿[{"Name":"Testpanel","Ports":[102,5900]}]');
   assert.deepEqual(s.$$('[data-typ]').map((b) => b.dataset.typ), ['Testpanel']);
-  menue(s, 'pool', 'speichern');
+  menue(s, 'bibliothek', 'speichern');
   assert.match(a.log.downloads[0].name, /\.json$/);
   assert.match(await lies(s.w, a.log.downloads[0].blob), /Testpanel/);
 });
 
-test('Projektdatei als Pool laden → Meldung, Pool unverändert', async () => {
+test('Projektdatei als Bibliothek laden → Meldung, Bibliothek unverändert', async () => {
   const a = attrappen();
   const s = await ladeSeite({ vorher: a.vorher });
-  menue(s, 'pool', 'laden');
+  menue(s, 'bibliothek', 'ersetzen');
   await waehleDatei(s, a.log, '{"formatVersion":1,"meta":{},"devices":[],"connections":[]}');
   assert.match(s.$('#meldung').textContent, /Gerätepool/);
   assert.equal(s.$$('[data-typ]').length, 18);
@@ -420,4 +420,80 @@ test('Import: unbekannte Spalten → Fehlermeldung, nichts geändert', async () 
   await waehleBytes(s, a.log, new TextEncoder().encode('Spalte A;Spalte B\n1;2\n'), 'x.csv');
   assert.match(s.$('#meldung').textContent, /Spalten nicht erkannt/);
   assert.equal(s.$('.dialog'), null);
+});
+
+const BILD_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>';
+const BILD_URL = `data:image/svg+xml;base64,${Buffer.from(BILD_SVG).toString('base64')}`;
+
+test('Bibliothek: Menü mit Speichern, Hinzuladen, Ersetzen, Bildern und Standard', async () => {
+  const s = await ladeSeite();
+  s.klick(s.$('.kopf [data-aktion="bibliothek"]'));
+  assert.equal(s.$('.kopf [data-aktion="bibliothek"]').textContent, 'Bibliothek');
+  assert.deepEqual(s.$$('.menue [data-menue]').map((b) => b.dataset.menue),
+    ['speichern', 'hinzuladen', 'ersetzen', 'bilder-anlage', 'bilder-verwalten', 'standard']);
+});
+
+test('Bibliothek hinzuladen: Datei eines Kollegen wird zusammengeführt und gemeldet', async () => {
+  const a = attrappen();
+  const s = await ladeSeite({ vorher: a.vorher });
+  const kollege = JSON.stringify({ formatVersion: 1, typen: [{ name: 'Fremdtyp', symbol: 'nas', ports: [{ port: 445 }] }], bilder: [{ name: 'Logo', bild: BILD_URL }] });
+  menue(s, 'bibliothek', 'hinzuladen');
+  await waehleDatei(s, a.log, kollege);
+  assert.match(s.$('#meldung').textContent, /1 Gerätetyp.*1 Bild/);
+  assert.ok(s.$('[data-typ="Fremdtyp"]'));
+  assert.equal(s.$$('[data-typ]').length, 19, 'die 18 eigenen bleiben');
+  menue(s, 'bibliothek', 'speichern');
+  const d = a.log.downloads.at(-1);
+  assert.equal(d.name, 'Bibliothek.netport-bibliothek.json');
+  assert.deepEqual(JSON.parse(await lies(s.w, d.blob)).bilder, [{ name: 'Logo', bild: BILD_URL }]);
+});
+
+test('Hochgeladenes Bild steht in der Symbolauswahl jedes weiteren Geräts', async () => {
+  const s = await ladeSeite();
+  s.klick(s.$('[data-typ="Server"]'));
+  s.klick(s.$('[data-typ="SPS"]'));
+  const dialogVon = (i) => { s.$$('li[data-device]')[i].dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true })); return s.$('.dialog'); };
+  let dlg = dialogVon(0);
+  const input = dlg.querySelector('.bild-laden input');
+  Object.defineProperty(input, 'files', { value: [new s.w.File([BILD_SVG], 'firmenlogo.svg', { type: 'image/svg+xml' })], configurable: true });
+  input.dispatchEvent(new s.w.Event('change', { bubbles: true }));
+  for (let i = 0; i < 100 && !dlg.querySelector('[name="symbol"][value^="data:"]'); i += 1) await warte(10);
+  s.klick(dlg.querySelector('[data-aktion="abbrechen"]'));
+  dlg = dialogVon(1);
+  const option = dlg.querySelector(`[name="symbol"][value="${BILD_URL}"]`);
+  assert.ok(option, 'Bild aus der Bibliothek angeboten');
+  assert.equal(option.closest('label').title, 'firmenlogo');
+});
+
+test('Bilder aus dieser Anlage übernehmen und verwalten (umbenennen, löschen)', async () => {
+  const a = attrappen();
+  const s = await ladeSeite({ vorher: a.vorher });
+  const anlage = { formatVersion: 1, meta: { name: 'Tor' }, connections: [],
+    devices: [{ id: 'd-1', name: 'Kamera Tor', typ: '', ip: '', zone: '', bemerkung: '', x: 40, y: 40, ports: [], symbol: BILD_URL }] };
+  s.klick(s.$('.kopf [data-aktion="oeffnen"]'));
+  await waehleDatei(s, a.log, JSON.stringify(anlage));
+  menue(s, 'bibliothek', 'bilder-anlage');
+  assert.match(s.$('#meldung').textContent, /1 Bild/);
+  menue(s, 'bibliothek', 'bilder-verwalten');
+  let dlg = s.$('.dialog');
+  assert.equal(dlg.querySelectorAll('[data-bild]').length, 1);
+  s.setze(dlg.querySelector('[data-bild] [name="bildname"]'), 'Torkamera');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  menue(s, 'bibliothek', 'bilder-verwalten');
+  dlg = s.$('.dialog');
+  assert.equal(dlg.querySelector('[data-bild] [name="bildname"]').value, 'Torkamera');
+  s.klick(dlg.querySelector('[data-bild] [data-aktion="bild-weg"]'));
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  menue(s, 'bibliothek', 'bilder-verwalten');
+  assert.equal(s.$('.dialog [data-bild]'), null);
+  assert.match(s.$('#blatt .geraet image.symbol-bild').getAttribute('href'), /^data:image\/svg/, 'Gerät behält sein Bild');
+});
+
+test('Voller Browserspeicher: Meldung, die Bibliothek bleibt im Fenster', async () => {
+  const a = attrappen();
+  const s = await ladeSeite({ vorher: (w) => { a.vorher(w); w.Storage.prototype.setItem = function () { throw new Error('QuotaExceededError'); }; } });
+  menue(s, 'bibliothek', 'hinzuladen');
+  await waehleDatei(s, a.log, JSON.stringify({ formatVersion: 1, typen: [{ name: 'Fremdtyp', ports: [] }] }));
+  assert.match(s.$('#meldung').textContent, /Browserspeicher/);
+  assert.ok(s.$('[data-typ="Fremdtyp"]'));
 });
