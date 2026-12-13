@@ -130,7 +130,7 @@ test('Projektdatei als Bibliothek laden → Meldung, Bibliothek unverändert', a
 
 test('CSV-Regel-Freigabeliste: Dateiname, BOM, Semikolon im Zweck gequotet', async () => {
   const { s, log } = await beispiel();
-  menue(s, 'ausgabe', 'csv');
+  menue(s, 'export', 'csv');
   assert.equal(log.downloads[0].name, 'Säge_Halle 2-Regel-Freigaben.csv');
   const text = await lies(s.w, log.downloads[0].blob);
   assert.ok(text.includes('Nr.;Quelle;'));
@@ -140,7 +140,7 @@ test('CSV-Regel-Freigabeliste: Dateiname, BOM, Semikolon im Zweck gequotet', asy
 
 test('Druckansicht Übersicht: Kopfzeile + Bild ohne Auswahlmarkierung, dann print()', async () => {
   const { s, log } = await beispiel();
-  menue(s, 'ausgabe', 'uebersicht');
+  menue(s, 'export', 'uebersicht');
   const druck = s.$('#druck');
   assert.match(druck.querySelector('.druckkopf').textContent, /Säge\/Halle 2.*Erstellt mit NetPort Doku/s);
   const svg = druck.querySelector('svg');
@@ -168,7 +168,7 @@ test('Darstellung kräftig: Blatt, Pfeilspitzen und Druckbild übernehmen die St
   const marker = blatt.querySelector('marker');
   assert.ok(Math.abs(Number(marker.getAttribute('markerWidth')) - 16.3 / 2.6) < 0.05, marker.getAttribute('markerWidth'));
 
-  menue(s, 'ausgabe', 'uebersicht');
+  menue(s, 'export', 'uebersicht');
   const bild = s.$('#druck svg');
   assert.deepEqual(breiten(bild), ['2.2', '2.6']);
   assert.match(bild.querySelector('style').textContent, /var\(--rahmen-breite[\s\S]*var\(--linien-breite/);
@@ -179,10 +179,10 @@ test('Darstellung kräftig: Blatt, Pfeilspitzen und Druckbild übernehmen die St
 
 test('Druckansicht Freigabe nur Tabelle, Doku beides', async () => {
   const { s } = await beispiel();
-  menue(s, 'ausgabe', 'freigabe');
+  menue(s, 'export', 'freigabe');
   assert.equal(s.$('#druck svg'), null);
   assert.equal(s.$$('#druck tbody tr').length, 1);
-  menue(s, 'ausgabe', 'doku');
+  menue(s, 'export', 'doku');
   assert.equal(s.$$('#druck').length, 1);
   assert.ok(s.$('#druck svg'));
   assert.equal(s.$$('#druck tbody tr').length, 1);
@@ -216,7 +216,7 @@ test('Ohne Notfallkopie keine Frage beim Start', async () => {
 
 test('Druckansicht: Grafik hat eigene IDs, jeder Pfeil findet seine Pfeilspitze in der Kopie', async () => {
   const { s } = await beispiel();
-  menue(s, 'ausgabe', 'doku');
+  menue(s, 'export', 'doku');
   const druck = s.$('#druck svg');
   const strich = druck.querySelector('.kante .strich');
   const ziel = strich.getAttribute('marker-end').match(/url\(#(.+)\)/)[1];
@@ -228,9 +228,9 @@ test('Druckansicht: Grafik hat eigene IDs, jeder Pfeil findet seine Pfeilspitze 
 
 test('Texte: Regel-Freigaben statt Firewall-Freigaben', async () => {
   const { s } = await beispiel();
-  menue(s, 'ausgabe', 'freigabe');
+  menue(s, 'export', 'freigabe');
   assert.equal(s.$('#druck h2').textContent, 'Regel-Freigaben');
-  s.klick(s.$('.kopf [data-aktion="ausgabe"]'));
+  s.klick(s.$('.kopf [data-aktion="export"]'));
   assert.match(s.$('.menue [data-menue="csv"]').textContent, /Regel-Freigabeliste/);
   assert.ok(!s.w.document.body.innerHTML.includes('Firewall-Freigaben'));
 });
@@ -348,7 +348,7 @@ test('Druck: Titel = Projektname (PDF-Name), Seitenrand-Zeilen in der Tabelle, S
   let titelBeimDruck = '';
   const s = await ladeSeite({ vorher: (w) => { a.vorher(w); w.print = () => { titelBeimDruck = w.document.title; }; } });
   s.setze(s.$('[data-meta="name"]'), 'Säge Halle 2');
-  menue(s, 'ausgabe', 'doku');
+  menue(s, 'export', 'doku');
   assert.equal(titelBeimDruck, 'Säge Halle 2');
   assert.equal(s.$$('#druck thead tr.seitenrand').length, 1);
   assert.equal(s.$$('#druck tfoot tr.seitenrand').length, 1);
@@ -368,7 +368,7 @@ test('Kopfzeile zeigt die Version kurz (v0.5), Details im Tooltip', async () => 
 test('Ausgabe: Geräteliste als CSV mit allen Geräten', async () => {
   const { s, log } = await beispiel();
   s.klick(s.$('[data-typ="Webcam"]'));
-  menue(s, 'ausgabe', 'geraete-csv');
+  menue(s, 'export', 'geraete-csv');
   assert.equal(log.downloads[0].name, 'Säge_Halle 2-Geraeteliste.csv');
   const text = await lies(s.w, log.downloads[0].blob);
   assert.ok(text.includes('Name;Typ;IP;Subnetzmaske;Gateway;Zone;Eingangsports;Ausgangsports;Bemerkung'));
@@ -496,4 +496,13 @@ test('Voller Browserspeicher: Meldung, die Bibliothek bleibt im Fenster', async 
   await waehleDatei(s, a.log, JSON.stringify({ formatVersion: 1, typen: [{ name: 'Fremdtyp', ports: [] }] }));
   assert.match(s.$('#meldung').textContent, /Browserspeicher/);
   assert.ok(s.$('[data-typ="Fremdtyp"]'));
+});
+
+test('Menü heißt „Export“ und enthält CSV, PNG und die Druckansichten', async () => {
+  const s = await ladeSeite();
+  const knopf = s.$('.kopf [data-aktion="export"]');
+  assert.equal(knopf.textContent, 'Export');
+  s.klick(knopf);
+  assert.deepEqual(s.$$('.menue [data-menue]').map((b) => b.dataset.menue), ['csv', 'geraete-csv', 'png', 'uebersicht', 'freigabe', 'doku']);
+  assert.equal(s.$('.kopf [data-aktion="ausgabe"]'), null);
 });

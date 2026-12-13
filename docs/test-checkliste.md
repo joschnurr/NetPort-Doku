@@ -45,7 +45,7 @@ geprüft, jeweils mit `dist/netport-doku.html` direkt per Doppelklick geöffnet 
 5. Doppeltipp auf Gerät → Gerätedialog (genau einer); Doppeltipp auf eine Portnummer am Pfeil → Verbindungsdialog dieser Verbindung.
 6. Tipp auf Pool-Typ → Gerät wird angelegt (Ziehen aus dem Pool geht mit dem Finger nicht – dafür der Tipp).
 
-## Dateien/Ausgaben
+## Dateien/Export
 
 Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine** Anfrage erscheinen.
 
@@ -53,9 +53,9 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 2. Änderung machen, Neu bzw. Öffnen → Rückfrage „ungespeicherte Änderungen“; Abbrechen lässt alles stehen.
 3. PortCheck-`AutoRules.json` über „Öffnen“ wählen → Meldung, dass es ein Gerätepool ist; Stand unverändert.
 4. Pool → „Pool laden“ mit derselben AutoRules-Datei → deren Typen erscheinen; „Pool speichern“ → Datei; „Standard-Pool wiederherstellen“ → 14 Typen.
-5. Ausgabe → CSV, in Excel öffnen: Umlaute korrekt, ein Gerät mit „;“ im Namen steht in einer Zelle.
-6. Ausgabe → PNG: alle Geräte und Pfeile sichtbar, keine blaue Auswahl, weißer Hintergrund, scharf.
-7. Ausgabe → je Druckansicht (Übersicht, Freigabeliste, Dokumentation) „Als PDF speichern“: Kopfzeile mit Anlage/Kunde/Bearbeiter/Datum, „Erstellt mit NetPort Doku“, Querformat, Tabellenkopf wiederholt sich auf Folgeseiten.
+5. Export → CSV, in Excel öffnen: Umlaute korrekt, ein Gerät mit „;“ im Namen steht in einer Zelle.
+6. Export → PNG: alle Geräte und Pfeile sichtbar, keine blaue Auswahl, weißer Hintergrund, scharf.
+7. Export → je Druckansicht (Übersicht, Freigabeliste, Dokumentation) „Als PDF speichern“: Kopfzeile mit Anlage/Kunde/Bearbeiter/Datum, „Erstellt mit NetPort Doku“, Querformat, Tabellenkopf wiederholt sich auf Folgeseiten.
 8. Nach dem Drucken ist die normale Ansicht wieder da.
 9. Mit ungespeicherter Änderung den Tab schließen → Browser warnt.
 10. Ohne zu speichern schließen, Datei neu öffnen → Frage „Letzten Stand wiederherstellen?“; Ja → Stand da; Nein → leer, beim nächsten Start keine Frage mehr.
@@ -67,7 +67,7 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 
 1. Knopf ◐ oben rechts → „Dunkel“: Kopf, Pool, Blatt (Punkte), Geräte, Tabelle, Dialoge, Menüs und Meldungen dunkel und gut lesbar; Eingabefelder und Auswahllisten ebenfalls dunkel.
 2. Neu laden → Thema bleibt; „Wie das System“ → folgt der Windows-Einstellung (Einstellungen → Personalisierung → Farben), Umschalten im System wirkt ohne Neuladen.
-3. Im Dunkelmodus Ausgabe → PNG und Druckansicht: trotzdem hell (weißer Hintergrund, dunkle Schrift).
+3. Im Dunkelmodus Export → PNG und Druckansicht: trotzdem hell (weißer Hintergrund, dunkle Schrift).
 4. Zwei Verbindungen mit Verwendung „Fernwartung“ und „Backup“ anlegen; bei einer dritten im Feld „Verwendung“ (Tabelle, Verbindungsdialog, Dialog nach dem Ziehen) → beide Verwendungen werden zur Auswahl angeboten, freier Text geht weiterhin.
 5. Pfeile sind je Verwendung verschieden gefärbt, Pfeilspitze in derselben Farbe; Legende „Verwendungen“ unten links auf dem Blatt.
 6. Farbfeld in der Legende anklicken, andere Farbe wählen → Pfeile ändern sich; Strg+Z nimmt es zurück; Speichern/Öffnen → Farbe bleibt.
@@ -146,7 +146,7 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 2. Chrome/Edge: „Öffnen“ → Dateidialog; nach einer Änderung „Speichern“ → Browser fragt einmal nach Schreibrecht, danach steht der neue Stand in derselben Datei. „Neu“ → „Speichern“ ist wieder ein Download.
 3. Firefox: „Speichern unter …“ fragt nach dem Dateinamen; Abbrechen speichert nichts; Name ohne Endung bekommt `.netport.json`. (Wohin, entscheidet die Firefox-Einstellung „Jedes Mal nachfragen, wo gespeichert werden soll“.)
 4. Strg+S in einem gerade bearbeiteten Feld → die eben getippte Eingabe ist mit gespeichert.
-5. Ausgabe → Drucken/PDF Übersicht und Dokumentation, „Als PDF speichern“ → Pfeile samt Pfeilspitzen sichtbar (auch farbige Verwendungen und rechtwinklige Linien).
+5. Export → Drucken/PDF Übersicht und Dokumentation, „Als PDF speichern“ → Pfeile samt Pfeilspitzen sichtbar (auch farbige Verwendungen und rechtwinklige Linien).
 6. Überschrift der Tabelle im Druck „REGEL-FREIGABEN“; Menü „Regel-Freigabeliste als CSV“, Datei `<Anlage>-Regel-Freigaben.csv`.
 
 ## Speicherort, Dateiname, Ausdruck, Version
@@ -168,11 +168,33 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 
 ## CSV-Export und -Import
 
-1. Ausgabe → Regel-Freigabeliste als CSV, in Excel öffnen: Spalten Quell-/Ziel-Typ, -IP, -Subnetzmaske (255.255.255.0), -Gateway, -Zone; Umlaute korrekt.
-2. Ausgabe → Geräteliste als CSV: alle Geräte, auch ohne Verbindung; Ports als „102 S7, 443 HTTPS“.
+1. Export → Regel-Freigabeliste als CSV, in Excel öffnen: Spalten Quell-/Ziel-Typ, -IP, -Subnetzmaske (255.255.255.0), -Gateway, -Zone; Umlaute korrekt.
+2. Export → Geräteliste als CSV: alle Geräte, auch ohne Verbindung; Ports als „102 S7, 443 HTTPS“.
 3. Import → Vorlage Regel-Freigabeliste: in Excel ausfüllen (Quelle, Ziel, Port reichen), „Speichern unter → CSV (Trennzeichen-getrennt)“, dann Import → Bericht „x neue Geräte, y neue Verbindungen“; Geräte stehen unter den vorhandenen, „Anordnen“ ordnet.
 4. Dieselbe Datei nochmals importieren → „… gab es schon – übersprungen“, keine doppelten Geräte.
 5. Zeile mit Port „abc“ → im Bericht „Zeile n: Ungültiger Port“, übrige Zeilen übernommen.
 6. Export → Neu → Import derselben CSV → gleiche Verbindungen, Masken, Gateways, Zonen (Positionen neu).
 7. Geräteliste in bestehende Anlage importieren mit geänderter IP → Gerät gleichen Namens bekommt die neue IP, leere Zellen ändern nichts.
 8. Strg+Z nach dem Import → Stand vor dem Import.
+
+## Bibliothek (0.7)
+
+1. Menü „Bibliothek“: Speichern, Hinzuladen, Ersetzen, Bilder aus dieser Anlage übernehmen, Bilder verwalten, Standard-Gerätetypen wiederherstellen.
+2. Im Gerätedialog unter „Symbol“ ein eigenes Bild laden, OK → beim nächsten Gerät steht das Bild in der Symbolauswahl (Tooltip = Dateiname).
+3. Bibliothek speichern → `Bibliothek.netport-bibliothek.json`. Auf einem zweiten Rechner/Browser „Bibliothek hinzuladen“ → Meldung „Hinzugeladen: x Gerätetypen, y Bilder“; eigene Typen dort sind noch da; dieselbe Datei nochmal → „0 Gerätetypen, 0 Bilder, … schon vorhanden“.
+4. Typ mit gleichem Namen, aber anderen Ports in der Kollegen-Datei → erscheint als „Name (2)“.
+5. Bilder verwalten: umbenennen → Name in der Symbolauswahl geändert; löschen → Geräte mit diesem Bild zeigen es weiter.
+6. Alte `Geraetepool.netport-pool.json` und PortCheck-`AutoRules.json` über „Bibliothek ersetzen“ → lädt (Rückfrage vorher).
+7. Standard-Gerätetypen wiederherstellen → 18 Standardtypen, eigene Bilder weiterhin in der Symbolauswahl.
+
+## Darstellung (0.7)
+
+1. Anordnen → „Darstellung (Strichstärken) …“: Rahmen und Linien je dünn/normal/kräftig → Blatt ändert sich sofort; Strg+Z nimmt es zurück.
+2. „Kräftig“ für Linien: Pfeilspitzen größer, aber nicht klobig; ausgewählter Pfeil/Gerät bleibt sichtbar kräftiger.
+3. Export → PNG und Druckansichten zeigen dieselben Stärken wie das Blatt.
+4. Anlage speichern, neu öffnen → Strichstärken sind wieder da; alte Anlage ohne Einstellung → normal.
+
+## Symbole (0.7)
+
+1. Symbolauswahl zeigt die acht neuen Symbole (Industrieroboter, NAS, Backup, USV, Drucker, WLAN-AP, Barcode-/RFID-Leser, Antrieb) in Hell und Dunkel gut erkennbar, auch im PNG.
+2. AutoRules mit Namen wie „Synology NAS“, „KUKA Roboter“, „Backup-Server“ laden → passende Symbole werden vorgeschlagen.

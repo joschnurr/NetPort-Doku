@@ -16,7 +16,7 @@ export const T = {
   reihenfolgeZweckHinweis: 'Ein Gerät gehört zu der Verwendung, die die meisten seiner Verbindungen haben.',
   ohneZone: '(ohne Zone)', ohneZweck: '(ohne Verwendung)', hoch: 'nach oben', runter: 'nach unten',
   ersteGruppenWaehlen: 'Bitte zuerst im Menü „Anordnen“ Gruppen nach Zone oder Verwendung wählen.',
-  neu: 'Neu', oeffnen: 'Öffnen', speichern: 'Speichern', speichernUnter: 'Speichern unter …', bibliothek: 'Bibliothek', ausgabe: 'Ausgabe',
+  neu: 'Neu', oeffnen: 'Öffnen', speichern: 'Speichern', speichernUnter: 'Speichern unter …', bibliothek: 'Bibliothek', export: 'Export',
   rueckgaengig: 'Rückgängig (Strg+Z)', wiederholen: 'Wiederholen (Strg+Y)',
   thema: 'Hell/Dunkel', themaSystem: 'Wie das System', themaHell: 'Hell', themaDunkel: 'Dunkel',
   legende: 'Verwendungen',

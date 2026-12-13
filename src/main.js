@@ -15,7 +15,7 @@ import { STAND, standKurz } from './ui/stand.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
 const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete]];
-const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['speichernUnter', T.speichernUnter], ['import', T.import], ['bibliothek', T.bibliothek], ['anordnen', T.anordnen], ['ausgabe', T.ausgabe]];
+const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['speichernUnter', T.speichernUnter], ['import', T.import], ['bibliothek', T.bibliothek], ['anordnen', T.anordnen], ['export', T.export]];
 
 document.getElementById('app').innerHTML = `
   <header class="kopf">
@@ -107,7 +107,7 @@ const AKTIONEN = {
       ['vorlage-freigabe', T.vorlageFreigabe, () => vorlageCsv('freigabe')], ['vorlage-geraete', T.vorlageGeraete, () => vorlageCsv('geraete')]]);
     document.querySelector('.menue')?.insertAdjacentHTML('beforeend', `<p class="menue-hinweis">${esc(T.importHinweis)}</p>`);
   },
-  ausgabe: (k) => zeigeMenue(k, [['csv', T.csv, () => exportCsv(store)], ['geraete-csv', T.geraeteCsv, () => exportGeraeteCsv(store)], ['png', T.png, () => exportPng(store, svg())],
+  export: (k) => zeigeMenue(k, [['csv', T.csv, () => exportCsv(store)], ['geraete-csv', T.geraeteCsv, () => exportGeraeteCsv(store)], ['png', T.png, () => exportPng(store, svg())],
     ['uebersicht', T.druckUebersicht, () => druckansicht(store, 'uebersicht', svg())], ['freigabe', T.druckFreigabe, () => druckansicht(store, 'freigabe', svg())],
     ['doku', T.druckDoku, () => druckansicht(store, 'doku', svg())]]),
   anordnen: (k) => {
