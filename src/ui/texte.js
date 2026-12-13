@@ -2,6 +2,8 @@
 // (wie bei PortCheck), muss nur diese Tabelle wachsen.
 export const T = {
   anlage: 'Anlage', kunde: 'Kunde', bearbeiter: 'Bearbeiter', datum: 'Datum',
+  darstellung: 'Darstellung (Strichstärken) …', dlgDarstellung: 'Darstellung', rahmenStaerke: 'Rahmen der Geräte', linienStaerke: 'Verbindungslinien',
+  stufeDuenn: 'dünn', stufeNormal: 'normal', stufeKraeftig: 'kräftig', darstellungHinweis: 'Gilt für diese Anlage – auch in PNG und Druck – und wird mit ihr gespeichert.',
   anordnen: 'Anordnen', einpassen: 'Ansicht einpassen (alle Geräte zeigen)', keineGeraeteAnordnen: 'Noch keine Geräte zum Anordnen.',
   angeordnet: 'Neu angeordnet – Strg+Z stellt die vorige Anordnung wieder her.',
   gruppenReihenfolge: 'Gruppen: Reihenfolge und Abstände …', gruppenRahmen: 'Rahmen um Gruppen anzeigen', linienEckig: 'Rechtwinklige Linien (mit Ecken)', auffaechern: 'Pfeile im selben Gang auffächern',

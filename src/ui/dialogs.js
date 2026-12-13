@@ -7,6 +7,7 @@ import { zweckListe, zweckFarbe } from '../core/zwecke.js';
 import { anordnungsWahl, gruppen, waehleAnordnung, ABSTAENDE } from '../core/anordnung.js';
 import { praefixAusEingabe, normalisiereGateway, maskeText, netzInfo } from '../core/netz.js';
 import { symbolWahl, leseSymbol, verdrahteSymbolWahl } from './symbolwahl.js';
+import { darstellungsWahl, setzeDarstellung } from '../core/darstellung.js';
 
 let meldungsTimer;
 export function zeigeFehler(text, art = 'fehler') {
@@ -252,5 +253,19 @@ export function bearbeiteReihenfolge(store, danach) {
     if (knopf.dataset.schiebe === '-1') li.previousElementSibling?.before(li);
     else li.nextElementSibling?.after(li);
     knopf.focus();
+  });
+}
+
+// Strichstärken der Anlage: Geräterahmen und Verbindungslinien je dünn/normal/kräftig.
+// Ein Schritt für Strg+Z; gilt auch für PNG und Druck (CSS-Variablen am Blatt).
+export function bearbeiteDarstellung(store) {
+  const wahl = darstellungsWahl(store.get().project);
+  const stufen = [['duenn', T.stufeDuenn], ['normal', T.stufeNormal], ['kraeftig', T.stufeKraeftig]];
+  const auswahl = (name, titel) => `<label>${titel}<select name="${name}">${stufen
+    .map(([k, l]) => `<option value="${k}"${wahl[name] === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  oeffne(T.dlgDarstellung, `<div class="felder">${auswahl('rahmen', T.rahmenStaerke)}${auswahl('linie', T.linienStaerke)}</div>
+    <p class="leer">${T.darstellungHinweis}</p>`, (d) => {
+    store.apply((p) => setzeDarstellung(p, { rahmen: wert(d, 'rahmen'), linie: wert(d, 'linie') }));
+    return undefined;
   });
 }

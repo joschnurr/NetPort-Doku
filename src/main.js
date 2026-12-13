@@ -10,7 +10,7 @@ import { speichere, speichereUnter, aktuelleDatei, importiere, exportGeraeteCsv,
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
 import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung, setzeGruppenRahmen, setzeLinien, setzeAuffaechern } from './core/anordnung.js';
-import { zeigeHinweis, bearbeiteReihenfolge } from './ui/dialogs.js';
+import { zeigeHinweis, bearbeiteReihenfolge, bearbeiteDarstellung } from './ui/dialogs.js';
 import { STAND, standKurz } from './ui/stand.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
@@ -123,6 +123,7 @@ const AKTIONEN = {
         store.apply((p) => setzeAuffaechern(p, !wahl.auffaechern));
         if (!wahl.auffaechern && wahl.linien !== 'eckig') zeigeHinweis(T.auffaechernNurEckig);
       }, wahl.auffaechern], ['-'],
+      ['darstellung', T.darstellung, () => bearbeiteDarstellung(store)],
       ['einpassen', T.einpassen, () => blatt.einpassen()]]);
   },
   thema: (k) => zeigeMenue(k, THEMA_MENUE.map(([w, l]) => [w, l, () => thema.setze(w), thema.wahl() === w])),

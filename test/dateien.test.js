@@ -151,6 +151,32 @@ test('Druckansicht Übersicht: Kopfzeile + Bild ohne Auswahlmarkierung, dann pri
   assert.equal(log.drucke, 1);
 });
 
+test('Darstellung kräftig: Blatt, Pfeilspitzen und Druckbild übernehmen die Strichstärken, Strg+Z nimmt sie zurück', async () => {
+  const { s } = await beispiel();
+  const blatt = s.$('#blatt svg');
+  const breiten = (el) => [el.style.getPropertyValue('--rahmen-breite'), el.style.getPropertyValue('--linien-breite')];
+  assert.deepEqual(breiten(blatt), ['1.2', '1.6']);
+
+  s.klick(s.$('.kopf [data-aktion="anordnen"]'));
+  s.klick(s.$('.menue [data-menue="darstellung"]'));
+  const dlg = s.$('.dialog');
+  s.setze(dlg.querySelector('[name="rahmen"]'), 'kraeftig');
+  s.setze(dlg.querySelector('[name="linie"]'), 'kraeftig');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.deepEqual(breiten(blatt), ['2.2', '2.6']);
+  // Spitze 12.8·√(2.6/1.6) ≈ 16.3 px, in Einheiten der Linienstärke 2.6
+  const marker = blatt.querySelector('marker');
+  assert.ok(Math.abs(Number(marker.getAttribute('markerWidth')) - 16.3 / 2.6) < 0.05, marker.getAttribute('markerWidth'));
+
+  menue(s, 'ausgabe', 'uebersicht');
+  const bild = s.$('#druck svg');
+  assert.deepEqual(breiten(bild), ['2.2', '2.6']);
+  assert.match(bild.querySelector('style').textContent, /var\(--rahmen-breite[\s\S]*var\(--linien-breite/);
+
+  s.taste('z', { ctrlKey: true });
+  assert.deepEqual(breiten(blatt), ['1.2', '1.6']);
+});
+
 test('Druckansicht Freigabe nur Tabelle, Doku beides', async () => {
   const { s } = await beispiel();
   menue(s, 'ausgabe', 'freigabe');
