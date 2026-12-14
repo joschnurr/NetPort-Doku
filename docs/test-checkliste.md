@@ -220,6 +220,7 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 2. Rechts am Kasten je Anschluss ein Kreis auf Höhe seines Blocks; vom X2-Kreis auf ein Gerät ziehen → Dialog mit „Anschluss Quelle: X2“ vorgewählt.
 3. Eingehende Pfeile kommen links am Block ihres Anschlusses an, ausgehende gehen rechts davon ab – gerade und rechtwinklig.
 4. Mehrere Pfeile am selben Anschluss liegen nebeneinander innerhalb des Blocks (nicht übereinander).
+4a. Identische Verbindungen (gleiche Ports und Verwendung, z. B. zwei Server mit 3389 „Fernwartung“) auf denselben Anschluss teilen sich einen Andockplatz; rechtwinklig mit Auffächern laufen sie als ein Strang hinein.
 5. Gerade Linien: Ziel links von einem rechts abgehenden Pfeil → Linie läuft unter/über dem Kasten herum, nicht hindurch.
 6. Ports im Kasten (⇢ Eingang, ↗ Ausgang) mit Verbindung erscheinen fett in der Farbe ihrer Verwendung, wie am Pfeil; Farbe in der Legende ändern → Port im Kasten ändert mit. Ports ohne Verbindung bleiben grau.
 7. Druck/PNG: Trennlinien und farbige Ports sind mit drauf.

@@ -185,7 +185,7 @@ test('gruppiereVerbindungen: ein Pfeil je Anschlusspaar', () => {
 
 // ---- Andocken, Trennlinien, Port-Farben (0.8.1) ----
 import { andockPunkte, portFarben, portStuecke, geradePunkte, TRENN } from '../src/core/geometry.js';
-import { umgehePunkte } from '../src/core/linienfuehrung.js';
+import { umgehePunkte, faechereAuf } from '../src/core/linienfuehrung.js';
 import { setzeZweckFarbe } from '../src/core/zwecke.js';
 
 test('Kasten mit mehreren Anschlüssen: Abstand und Trennlinie vor jedem Anschlussblock', () => {
@@ -225,7 +225,7 @@ test('andockPunkte: mehrere Pfeile am selben Anschluss verteilen sich im Streife
   ({ project: p, id: oben } = addDevice(p, { name: 'Oben', ip: '10.0.0.1', x: -400, y: -200 }));
   ({ project: p, id: unten } = addDevice(p, { name: 'Unten', ip: '10.0.0.2', x: -400, y: 300 }));
   p = addConnection(p, { von: unten, nach: ipc, nachAnschluss: x2.id, port: 502 }).project;
-  p = addConnection(p, { von: oben, nach: ipc, nachAnschluss: x2.id, port: 502 }).project;
+  p = addConnection(p, { von: oben, nach: ipc, nachAnschluss: x2.id, port: 503 }).project; // andere Ports → eigener Platz
   const gruppen = gruppiereVerbindungen(p);
   const punkte = andockPunkte(gruppen, new Map(p.devices.map((d) => [d.id, d])));
   const yVon = (id) => punkte[gruppen.findIndex((g) => g.von === id)].nach.y;
@@ -267,4 +267,32 @@ test('geradePunkte: Ziel auf der Gegenseite → um den Kasten herum statt hindur
   const { punkte } = geradePunkte(a, links);
   assert.deepEqual(punkte.slice(0, 4), [[100, 50], [114, 50], [114, 114], [-14, 114]], 'rechts raus, unten herum, links vorbei');
   assert.ok(punkte.at(-1)[0] <= -200, 'endet am Ziel');
+});
+
+test('andockPunkte: identische Pfeile (gleicher Schlüssel) teilen sich einen Platz am Anschluss', () => {
+  let { p, ipc } = ipcMitZwei();
+  const x1 = p.devices.find((d) => d.id === ipc).anschluesse[0];
+  const ids = [];
+  for (const [name, y] of [['A', -200], ['B', 0], ['C', 300]]) {
+    let id; ({ project: p, id } = addDevice(p, { name, ip: `10.0.0.${ids.length + 1}`, x: -400, y })); ids.push(id);
+  }
+  p = addConnection(p, { von: ids[0], nach: ipc, nachAnschluss: x1.id, port: 102 }).project;
+  p = addConnection(p, { von: ids[1], nach: ipc, nachAnschluss: x1.id, port: 102 }).project;
+  p = addConnection(p, { von: ids[2], nach: ipc, nachAnschluss: x1.id, port: 4011 }).project;
+  const gruppen = gruppiereVerbindungen(p);
+  const punkte = andockPunkte(gruppen, new Map(p.devices.map((d) => [d.id, d])));
+  const y = (id) => punkte[gruppen.findIndex((g) => g.von === id)].nach.y;
+  assert.equal(y(ids[0]), y(ids[1]), 'gleiche Ports → gleicher Platz');
+  assert.notEqual(y(ids[0]), y(ids[2]), 'andere Ports → eigener Platz');
+});
+
+test('faechereAuf: Wege eines Bündels bleiben übereinander, andere weichen aus', () => {
+  const wege = [
+    { punkte: [[0, 0], [100, 0]], lx: 50, ly: 0 },
+    { punkte: [[0, 0], [100, 0]], lx: 50, ly: 0 },
+    { punkte: [[0, 0], [100, 0]], lx: 50, ly: 0 },
+  ];
+  const aus = faechereAuf(wege, ['a', 'a', undefined]);
+  assert.deepEqual(aus[0].punkte, aus[1].punkte, 'Bündel gemeinsam');
+  assert.notDeepEqual(aus[0].punkte, aus[2].punkte, 'anderer Weg daneben');
 });
