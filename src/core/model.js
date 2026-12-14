@@ -2,6 +2,7 @@
 // neues Projekt zurück und verändern die Eingabe nicht (Grundlage für Rückgängig).
 import { newId } from './ids.js';
 import { mitZweckFarben } from './zwecke.js';
+import { ALT_FELDER, neuerAnschluss, anschluesseVon, mitSpiegel } from './anschluesse.js';
 
 export const FORMAT_VERSION = 1;
 export const PROTOKOLLE = ['TCP', 'UDP'];
@@ -28,7 +29,7 @@ export function createProject(meta = {}) {
 
 // Alle verwendeten Zonen (ohne leere, ohne Doppelte) als Vorschlagsliste – wie bei den Zwecken.
 export function zonenListe(project) {
-  return [...new Set(project.devices.map((d) => String(d.zone ?? '').trim()).filter(Boolean))]
+  return [...new Set(project.devices.flatMap((d) => anschluesseVon(d).map((a) => String(a.zone ?? '').trim())).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true }));
 }
 
@@ -42,23 +43,25 @@ export function normalizeProtokoll(p) {
   return PROTOKOLLE.includes(wert) ? wert : null;
 }
 
+// Anschlüsse: felder.anschluesse – oder die Altfelder (ip, maske, gateway, zone, ports,
+// ausgangsports), die dann den einen Anschluss X1 bilden.
+const normalisiereListe = (liste) => liste.map((a, i) => neuerAnschluss(a, `X${i + 1}`));
+const nurAltfelder = (f) => Object.fromEntries(ALT_FELDER.filter((k) => k in f).map((k) => [k, f[k]]));
+
 export function addDevice(project, felder) {
   const id = newId('d');
-  const geraet = {
+  const anschluesse = Array.isArray(felder.anschluesse) && felder.anschluesse.length
+    ? normalisiereListe(felder.anschluesse) : [neuerAnschluss(nurAltfelder(felder), 'X1')];
+  const geraet = mitSpiegel({
     id,
     name: felder.name ?? '',
     typ: felder.typ ?? '',
-    ip: felder.ip ?? '',
-    maske: Number.isInteger(felder.maske) ? felder.maske : null, // Präfixlänge, siehe netz.js
-    gateway: felder.gateway ?? '',
-    zone: felder.zone ?? '',
     bemerkung: felder.bemerkung ?? '',
     x: felder.x ?? 40,
     y: felder.y ?? 40,
-    ports: structuredClone(felder.ports ?? []),
-    ausgangsports: structuredClone(felder.ausgangsports ?? []),
     symbol: felder.symbol ?? '',
-  };
+    anschluesse,
+  });
   return { project: { ...project, devices: [...project.devices, geraet] }, id };
 }
 
@@ -78,15 +81,34 @@ export function dupliziereGeraet(project, id) {
   if (!d) return { error: 'Das Gerät gibt es nicht mehr.' };
   const basis = d.name.replace(/ \d+$/, '') || d.typ || 'Gerät';
   const { id: _alt, ...rest } = d;
-  return addDevice(project, { ...rest, name: freierName(project.devices, basis), ip: '', x: d.x + 30, y: d.y + 30 });
+  const anschluesse = anschluesseVon(d).map(({ id: _a, ...a }) => ({ ...a, ip: '' }));
+  return addDevice(project, { ...rest, anschluesse, name: freierName(project.devices, basis), x: d.x + 30, y: d.y + 30 });
 }
 
+// patch.anschluesse ersetzt die Liste (Verbindungen auf entfernte Anschlüsse wandern zum ersten);
+// Altfelder im patch ändern den ersten Anschluss.
 export function updateDevice(project, id, patch) {
-  const { id: _ignoriert, ...rest } = patch;
-  return {
-    ...project,
-    devices: project.devices.map((d) => (d.id === id ? { ...d, ...structuredClone(rest) } : d)),
-  };
+  const { id: _ignoriert, anschluesse: neueListe, ...rest } = structuredClone(patch);
+  const alt = {};
+  for (const k of ALT_FELDER) if (k in rest) { alt[k] = rest[k]; delete rest[k]; }
+  let geaendert = null;
+  const devices = project.devices.map((d) => {
+    if (d.id !== id) return d;
+    let liste = neueListe?.length ? normalisiereListe(neueListe) : anschluesseVon(d);
+    if (Object.keys(alt).length) liste = liste.map((a, i) => (i === 0 ? { ...a, ...alt } : a));
+    geaendert = mitSpiegel({ ...d, ...rest, anschluesse: liste });
+    return geaendert;
+  });
+  if (!geaendert) return project;
+  const gueltig = new Set(geaendert.anschluesse.map((a) => a.id));
+  const erster = geaendert.anschluesse[0].id;
+  const connections = project.connections.map((c) => {
+    const neu = { ...c };
+    if (c.von === id && !gueltig.has(c.vonAnschluss)) neu.vonAnschluss = erster;
+    if (c.nach === id && !gueltig.has(c.nachAnschluss)) neu.nachAnschluss = erster;
+    return neu;
+  });
+  return { ...project, devices, connections };
 }
 
 export function removeDevice(project, id) {
@@ -104,13 +126,18 @@ function pruefeVerbindung(project, v, ignoriereId) {
   if (port === null) return { error: FEHLER.PORT_UNGUELTIG };
   const protokoll = normalizeProtokoll(v.protokoll);
   if (protokoll === null) return { error: FEHLER.PROTOKOLL_UNGUELTIG };
-  const ids = new Set(project.devices.map((d) => d.id));
-  if (!ids.has(v.von) || !ids.has(v.nach)) return { error: FEHLER.GERAET_FEHLT };
+  const geraet = (id) => project.devices.find((d) => d.id === id);
+  if (!geraet(v.von) || !geraet(v.nach)) return { error: FEHLER.GERAET_FEHLT };
   if (v.von === v.nach) return { error: FEHLER.SELBST };
+  // Anschluss fehlt oder gehört nicht zum Gerät (z. B. nach Gerätewechsel) → erster Anschluss.
+  const gueltig = (d, a) => (anschluesseVon(d).some((x) => x.id === a) ? a : anschluesseVon(d)[0].id);
+  const vonAnschluss = gueltig(geraet(v.von), v.vonAnschluss);
+  const nachAnschluss = gueltig(geraet(v.nach), v.nachAnschluss);
   const doppelt = project.connections.some((c) => c.id !== ignoriereId
-    && c.von === v.von && c.nach === v.nach && c.port === port && c.protokoll === protokoll);
+    && c.von === v.von && c.nach === v.nach && c.port === port && c.protokoll === protokoll
+    && gueltig(geraet(c.von), c.vonAnschluss) === vonAnschluss && gueltig(geraet(c.nach), c.nachAnschluss) === nachAnschluss);
   if (doppelt) return { error: FEHLER.DOPPELT };
-  return { port, protokoll };
+  return { port, protokoll, vonAnschluss, nachAnschluss };
 }
 
 export function addConnection(project, felder) {
@@ -121,6 +148,8 @@ export function addConnection(project, felder) {
     id,
     von: felder.von,
     nach: felder.nach,
+    vonAnschluss: geprueft.vonAnschluss,
+    nachAnschluss: geprueft.nachAnschluss,
     port: geprueft.port,
     protokoll: geprueft.protokoll,
     zweck: felder.zweck ?? '',
@@ -136,7 +165,7 @@ export function updateConnection(project, id, patch) {
   const neu = { ...alt, ...rest };
   const geprueft = pruefeVerbindung(project, neu, id);
   if (geprueft.error) return geprueft;
-  const fertig = { ...neu, port: geprueft.port, protokoll: geprueft.protokoll };
+  const fertig = { ...neu, port: geprueft.port, protokoll: geprueft.protokoll, vonAnschluss: geprueft.vonAnschluss, nachAnschluss: geprueft.nachAnschluss };
   return mitZweckFarben({ ...project, connections: project.connections.map((c) => (c.id === id ? fertig : c)) });
 }
 

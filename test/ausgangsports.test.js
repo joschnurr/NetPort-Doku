@@ -14,11 +14,11 @@ test('Gerät mit Ausgangsports: Datei-Rundreise, ungültige fallen weg, Zeile �
   assert.deepEqual(parseProject(serializeProject(a.project)).project, a.project);
   assert.deepEqual(geraetZeilen(a.project.devices[0]), ['Panel', '⇢ 5900', '↗ 443, 1194/UDP']);
   const roh = JSON.parse(serializeProject(a.project));
-  roh.devices[0].ausgangsports.push({ port: 99999, protokoll: 'TCP' });
+  roh.devices[0].anschluesse[0].ausgangsports.push({ port: 99999, protokoll: 'TCP' }); // seit 0.8 zählt die Anschlussliste
   const r = parseProject(JSON.stringify(roh));
   assert.equal(r.project.devices[0].ausgangsports.length, 2);
   assert.match(r.warnung, /ungültige/);
-  delete roh.devices[0].ausgangsports;
+  delete roh.devices[0].anschluesse[0].ausgangsports;
   assert.deepEqual(parseProject(JSON.stringify(roh)).project.devices[0].ausgangsports, []);
 });
 

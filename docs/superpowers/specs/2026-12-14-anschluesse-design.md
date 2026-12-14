@@ -31,7 +31,9 @@ eine Verbindung läuft – mit dessen IP. Dazu: einen bestehenden Pfeil grafisch
 ## Datenmodell
 
 - Gerät: `anschluesse: [{ id, name, ip, maske, gateway, zone, ports, ausgangsports }]`, mindestens einer.
-  Die bisherigen Gerätefelder `ip, maske, gateway, zone, ports, ausgangsports` entfallen im Gerät.
+  Die bisherigen Gerätefelder `ip, maske, gateway, zone, ports, ausgangsports` bleiben als **Spiegel des
+  ersten Anschlusses** erhalten (nur das Modell schreibt sie). *Entscheidung beim Bauen:* so laufen alle
+  Leser für Ein-Anschluss-Geräte unverändert, und 0.7 kann 0.8-Dateien noch öffnen (zeigt X1).
 - Verbindung: zusätzlich `vonAnschluss`, `nachAnschluss` (IDs). Fehlend/ungültig → erster Anschluss.
 - Doppelte Verbindung = gleiche Geräte **und** Anschlüsse, Port, Protokoll.
 - Alte Anlage-Dateien: Gerätefelder werden zum Anschluss „X1“; `formatVersion` bleibt (Zusatzfeld wie
