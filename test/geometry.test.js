@@ -201,7 +201,7 @@ test('Kasten mit mehreren Anschlüssen: Abstand und Trennlinie vor jedem Anschlu
   assert.equal(r.h, 20 + 2 * 16, 'ein Anschluss: Höhe wie bisher');
 });
 
-test('andockPunkte: eingehend links, ausgehend rechts am Streifen des Anschlusses; ein Anschluss frei', () => {
+test('andockPunkte: eingehend links, ausgehend rechts; mehrere Anschlüsse am Streifen, einer am Kasten', () => {
   let { p, ipc, robo } = ipcMitZwei();
   const [x1, x2] = p.devices.find((d) => d.id === ipc).anschluesse;
   p = addConnection(p, { von: robo, nach: ipc, nachAnschluss: x2.id, port: 502 }).project;
@@ -214,7 +214,11 @@ test('andockPunkte: eingehend links, ausgehend rechts am Streifen des Anschlusse
   const raus = punkte[gruppen.findIndex((g) => g.von === ipc)];
   const s2 = anschlussRechteck(d, x2.id); const s1 = anschlussRechteck(d, x1.id);
   assert.deepEqual(rein.nach, { x: d.x, y: s2.y + s2.h / 2, richtung: 2 });
-  assert.equal(rein.von, null, 'Roboter hat einen Anschluss');
+  const r = geraete.get(robo); const rr = geraetRechteck(r);
+  assert.deepEqual(rein.von, { x: r.x + rr.w, y: rr.y + rr.h / 2, richtung: 0 }, 'ein Anschluss: rechts mittig am Kasten');
+  const frei = andockPunkte(gruppen, geraete, undefined, { alle: false });
+  assert.equal(frei[gruppen.findIndex((g) => g.nach === ipc)].von, null, 'Schalter aus: ein Anschluss bleibt frei');
+  assert.ok(frei[gruppen.findIndex((g) => g.nach === ipc)].nach, 'mehrere Anschlüsse docken weiter an');
   assert.deepEqual(raus.von, { x: d.x + s1.w, y: s1.y + s1.h / 2, richtung: 0 });
 });
 

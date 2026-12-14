@@ -53,6 +53,7 @@ export function anordnungsWahl(project) {
     rahmen: a.rahmen === true,
     linien: a.linien === 'eckig' ? 'eckig' : 'gerade',
     auffaechern: a.auffaechern === true,
+    seitlich: a.seitlich !== false, // Pfeile links ein, rechts aus – auch bei Geräten mit einem Anschluss (seit 0.8.2)
     gruppenAbstand: abstand(a.gruppenAbstand, 'gruppenAbstand'),
     rahmenRand: abstand(a.rahmenRand, 'rahmenRand'),
   };
@@ -277,6 +278,14 @@ export function setzeAuffaechern(project, an) {
   const wahl = anordnungsWahl(project);
   if (wahl.auffaechern === an && project.anordnung) return project;
   return { ...project, anordnung: { ...wahl, auffaechern: an } };
+}
+
+// Pfeile bei allen Geräten links ankommen und rechts abgehen lassen (aus: nur bei Geräten mit
+// mehreren Anschlüssen, sonst günstigste Seite).
+export function setzeSeitlich(project, an) {
+  const wahl = anordnungsWahl(project);
+  if (wahl.seitlich === an && project.anordnung) return project;
+  return { ...project, anordnung: { ...wahl, seitlich: an } };
 }
 
 // Linienführung der Pfeile: 'gerade' (auch schräg) oder 'eckig' (rechtwinklig mit Ecken).
