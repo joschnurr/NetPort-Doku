@@ -2,7 +2,7 @@
 import { ipMitPraefix } from '../core/netz.js';
 import { T, esc } from './texte.js';
 import { addDevice, freierName, removeDevice, updateDevice, dupliziereGeraet } from '../core/model.js';
-import { portsFuerTyp, ausgangsportsFuerTyp, symbolFuerTyp, entferneTyp, dupliziereTyp } from '../core/pool.js';
+import { anschluesseFuerTyp, symbolFuerTyp, entferneTyp, dupliziereTyp } from '../core/pool.js';
 import { symbolIcon } from '../core/symbole.js';
 import { bearbeiteGeraet, bearbeiteTyp, speicherePool } from './dialogs.js';
 
@@ -11,7 +11,7 @@ export function legeGeraetAn(store, typName, pos) {
   store.apply((p) => {
     const n = p.devices.length;
     const r = addDevice(p, {
-      name: freierName(p.devices, typName), typ: typName, ports: portsFuerTyp(store.get().pool, typName), ausgangsports: ausgangsportsFuerTyp(store.get().pool, typName), symbol: symbolFuerTyp(store.get().pool, typName),
+      name: freierName(p.devices, typName), typ: typName, anschluesse: anschluesseFuerTyp(store.get().pool, typName), symbol: symbolFuerTyp(store.get().pool, typName),
       x: pos?.x ?? 40 + (n % 6) * 150, y: pos?.y ?? 40 + Math.floor(n / 6) * 110,
     });
     neueId = r.id;

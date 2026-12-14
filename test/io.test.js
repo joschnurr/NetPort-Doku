@@ -49,7 +49,7 @@ test('Ports werden normalisiert, ungültige verworfen', () => {
   const { p } = beispiel();
   const daten = JSON.parse(serializeProject(p));
   daten.connections[0].port = '2001';
-  daten.devices[1].ports.push({ port: 'abc', protokoll: 'TCP', bezeichnung: '' });
+  daten.devices[1].anschluesse[0].ports.push({ port: 'abc', protokoll: 'TCP', bezeichnung: '' }); // seit 0.8 zählt die Anschlussliste
   const r = parseProject(JSON.stringify(daten));
   assert.equal(r.project.connections[0].port, 2001);
   assert.equal(r.project.devices[1].ports.length, 1);

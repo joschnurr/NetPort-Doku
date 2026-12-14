@@ -137,3 +137,134 @@ test('Zu lange Zeilen werden umgebrochen: Ports nach dem Komma, Namen am Leerzei
   const wort = geraetLayout({ ...d, name: 'X'.repeat(60), ports: [] });
   assert.ok(wort.zeilen.length >= 2 && wort.zeilen.every((z) => z.text.length * 8 + 24 <= GERAET_MAX));
 });
+
+// ---- Anschlüsse (0.8) ----
+import { anschlussRechteck, geraetZeilen as zeilenVon } from '../src/core/geometry.js';
+
+function ipcMitZwei() {
+  let p = createProject();
+  let ipc; let robo;
+  ({ project: p, id: ipc } = addDevice(p, { name: 'IPC', anschluesse: [
+    { name: 'X1', ip: '192.168.241.70', maske: 24, ports: [{ port: 3389, protokoll: 'TCP', bezeichnung: 'RDP' }] },
+    { name: 'X2', ip: '192.168.125.2', maske: 24, gateway: '192.168.125.254', ports: [{ port: 502, protokoll: 'TCP', bezeichnung: '' }] },
+  ] }));
+  ({ project: p, id: robo } = addDevice(p, { name: 'Roboter', ip: '192.168.125.1', x: 400 }));
+  return { p, ipc, robo };
+}
+
+test('Kasten mit mehreren Anschlüssen: je Anschluss ein Block, ein Anschluss wie bisher', () => {
+  const { p, ipc, robo } = ipcMitZwei();
+  assert.deepEqual(zeilenVon(p.devices.find((d) => d.id === ipc)),
+    ['IPC', 'X1 192.168.241.70/24', '⇢ 3389', 'X2 192.168.125.2/24', 'GW 192.168.125.254', '⇢ 502']);
+  assert.deepEqual(zeilenVon(p.devices.find((d) => d.id === robo)), ['Roboter', '192.168.125.1']);
+});
+
+test('anschlussRechteck: Streifen des Anschlusses im Kasten; ein Anschluss = ganzer Kasten', () => {
+  const { p, ipc, robo } = ipcMitZwei();
+  const d = p.devices.find((x) => x.id === ipc);
+  const ganz = geraetRechteck(d);
+  const x2 = anschlussRechteck(d, d.anschluesse[1].id);
+  assert.equal(x2.x, ganz.x);
+  assert.equal(x2.w, ganz.w);
+  assert.equal(x2.y, ganz.y + 10 + 3 * 16 + 2 * 10, 'ab Zeile 4 (X2), nach zwei Trennabständen');
+  assert.equal(x2.h, 3 * 16, 'drei Zeilen: X2, GW, Ports');
+  const r = p.devices.find((x) => x.id === robo);
+  assert.deepEqual(anschlussRechteck(r, r.anschluesse[0].id), geraetRechteck(r));
+});
+
+test('gruppiereVerbindungen: ein Pfeil je Anschlusspaar', () => {
+  let { p, ipc, robo } = ipcMitZwei();
+  const [x1, x2] = p.devices.find((d) => d.id === ipc).anschluesse;
+  p = addConnection(p, { von: robo, nach: ipc, nachAnschluss: x2.id, port: 502 }).project;
+  p = addConnection(p, { von: robo, nach: ipc, nachAnschluss: x2.id, port: 503 }).project;
+  p = addConnection(p, { von: robo, nach: ipc, nachAnschluss: x1.id, port: 3389 }).project;
+  const g = gruppiereVerbindungen(p);
+  assert.equal(g.length, 2);
+  assert.deepEqual(g.map((x) => [x.nachAnschluss === x2.id ? 'X2' : 'X1', x.label]).sort(), [['X1', '3389/TCP'], ['X2', '502, 503/TCP']]);
+});
+
+// ---- Andocken, Trennlinien, Port-Farben (0.8.1) ----
+import { andockPunkte, portFarben, portStuecke, geradePunkte, TRENN } from '../src/core/geometry.js';
+import { umgehePunkte } from '../src/core/linienfuehrung.js';
+import { setzeZweckFarbe } from '../src/core/zwecke.js';
+
+test('Kasten mit mehreren Anschlüssen: Abstand und Trennlinie vor jedem Anschlussblock', () => {
+  const { p, ipc, robo } = ipcMitZwei();
+  const l = geraetLayout(p.devices.find((d) => d.id === ipc));
+  assert.equal(l.trenner.length, 2);
+  const x1 = l.zeilen.find((z) => z.text.startsWith('X1')); const x2 = l.zeilen.find((z) => z.text.startsWith('X2'));
+  assert.equal(x1.y, 10 + 16 + TRENN, 'nach Name und Trennabstand');
+  assert.ok(l.trenner[1] > x1.y && l.trenner[1] < x2.y, 'Trennlinie zwischen X1 und X2');
+  assert.equal(l.h, 10 + 6 * 16 + 2 * TRENN + 10);
+  const r = geraetLayout(p.devices.find((d) => d.id === robo));
+  assert.deepEqual(r.trenner, [], 'ein Anschluss: keine Trennlinie');
+  assert.equal(r.h, 20 + 2 * 16, 'ein Anschluss: Höhe wie bisher');
+});
+
+test('andockPunkte: eingehend links, ausgehend rechts am Streifen des Anschlusses; ein Anschluss frei', () => {
+  let { p, ipc, robo } = ipcMitZwei();
+  const [x1, x2] = p.devices.find((d) => d.id === ipc).anschluesse;
+  p = addConnection(p, { von: robo, nach: ipc, nachAnschluss: x2.id, port: 502 }).project;
+  p = addConnection(p, { von: ipc, vonAnschluss: x1.id, nach: robo, port: 80 }).project;
+  const gruppen = gruppiereVerbindungen(p);
+  const geraete = new Map(p.devices.map((d) => [d.id, d]));
+  const punkte = andockPunkte(gruppen, geraete);
+  const d = geraete.get(ipc);
+  const rein = punkte[gruppen.findIndex((g) => g.nach === ipc)];
+  const raus = punkte[gruppen.findIndex((g) => g.von === ipc)];
+  const s2 = anschlussRechteck(d, x2.id); const s1 = anschlussRechteck(d, x1.id);
+  assert.deepEqual(rein.nach, { x: d.x, y: s2.y + s2.h / 2, richtung: 2 });
+  assert.equal(rein.von, null, 'Roboter hat einen Anschluss');
+  assert.deepEqual(raus.von, { x: d.x + s1.w, y: s1.y + s1.h / 2, richtung: 0 });
+});
+
+test('andockPunkte: mehrere Pfeile am selben Anschluss verteilen sich im Streifen', () => {
+  let { p, ipc } = ipcMitZwei();
+  const x2 = p.devices.find((d) => d.id === ipc).anschluesse[1];
+  let oben; let unten;
+  ({ project: p, id: oben } = addDevice(p, { name: 'Oben', ip: '10.0.0.1', x: -400, y: -200 }));
+  ({ project: p, id: unten } = addDevice(p, { name: 'Unten', ip: '10.0.0.2', x: -400, y: 300 }));
+  p = addConnection(p, { von: unten, nach: ipc, nachAnschluss: x2.id, port: 502 }).project;
+  p = addConnection(p, { von: oben, nach: ipc, nachAnschluss: x2.id, port: 502 }).project;
+  const gruppen = gruppiereVerbindungen(p);
+  const punkte = andockPunkte(gruppen, new Map(p.devices.map((d) => [d.id, d])));
+  const yVon = (id) => punkte[gruppen.findIndex((g) => g.von === id)].nach.y;
+  const s = anschlussRechteck(p.devices.find((d) => d.id === ipc), x2.id);
+  assert.ok(yVon(oben) < yVon(unten), 'oberes Gerät dockt weiter oben an');
+  for (const id of [oben, unten]) assert.ok(yVon(id) > s.y && yVon(id) < s.y + s.h);
+});
+
+test('Linien mit Andockpunkt: gerade mit Stummel, rechtwinklig ab der festen Seite', () => {
+  const a = { x: 0, y: 0, w: 100, h: 100, andock: { x: 100, y: 70, richtung: 0 } };
+  const b = { x: 300, y: 0, w: 100, h: 40 };
+  const g = geradePunkte(a, b);
+  assert.deepEqual(g.punkte[0], [100, 70]);
+  assert.deepEqual(g.punkte[1], [114, 70]);
+  const ziel = { x: -300, y: 0, w: 100, h: 100, andock: { x: -300, y: 30, richtung: 2 } };
+  const e = umgehePunkte({ ...a }, ziel, [a, ziel]);
+  assert.deepEqual(e.punkte[0], [100, 70], 'verlässt die Quelle rechts');
+  assert.deepEqual(e.punkte.at(-1), [-300, 30], 'kommt links am Ziel an');
+  assert.ok(e.punkte[1][0] > 100, 'erstes Stück geht nach rechts');
+  assert.ok(e.punkte.at(-2)[0] < -300, 'letztes Stück kommt von links');
+});
+
+test('portFarben und portStuecke: Port in der Farbe seiner Verwendung, je Anschluss und Richtung', () => {
+  let { p, ipc, robo } = ipcMitZwei();
+  const [x1, x2] = p.devices.find((d) => d.id === ipc).anschluesse;
+  p = addConnection(p, { von: robo, nach: ipc, nachAnschluss: x2.id, port: 502, zweck: 'Roboter' }).project;
+  p = setzeZweckFarbe(p, 'Roboter', '#123456');
+  const f = portFarben(p, p.devices.find((d) => d.id === ipc));
+  assert.equal(f.get(`${x2.id}|ein|502/TCP`), '#123456');
+  assert.equal(f.get(`${x1.id}|ein|502/TCP`), undefined, 'nur am Anschluss der Verbindung');
+  const r = portFarben(p, p.devices.find((d) => d.id === robo));
+  assert.equal(r.get(`${p.devices.find((d) => d.id === robo).anschluesse[0].id}|aus|502/TCP`), '#123456');
+  assert.deepEqual(portStuecke('⇢ 102, 161/UDP'), [{ text: '⇢ ' }, { text: '102', port: '102/TCP' }, { text: ', ' }, { text: '161/UDP', port: '161/UDP' }]);
+});
+
+test('geradePunkte: Ziel auf der Gegenseite → um den Kasten herum statt hindurch', () => {
+  const a = { x: 0, y: 0, w: 100, h: 100, andock: { x: 100, y: 50, richtung: 0 } };
+  const links = { x: -300, y: 80, w: 100, h: 40 };
+  const { punkte } = geradePunkte(a, links);
+  assert.deepEqual(punkte.slice(0, 4), [[100, 50], [114, 50], [114, 114], [-14, 114]], 'rechts raus, unten herum, links vorbei');
+  assert.ok(punkte.at(-1)[0] <= -200, 'endet am Ziel');
+});

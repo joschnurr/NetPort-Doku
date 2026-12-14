@@ -58,14 +58,15 @@ test('Gerät: Maske und Gateway im Modell, in der Box, beim Duplizieren und in d
   const gelesen = parseProject(serializeProject(a.project)).project.devices[0];
   assert.deepEqual([gelesen.maske, gelesen.gateway], [24, '192.168.1.1']);
   const roh = JSON.parse(serializeProject(a.project));
-  roh.devices[0].maske = '255.255.0.0';
+  const x1 = roh.devices[0].anschluesse[0]; // seit 0.8 zählt die Anschlussliste
+  x1.maske = '255.255.0.0';
   assert.equal(parseProject(JSON.stringify(roh)).project.devices[0].maske, 16, 'Maske als Text wird umgerechnet');
-  roh.devices[0].maske = '255.0.255.0';
-  roh.devices[0].gateway = 'kaputt';
+  x1.maske = '255.0.255.0';
+  x1.gateway = 'kaputt';
   const r = parseProject(JSON.stringify(roh));
   assert.deepEqual([r.project.devices[0].maske, r.project.devices[0].gateway], [null, '']);
   assert.match(r.warnung, /2 ungültige Subnetzmaske/);
-  delete roh.devices[0].maske; delete roh.devices[0].gateway;
+  delete x1.maske; delete x1.gateway;
   const alt = parseProject(JSON.stringify(roh)).project.devices[0];
   assert.deepEqual([alt.maske, alt.gateway], [null, ''], 'ältere Dateien ohne die Felder');
 });

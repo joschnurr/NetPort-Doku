@@ -9,10 +9,11 @@
 // Verbindungen werden übersprungen, fehlerhafte Zeilen mit Zeilennummer gemeldet.
 // Rein und ohne DOM; das Ergebnis übernimmt die Oberfläche als EINEN Rückgängig-Schritt.
 import { addDevice, updateDevice, addConnection, normalizePort, normalizeProtokoll, FEHLER } from './model.js';
-import { portsFuerTyp, ausgangsportsFuerTyp, symbolFuerTyp, PORT_NAMEN } from './pool.js';
+import { anschluesseFuerTyp, symbolFuerTyp, PORT_NAMEN } from './pool.js';
 import { rateSymbol } from './symbole.js';
 import { praefixAusEingabe, normalisiereGateway } from './netz.js';
 import { geraetRechteck, GERAET_BREITE } from './geometry.js';
+import { anschluesseVon, neuerAnschluss, ALT_FELDER } from './anschluesse.js';
 
 // ---- CSV lesen -------------------------------------------------------------------------
 
@@ -57,12 +58,14 @@ const schluessel = (s) => String(s).toLowerCase().replace(/ä/g, 'ae').replace(/
 const VARIANTEN = {
   von: ['quelle', 'source', 'src', 'von', 'quellgeraet', 'quellname'],
   vonTyp: ['quelltyp', 'sourcetype'],
+  vonAnschluss: ['quellanschluss', 'quellschnittstelle', 'sourceinterface', 'srcinterface'],
   vonIp: ['quellip', 'sourceip', 'srcip', 'quelladresse', 'quellipadresse'],
   vonMaske: ['quellsubnetzmaske', 'quellmaske', 'quellsubnet', 'quellnetzmaske', 'sourcemask', 'sourcesubnet'],
   vonGateway: ['quellgateway', 'quellgw', 'sourcegateway'],
   vonZone: ['quellzone', 'sourcezone', 'srczone'],
   nach: ['ziel', 'destination', 'dest', 'dst', 'nach', 'zielgeraet', 'zielname'],
   nachTyp: ['zieltyp', 'destinationtype'],
+  nachAnschluss: ['zielanschluss', 'zielschnittstelle', 'destinationinterface', 'dstinterface'],
   nachIp: ['zielip', 'destinationip', 'dstip', 'destip', 'zieladresse', 'zielipadresse'],
   nachMaske: ['zielsubnetzmaske', 'zielmaske', 'zielsubnet', 'zielnetzmaske', 'destinationmask', 'destinationsubnet'],
   nachGateway: ['zielgateway', 'zielgw', 'destinationgateway'],
@@ -74,6 +77,7 @@ const VARIANTEN = {
   bemerkung: ['bemerkung', 'bemerkungen', 'kommentar', 'comment', 'notiz', 'hinweis'],
   name: ['name', 'geraet', 'geraetename', 'hostname', 'device'],
   typ: ['typ', 'geraetetyp', 'type'],
+  anschluss: ['anschluss', 'schnittstelle', 'interface', 'netzwerkanschluss'],
   ip: ['ip', 'ipadresse', 'adresse', 'ipnetz', 'address'],
   maske: ['subnetzmaske', 'maske', 'subnetmask', 'subnet', 'netzmaske', 'netmask', 'praefix', 'prefix'],
   gateway: ['gateway', 'gw', 'standardgateway', 'defaultgateway'],
@@ -101,8 +105,8 @@ function spaltenVon(kopf, felder) {
   return index;
 }
 
-const FREIGABE_FELDER = ['von', 'vonTyp', 'vonIp', 'vonMaske', 'vonGateway', 'vonZone', 'nach', 'nachTyp', 'nachIp', 'nachMaske', 'nachGateway', 'nachZone', 'port', 'protokoll', 'dienst', 'zweck', 'bemerkung'];
-const GERAETE_FELDER = ['name', 'typ', 'ip', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports', 'bemerkung', 'symbol'];
+const FREIGABE_FELDER = ['von', 'vonTyp', 'vonAnschluss', 'vonIp', 'vonMaske', 'vonGateway', 'vonZone', 'nach', 'nachTyp', 'nachAnschluss', 'nachIp', 'nachMaske', 'nachGateway', 'nachZone', 'port', 'protokoll', 'dienst', 'zweck', 'bemerkung'];
+const GERAETE_FELDER = ['name', 'typ', 'anschluss', 'ip', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports', 'bemerkung', 'symbol'];
 
 export const FEHLER_IMPORT = {
   LEER: 'Die Datei enthält keine Zeilen.',
@@ -168,7 +172,9 @@ export function importiereCsv(project, text, pool) {
   const geaendert = new Set();
   const finde = (name) => p.devices.find((d) => d.name.trim().toLowerCase() === name.trim().toLowerCase());
 
-  // Gerät holen oder anlegen; nicht leere Werte aus der Datei übernehmen.
+  // Gerät holen oder anlegen; nicht leere Werte aus der Datei übernehmen. Netzwerte und Ports
+  // gehören zu einem Anschluss: über werte.anschluss (fehlt er am Gerät, wird er angelegt), sonst
+  // über die IP, sonst der erste. Ergebnis { id, anschluss } oder { error }.
   const geraet = (werte) => {
     const netz = netzfelder(werte);
     if (netz.error) return netz;
@@ -180,33 +186,57 @@ export function importiereCsv(project, text, pool) {
       if (r.error) return r;
       felder[k] = r.ports;
     }
+    const netzwerte = Object.fromEntries(ALT_FELDER.filter((k) => k in felder).map((k) => [k, felder[k]]));
+    const geraetewerte = Object.fromEntries(['typ', 'bemerkung'].filter((k) => k in felder).map((k) => [k, felder[k]]));
+    const anschlussName = (werte.anschluss ?? '').trim();
+    const gleich = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
     const vorhanden = finde(werte.name);
     if (vorhanden) {
-      const aenderung = Object.fromEntries(Object.entries(felder).filter(([k, v]) => JSON.stringify(vorhanden[k]) !== JSON.stringify(v)));
-      if (Object.keys(aenderung).length) {
-        p = updateDevice(p, vorhanden.id, aenderung);
+      const liste = anschluesseVon(vorhanden);
+      let ziel = anschlussName ? liste.find((a) => gleich(a.name, anschlussName))
+        : (felder.ip && liste.find((a) => a.ip === felder.ip)) || liste[0];
+      let neueListe = liste;
+      if (!ziel) { // genannter Anschluss fehlt → anlegen
+        ziel = neuerAnschluss({ name: anschlussName }, anschlussName);
+        neueListe = [...liste, ziel];
+      }
+      const aenderungA = Object.fromEntries(Object.entries(netzwerte).filter(([k, v]) => JSON.stringify(ziel[k]) !== JSON.stringify(v)));
+      const aenderungG = Object.fromEntries(Object.entries(geraetewerte).filter(([k, v]) => JSON.stringify(vorhanden[k]) !== JSON.stringify(v)));
+      if (neueListe !== liste || Object.keys(aenderungA).length || Object.keys(aenderungG).length) {
+        neueListe = neueListe.map((a) => (a.id === ziel.id ? { ...a, ...aenderungA } : a));
+        p = updateDevice(p, vorhanden.id, { ...aenderungG, anschluesse: neueListe });
         if (!neueIds.includes(vorhanden.id)) geaendert.add(vorhanden.id);
       }
-      return { id: vorhanden.id };
+      return { id: vorhanden.id, anschluss: ziel.id };
     }
     const typ = felder.typ ?? '';
+    // Anschlüsse aus dem Gerätetyp (sonst X1); die Werte der Zeile gehen an den genannten
+    // Anschluss (fehlt er in der Vorlage: neu) bzw. an den ersten.
+    let liste = anschluesseFuerTyp(pool, typ);
+    if (!liste.length) liste = [{ name: anschlussName || 'X1', ports: [], ausgangsports: [] }];
+    let i = anschlussName ? liste.findIndex((a) => gleich(a.name, anschlussName)) : 0;
+    if (i < 0) { liste = [...liste, { name: anschlussName, ports: [], ausgangsports: [] }]; i = liste.length - 1; }
+    liste = liste.map((a, j) => (j === i ? { ...a, ...netzwerte } : a));
     const r = addDevice(p, {
       name: werte.name.trim(),
-      ports: portsFuerTyp(pool, typ),
-      ausgangsports: ausgangsportsFuerTyp(pool, typ),
       symbol: symbolFuerTyp(pool, typ) || rateSymbol(typ || werte.name),
-      ...felder,
+      ...geraetewerte,
+      anschluesse: liste,
     });
     p = r.project;
     neueIds.push(r.id);
-    return { id: r.id };
+    return { id: r.id, anschluss: p.devices.find((d) => d.id === r.id).anschluesse[i].id };
   };
 
-  // Dienstname am Zielgerät hinterlegen, wenn der Port dort noch fehlt.
-  const portAmZiel = (id, port, protokoll, dienst) => {
+  // Dienstname am Ziel-Anschluss hinterlegen, wenn der Port dort noch fehlt.
+  const portAmZiel = (id, anschlussId, port, protokoll, dienst) => {
     const d = p.devices.find((x) => x.id === id);
-    if (d.ports.some((q) => q.port === port && q.protokoll === protokoll)) return;
-    p = updateDevice(p, id, { ports: [...d.ports, { port, protokoll, bezeichnung: dienst || PORT_NAMEN[port] || '' }] });
+    const liste = anschluesseVon(d);
+    const a = liste.find((x) => x.id === anschlussId) ?? liste[0];
+    if (a.ports.some((q) => q.port === port && q.protokoll === protokoll)) return;
+    const ports = [...a.ports, { port, protokoll, bezeichnung: dienst || PORT_NAMEN[port] || '' }];
+    p = updateDevice(p, id, { anschluesse: liste.map((x) => (x.id === a.id ? { ...x, ports } : x)) });
     if (!neueIds.includes(id)) geaendert.add(id);
   };
 
@@ -228,7 +258,7 @@ export function importiereCsv(project, text, pool) {
     const protokoll = normalizeProtokoll(lies(fs, 'protokoll') || 'TCP');
     if (protokoll === null) { fehler(FEHLER.PROTOKOLL_UNGUELTIG); continue; }
     const seite = (prefix) => ({
-      name: prefix === 'von' ? vonName : nachName,
+      name: prefix === 'von' ? vonName : nachName, anschluss: lies(fs, `${prefix}Anschluss`),
       typ: lies(fs, `${prefix}Typ`), ip: lies(fs, `${prefix}Ip`), maske: lies(fs, `${prefix}Maske`),
       gateway: lies(fs, `${prefix}Gateway`), zone: lies(fs, `${prefix}Zone`),
     });
@@ -237,12 +267,12 @@ export function importiereCsv(project, text, pool) {
     const nach = geraet(seite('nach'));
     if (nach.error) { fehler(`Ziel: ${nach.error}`); continue; }
     for (const port of pl.ports) {
-      const r = addConnection(p, { von: von.id, nach: nach.id, port, protokoll, zweck: lies(fs, 'zweck'), bemerkung: lies(fs, 'bemerkung') });
+      const r = addConnection(p, { von: von.id, nach: nach.id, vonAnschluss: von.anschluss, nachAnschluss: nach.anschluss, port, protokoll, zweck: lies(fs, 'zweck'), bemerkung: lies(fs, 'bemerkung') });
       if (r.error === FEHLER.DOPPELT) { bericht.doppelt += 1; continue; }
       if (r.error) { fehler(r.error); continue; }
       p = r.project;
       bericht.verbindungenNeu += 1;
-      portAmZiel(nach.id, port, protokoll, lies(fs, 'dienst'));
+      portAmZiel(nach.id, nach.anschluss, port, protokoll, lies(fs, 'dienst'));
     }
   }
 

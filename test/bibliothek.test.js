@@ -97,3 +97,36 @@ test('store.setPool meldet vollen Browserspeicher, der Pool gilt im Fenster trot
   const ok = createStore({ storage: { getItem: () => null, setItem() {}, removeItem() {} } });
   assert.deepEqual(ok.setPool(p), { gespeichert: true });
 });
+
+// ---- Gerätetypen mit Anschlüssen (0.8) ----
+import { anschluesseFuerTyp, portsFuerTyp } from '../src/core/pool.js';
+
+const IPC_TYP = { name: 'Roboterzelle IPC', symbol: 'pc', anschluesse: [
+  { name: 'X1', ports: [{ port: 3389 }] },
+  { name: 'X2', ports: [{ port: 502, bezeichnung: 'Modbus' }], ausgangsports: [{ port: 102 }] },
+] };
+
+test('Typ mit mehreren Anschlüssen: speichern, Ports je Anschluss geprüft, Spiegel = X1', () => {
+  const p = setzeTyp(STANDARD_POOL, IPC_TYP);
+  const t = p.typen.find((x) => x.name === 'Roboterzelle IPC');
+  assert.deepEqual(t.anschluesse.map((a) => [a.name, a.ports.map((x) => x.port), a.ausgangsports.map((x) => x.port)]), [['X1', [3389], []], ['X2', [502], [102]]]);
+  assert.equal(t.anschluesse[0].ports[0].bezeichnung, 'RDP', 'bekannter Dienstname ergänzt');
+  assert.deepEqual(portsFuerTyp(p, 'Roboterzelle IPC').map((x) => x.port), [3389], 'Altfunktion liefert X1');
+  assert.ok(setzeTyp(STANDARD_POOL, { name: 'Kaputt', anschluesse: [{ name: 'X1', ports: [{ port: 0 }] }] }).error);
+});
+
+test('anschluesseFuerTyp: Typ ohne Anschlüsse (alt, AutoRules) → X1 aus seinen Ports; unbekannter Typ → []', () => {
+  assert.deepEqual(anschluesseFuerTyp(STANDARD_POOL, 'SPS').map((a) => [a.name, a.ports.map((x) => x.port)]), [['X1', [102]]]);
+  assert.deepEqual(anschluesseFuerTyp(STANDARD_POOL, 'Gibt es nicht'), []);
+  const p = setzeTyp(STANDARD_POOL, IPC_TYP);
+  assert.deepEqual(anschluesseFuerTyp(p, 'Roboterzelle IPC').map((a) => a.name), ['X1', 'X2']);
+});
+
+test('Bibliothek-Rundreise und Zusammenführen berücksichtigen Anschlüsse', () => {
+  const p = setzeTyp(STANDARD_POOL, IPC_TYP);
+  const zurueck = parsePool(serializePool(p));
+  assert.deepEqual(anschluesseFuerTyp(zurueck, 'Roboterzelle IPC').map((a) => a.ports.map((x) => x.port)), [[3389], [502]]);
+  const anders = setzeTyp(STANDARD_POOL, { ...IPC_TYP, anschluesse: [IPC_TYP.anschluesse[0]] });
+  const r = fuehreZusammen(p, anders);
+  assert.ok(r.pool.typen.some((t) => t.name === 'Roboterzelle IPC (2)'), 'anderer Anschluss-Aufbau = anderer Inhalt');
+});

@@ -1,5 +1,7 @@
 // Geometrie fürs Blatt – rein und ohne DOM, damit sie in Node testbar bleibt.
 import { ipMitPraefix } from './netz.js';
+import { anschluesseVon, anschlussVon, hatMehrere } from './anschluesse.js';
+import { zweckFarbe } from './zwecke.js';
 
 export const GERAET_BREITE = 160;
 const ZEILE = 16;
@@ -8,15 +10,26 @@ const RAND = 10;
 // Ports kurz: „102, 443“, nur Nicht-TCP mit Protokoll („161/UDP“).
 export const portKurz = (ports) => (ports ?? []).map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ');
 
-// Textzeilen eines Geräts: Name, Typ, IP (mit /Präfix), Gateway, Eingangsports (⇢), Ausgangsports (↗); leere entfallen.
-export function geraetZeilen(d) {
-  const ein = d.ports?.length ? `⇢ ${portKurz(d.ports)}` : '';
-  const aus = d.ausgangsports?.length ? `↗ ${portKurz(d.ausgangsports)}` : '';
-  // IP mit Präfix („192.168.1.10/24“), sofern die IP nicht schon eins trägt; Gateway eigene Zeile.
-  const ip = ipMitPraefix(d);
-  const gw = d.gateway ? `GW ${d.gateway}` : '';
-  return [d.name || '–', d.typ, ip, gw, ein, aus].filter(Boolean);
+// Textzeilen eines Geräts mit Art und Anschluss: Name, Typ, dann je Anschluss IP (mit /Präfix),
+// Gateway, Eingangsports (⇢), Ausgangsports (↗); leere entfallen. Bei mehreren Anschlüssen beginnt
+// jeder Block mit „X2 192.168.125.2/24“ (Art 'anschluss') – die Pfeile setzen dort an.
+function zeilenMitAnschluss(d) {
+  const mehrere = hatMehrere(d);
+  const kopf = [{ text: d.name || '–', art: 'name' }, ...(d.typ ? [{ text: d.typ, art: 'zeile' }] : [])];
+  const bloecke = anschluesseVon(d).flatMap((a) => {
+    const ip = ipMitPraefix(a);
+    const zeilen = [
+      mehrere ? { text: `${a.name} ${ip}`.trim(), art: 'anschluss' } : (ip ? { text: ip, art: 'zeile' } : null),
+      a.gateway ? { text: `GW ${a.gateway}`, art: 'zeile' } : null,
+      a.ports?.length ? { text: `⇢ ${portKurz(a.ports)}`, art: 'zeile', ports: 'ein' } : null,
+      a.ausgangsports?.length ? { text: `↗ ${portKurz(a.ausgangsports)}`, art: 'zeile', ports: 'aus' } : null,
+    ];
+    return zeilen.filter(Boolean).map((z) => ({ ...z, anschluss: a.id }));
+  });
+  return [...kopf, ...bloecke];
 }
+
+export const geraetZeilen = (d) => zeilenMitAnschluss(d).map((z) => z.text);
 
 // Breite wächst mit dem längsten Text (ohne DOM geschätzt: Zeichen × mittlere Breite der
 // Schrift) von GERAET_BREITE bis GERAET_MAX; was dann nicht passt, wird umgebrochen – Ports
@@ -24,7 +37,7 @@ export function geraetZeilen(d) {
 export const GERAET_MAX = 260;
 export const SYMBOL_EINZUG = 38; // Symbol 22 px + Ränder; ohne Symbol 10 px
 const RECHTS = 14; // Platz für den Anschlusskreis am rechten Rand
-const ZEICHEN = { name: 8, zeile: 7 };
+const ZEICHEN = { name: 8, zeile: 7, anschluss: 7.5 };
 const textBreite = (t, art) => [...t].length * ZEICHEN[art];
 const einzug = (d) => (d.symbol ? SYMBOL_EINZUG : 10);
 
@@ -47,19 +60,110 @@ function umbrechen(text, art, platz) {
   return zeilen;
 }
 
-// Breite und fertig umbrochene Zeilen [{text, art: 'name' | 'zeile'}] eines Geräts.
+// Breite und fertig umbrochene Zeilen eines Geräts: [{text, art, anschluss, ports, y}], y = Oberkante
+// der Zeile relativ zum Kasten (Grundlinie bei y + 12). Bei mehreren Anschlüssen steht vor jedem
+// Anschlussblock ein Abstand TRENN mit einer Trennlinie in der Mitte (trenner: deren y).
+export const TRENN = 10;
 export function geraetLayout(d) {
-  const roh = geraetZeilen(d).map((text, i) => ({ text, art: i ? 'zeile' : 'name' }));
+  const roh = zeilenMitAnschluss(d);
   const rand = einzug(d) + RECHTS;
   const natuerlich = Math.max(...roh.map((z) => textBreite(z.text, z.art))) + rand;
   const w = Math.min(GERAET_MAX, Math.max(GERAET_BREITE, Math.ceil(natuerlich / 10) * 10));
-  const zeilen = roh.flatMap((z) => umbrechen(z.text, z.art, w - rand).map((text) => ({ text, art: z.art })));
-  return { w, zeilen, einzug: einzug(d) };
+  const mehrere = hatMehrere(d);
+  const zeilen = []; const trenner = [];
+  let y = RAND;
+  for (const z of roh) {
+    if (mehrere && z.art === 'anschluss') { trenner.push(y + TRENN / 2); y += TRENN; }
+    for (const text of umbrechen(z.text, z.art, w - rand)) {
+      zeilen.push({ text, art: z.art, anschluss: z.anschluss, ...(z.ports ? { ports: z.ports } : {}), y });
+      y += ZEILE;
+    }
+  }
+  return { w, h: y + RAND, zeilen, trenner, einzug: einzug(d) };
 }
 
 export function geraetRechteck(d) {
-  const { w, zeilen } = geraetLayout(d);
-  return { x: d.x, y: d.y, w, h: RAND * 2 + zeilen.length * ZEILE };
+  const { w, h } = geraetLayout(d);
+  return { x: d.x, y: d.y, w, h };
+}
+
+// Streifen eines Anschlusses im Kasten (seine Zeilen über die ganze Breite) – Pfeile setzen dort
+// an. Ein Anschluss oder Anschluss ohne Zeilen: der ganze Kasten.
+export function anschlussRechteck(d, id) {
+  const ganz = geraetRechteck(d);
+  if (!hatMehrere(d)) return ganz;
+  const zeilen = geraetLayout(d).zeilen.filter((z) => z.anschluss === id);
+  if (!zeilen.length) return ganz;
+  return { x: ganz.x, y: ganz.y + zeilen[0].y, w: ganz.w, h: zeilen.at(-1).y + ZEILE - zeilen[0].y };
+}
+
+// Andockpunkte (seit 0.8.1): Bei Geräten mit mehreren Anschlüssen kommen Pfeile links am Streifen
+// ihres Anschlusses an (eingehend) und gehen rechts davon ab (ausgehend) – so sieht man, zu welchem
+// Anschluss eine Verbindung gehört. Mehrere Pfeile an derselben Stelle verteilen sich über die Höhe
+// des Streifens, geordnet nach der Lage des anderen Endes (weniger Kreuzungen). Geräte mit einem
+// Anschluss bleiben frei (null): dort sucht die Linienführung die günstigste Seite.
+// gruppen: aus gruppiereVerbindungen; geraete: Map id → Gerät (mit aktueller Lage).
+// Ergebnis je Gruppe { von, nach }: { x, y, richtung } (richtung 0 = nach rechts, 2 = nach links) oder null.
+const ANDOCK_ABSTAND = 8;
+export function andockPunkte(gruppen, geraete) {
+  const ergebnis = gruppen.map(() => ({ von: null, nach: null }));
+  const stellen = new Map();
+  const mitte = (d) => { const r = geraetRechteck(d); return r.y + r.h / 2; };
+  gruppen.forEach((g, n) => {
+    for (const [ende, id, anschluss, andere] of [['von', g.von, g.vonAnschluss, g.nach], ['nach', g.nach, g.nachAnschluss, g.von]]) {
+      const d = geraete.get(id);
+      if (!d || !hatMehrere(d) || !geraete.has(andere)) continue;
+      const a = anschlussVon(d, anschluss).id;
+      const k = `${id}\u0000${a}\u0000${ende}`;
+      if (!stellen.has(k)) stellen.set(k, { d, a, ende, liste: [] });
+      stellen.get(k).liste.push({ n, gegen: mitte(geraete.get(andere)) });
+    }
+  });
+  for (const { d, a, ende, liste } of stellen.values()) {
+    const s = anschlussRechteck(d, a);
+    const schritt = liste.length > 1 ? Math.min(ANDOCK_ABSTAND, (s.h - 6) / (liste.length - 1)) : 0;
+    liste.sort((p, q) => p.gegen - q.gegen || p.n - q.n);
+    liste.forEach(({ n }, k) => {
+      const y = Math.round((s.y + s.h / 2 + (k - (liste.length - 1) / 2) * schritt) * 100) / 100;
+      ergebnis[n][ende] = ende === 'von' ? { x: s.x + s.w, y, richtung: 0 } : { x: s.x, y, richtung: 2 };
+    });
+  }
+  return ergebnis;
+}
+
+// Farben der Ports im Gerätekasten: ein Port bekommt die Farbe der Verwendung der Verbindung, die
+// an diesem Anschluss auf ihm ankommt (Eingangsports ⇢) bzw. von hier mit ihm abgeht (Ausgangs-
+// ports ↗) – dieselbe Farbe wie am Pfeil. Schlüssel `${anschlussId}|ein|102/TCP` → Farbe.
+export function portFarben(project, d) {
+  const farben = new Map();
+  for (const c of project.connections) {
+    const f = zweckFarbe(project, c.zweck);
+    if (!f) continue;
+    const port = `${c.port}/${c.protokoll}`;
+    if (c.nach === d.id) {
+      const k = `${anschlussVon(d, c.nachAnschluss).id}|ein|${port}`;
+      if (!farben.has(k)) farben.set(k, f);
+    }
+    if (c.von === d.id) {
+      const k = `${anschlussVon(d, c.vonAnschluss).id}|aus|${port}`;
+      if (!farben.has(k)) farben.set(k, f);
+    }
+  }
+  return farben;
+}
+
+// Eine Portzeile („⇢ 102, 161/UDP“ oder ihr umbrochener Rest) in Stücke zerlegen: Ports als
+// { port: '161/UDP', text } (TCP ohne Zusatz), dazwischen Text als { text }.
+export function portStuecke(text) {
+  const stuecke = [];
+  let rest = 0;
+  for (const m of text.matchAll(/(\d+)(?:\/([A-Za-z]+))?/g)) {
+    if (m.index > rest) stuecke.push({ text: text.slice(rest, m.index) });
+    stuecke.push({ text: m[0], port: `${m[1]}/${m[2] ?? 'TCP'}` });
+    rest = m.index + m[0].length;
+  }
+  if (rest < text.length) stuecke.push({ text: text.slice(rest) });
+  return stuecke;
 }
 
 // Eine Gruppe je geordnetem Paar (A→B und B→A getrennt); Beschriftung „102, 443/TCP“,
@@ -69,17 +173,18 @@ export function geraetRechteck(d) {
 export function gruppiereVerbindungen(project) {
   const gruppen = new Map();
   for (const c of project.connections) {
-    const k = `${c.von}\u0000${c.nach}`;
-    if (!gruppen.has(k)) gruppen.set(k, { von: c.von, nach: c.nach, verbindungen: [] });
+    // Ein Pfeil je Paar Quelle+Anschluss → Ziel+Anschluss.
+    const k = `${c.von}\u0000${c.vonAnschluss ?? ''}\u0000${c.nach}\u0000${c.nachAnschluss ?? ''}`;
+    if (!gruppen.has(k)) gruppen.set(k, { von: c.von, nach: c.nach, vonAnschluss: c.vonAnschluss, nachAnschluss: c.nachAnschluss, verbindungen: [] });
     gruppen.get(k).verbindungen.push(c);
   }
-  return [...gruppen.values()].map(({ von, nach, verbindungen }) => {
+  return [...gruppen.values()].map(({ von, nach, vonAnschluss, nachAnschluss, verbindungen }) => {
     const v = [...verbindungen].sort((a, b) => a.port - b.port || a.protokoll.localeCompare(b.protokoll));
     const einProtokoll = new Set(v.map((c) => c.protokoll)).size === 1;
     const teile = v.map((c) => ({ id: c.id, text: einProtokoll ? String(c.port) : `${c.port}/${c.protokoll}` }));
     const suffix = einProtokoll ? `/${v[0].protokoll}` : '';
     const label = teile.map((t) => t.text).join(', ') + suffix;
-    return { von, nach, ids: v.map((c) => c.id), label, teile, suffix };
+    return { von, nach, vonAnschluss, nachAnschluss, ids: v.map((c) => c.id), label, teile, suffix };
   });
 }
 
@@ -98,6 +203,42 @@ export function kantenPunkte(a, b, versatz = 0) {
   const x1 = r(ax + ox + dx * ta); const y1 = r(ay + oy + dy * ta);
   const x2 = r(bx + ox - dx * tb); const y2 = r(by + oy - dy * tb);
   return { x1, y1, x2, y2, lx: r((x1 + x2) / 2), ly: r((y1 + y2) / 2) };
+}
+
+// Gerade Linie, wenn ein Ende an einem Anschluss andockt (siehe andockPunkte): kurzer waagerechter
+// Stummel aus der Geräteseite, dann gerade zum anderen Ende. Liegt das andere Ende auf der
+// Gegenseite des Kastens, läuft die Linie erst ober- bzw. unterhalb um den Kasten herum, statt ihn
+// zu kreuzen. a, b: Geräterechtecke, optional mit andock { x, y, richtung }. Ohne Andockpunkt wie
+// kantenPunkte.
+export const STUMMEL = 14;
+const mittelpunkt = (q) => (q.andock ? [q.andock.x, q.andock.y] : [q.x + q.w / 2, q.y + q.h / 2]);
+function wegAus(q, gegen) {
+  const { x, y, richtung } = q.andock;
+  const rechts = richtung === 0;
+  const sx = x + (rechts ? STUMMEL : -STUMMEL);
+  const weg = [[x, y], [sx, y]];
+  const hinten = rechts ? gegen[0] < q.x + q.w : gegen[0] > q.x;
+  if (hinten) {
+    const yAus = gegen[1] >= q.y + q.h / 2 ? q.y + q.h + STUMMEL : q.y - STUMMEL;
+    weg.push([sx, yAus]);
+    const ganzDrueben = rechts ? gegen[0] < q.x : gegen[0] > q.x + q.w;
+    if (ganzDrueben) weg.push([rechts ? q.x - STUMMEL : q.x + q.w + STUMMEL, yAus]);
+  }
+  return weg;
+}
+export function geradePunkte(a, b, versatz = 0) {
+  if (!a.andock && !b.andock) {
+    const k = kantenPunkte(a, b, versatz);
+    return { punkte: [[k.x1, k.y1], [k.x2, k.y2]], lx: k.lx, ly: k.ly };
+  }
+  const wa = a.andock ? wegAus(a, mittelpunkt(b)) : null;
+  const wb = b.andock ? wegAus(b, mittelpunkt(a)).reverse() : null;
+  const punkt = (p) => ({ x: p[0], y: p[1], w: 0, h: 0 });
+  const k = kantenPunkte(wa ? punkt(wa.at(-1)) : a, wb ? punkt(wb[0]) : b);
+  const mitte = Number.isFinite(k.x1) ? [[k.x1, k.y1], [k.x2, k.y2]] : [];
+  const punkte = [...(wa ?? []), ...mitte, ...(wb ?? [])].filter((p, i, l) => !i || p[0] !== l[i - 1][0] || p[1] !== l[i - 1][1]);
+  const [lx, ly] = mitte.length ? [k.lx, k.ly] : punkte[Math.floor(punkte.length / 2)];
+  return { punkte, lx, ly };
 }
 
 // Rechtwinklige Linie (nur waagerechte und senkrechte Stücke) von Rand zu Rand.

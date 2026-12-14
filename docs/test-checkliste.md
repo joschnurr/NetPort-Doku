@@ -198,3 +198,36 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 
 1. Symbolauswahl zeigt die acht neuen Symbole (Industrieroboter, NAS, Backup, USV, Drucker, WLAN-AP, Barcode-/RFID-Leser, Antrieb) in Hell und Dunkel gut erkennbar, auch im PNG.
 2. AutoRules mit Namen wie „Synology NAS“, „KUKA Roboter“, „Backup-Server“ laden → passende Symbole werden vorgeschlagen.
+
+## Anschlüsse (0.8)
+
+1. Gerät öffnen (✎): ein Block „Anschluss X1“ mit IP, Maske, Gateway, Zone, Ports – sieht aus wie bisher; Kasten ohne „X1“.
+2. „+ Anschluss“ → X2; IP 192.168.125.2, Maske 24, Port 502 → Netzinfo im X2-Block zeigt 192.168.125.0/24; OK → Kasten zeigt „X1 …“ und „X2 192.168.125.2/24 ⇢ 502“.
+3. Zwei Anschlüsse mit gleicher Bezeichnung oder ungültiger Maske → Meldung mit dem Anschlussnamen, Dialog bleibt offen.
+4. Vom Kreis eines anderen Geräts auf die X2-Zeile ziehen → Dialog mit „Anschluss Ziel: X2“, Haken zeigen die Ports von X2; auf X1 umstellen → Haken wechseln.
+5. Pfeil setzt an der Zeile von X2 an – auch mit „Rechtwinklige Linien“; zwei Verbindungen zu X1 und X2 = zwei Pfeile.
+6. Tabelle unten: Spalten „Quell-Anschl./Ziel-Anschl.“ nur, solange ein Gerät mehrere Anschlüsse hat; Anschluss dort ändern → Pfeil wandert.
+7. Anschluss mit Verbindungen entfernen (×) → Hinweis, nach OK hängen die Verbindungen am verbleibenden Anschluss.
+8. Gerätetabelle: bei mehreren Anschlüssen IP/Maske/Gateway/Zone gesperrt (Tooltip), Ports „X1: … · X2: …“.
+9. Export → Regel-Freigabeliste CSV: Spalten Quell-/Ziel-Anschluss, IP/Maske vom Anschluss; Druckansicht: „X2 192.168.125.2/24“ in der IP-Spalte.
+10. Export → Geräteliste CSV: eine Zeile je Anschluss; Import derselben Datei in eine leere Anlage → gleiche Anschlüsse.
+11. Typ „+ Typ“ mit zwei Anschlüssen und Ports anlegen (keine IP-Felder) → Gerät aus diesem Typ hat X1/X2 mit den Ports; Bibliothek speichern/hinzuladen behält die Anschlüsse.
+12. Anlage aus 0.7 öffnen → alle Geräte haben X1 mit ihren bisherigen Werten; speichern und in 0.7 öffnen → X1-Werte sind da.
+
+## Andocken je Anschluss, Trennlinien, Port-Farben (0.8)
+
+1. Gerät mit X1/X2/X3: zwischen Kopf und jedem Anschlussblock Abstand mit gestrichelter Trennlinie; Gerät mit einem Anschluss unverändert.
+2. Rechts am Kasten je Anschluss ein Kreis auf Höhe seines Blocks; vom X2-Kreis auf ein Gerät ziehen → Dialog mit „Anschluss Quelle: X2“ vorgewählt.
+3. Eingehende Pfeile kommen links am Block ihres Anschlusses an, ausgehende gehen rechts davon ab – gerade und rechtwinklig.
+4. Mehrere Pfeile am selben Anschluss liegen nebeneinander innerhalb des Blocks (nicht übereinander).
+5. Gerade Linien: Ziel links von einem rechts abgehenden Pfeil → Linie läuft unter/über dem Kasten herum, nicht hindurch.
+6. Ports im Kasten (⇢ Eingang, ↗ Ausgang) mit Verbindung erscheinen fett in der Farbe ihrer Verwendung, wie am Pfeil; Farbe in der Legende ändern → Port im Kasten ändert mit. Ports ohne Verbindung bleiben grau.
+7. Druck/PNG: Trennlinien und farbige Ports sind mit drauf.
+
+## Pfeil-Ziel ziehen (0.8)
+
+1. Pfeil anklicken → an der Spitze ein runder Griff; ohne Auswahl kein Griff; nicht in PNG/Druck.
+2. Griff auf ein anderes Gerät ziehen (gestrichelte Vorschau) → alle Ports des Pfeils hängen dort; Strg+Z → zurück.
+3. Griff auf die X2-Zeile eines Geräts mit mehreren Anschlüssen → Ziel-Anschluss X2.
+4. Griff auf die Quelle → Meldung, nichts ändert sich; Ziel hat den Port schon → Meldung, diese Verbindung bleibt.
+5. Mit dem Finger (Tablet) dasselbe.

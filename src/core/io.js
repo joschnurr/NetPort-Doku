@@ -6,6 +6,7 @@ import { normalisiereSymbol } from './symbole.js';
 import { leseAnordnung } from './anordnung.js';
 import { leseDarstellung } from './darstellung.js';
 import { praefixAusEingabe, normalisiereGateway } from './netz.js';
+import { neuerAnschluss, mitSpiegel } from './anschluesse.js';
 
 const KEIN_PROJEKT = 'Das ist keine gültige NetPort-Doku-Datei.';
 const text = (v) => (v === undefined || v === null ? '' : String(v));
@@ -60,22 +61,37 @@ export function parseProject(eingabe) {
     if (r.error) { netzVerworfen += 1; return ''; }
     return r.gateway;
   };
-  const devices = daten.devices.map((d) => ({
+  // Anschlüsse (seit 0.8): aus der Liste – oder, bei älteren Dateien, aus den Gerätefeldern als X1.
+  // Die Gerätefelder selbst sind ab 0.8 nur ein Spiegel des ersten Anschlusses (mitSpiegel).
+  const anschluss = (a, name) => neuerAnschluss({
+    id: typeof a.id === 'string' ? a.id : undefined, name: text(a.name), ip: text(a.ip), maske: maske(a.maske),
+    gateway: gateway(a.gateway), zone: text(a.zone), ports: ports(a.ports), ausgangsports: ports(a.ausgangsports),
+  }, name);
+  const anschluesse = (d) => {
+    const roh = Array.isArray(d.anschluesse) ? d.anschluesse.filter((a) => a && typeof a === 'object') : [];
+    // Alte Datei: Gerätefelder → X1 (der Gerätename ist kein Anschlussname, daher name: '').
+    const liste = roh.length ? roh.map((a, i) => anschluss(a, `X${i + 1}`)) : [anschluss({ ...d, id: undefined, name: '' }, 'X1')];
+    // Doppelte IDs (von Hand bearbeitete Datei) bekommen eine neue.
+    const gesehen = new Set();
+    return liste.map((a) => {
+      const eindeutig = gesehen.has(a.id) ? { ...a, id: neuerAnschluss().id } : a;
+      gesehen.add(eindeutig.id);
+      return eindeutig;
+    });
+  };
+  const devices = daten.devices.map((d) => mitSpiegel({
     id: d.id,
     name: text(d.name),
     typ: text(d.typ),
-    ip: text(d.ip),
-    maske: maske(d.maske),
-    gateway: gateway(d.gateway),
-    zone: text(d.zone),
     bemerkung: text(d.bemerkung),
     x: zahl(d.x, 40),
     y: zahl(d.y, 40),
-    ports: ports(d.ports),
-    ausgangsports: ports(d.ausgangsports),
     symbol: normalisiereSymbol(d.symbol ?? ''),
+    anschluesse: anschluesse(d),
   }));
   const ids = new Set(devices.map((d) => d.id));
+  const geraet = new Map(devices.map((d) => [d.id, d]));
+  const gueltigerAnschluss = (id, a) => (geraet.get(id).anschluesse.some((x) => x.id === a) ? a : geraet.get(id).anschluesse[0].id);
 
   let verbindungenVerworfen = 0;
   const connections = daten.connections.flatMap((c) => {
@@ -85,7 +101,10 @@ export function parseProject(eingabe) {
       verbindungenVerworfen += 1;
       return [];
     }
-    return [{ id: text(c.id), von: c.von, nach: c.nach, port, protokoll, zweck: text(c.zweck), bemerkung: text(c.bemerkung) }];
+    return [{
+      id: text(c.id), von: c.von, nach: c.nach, vonAnschluss: gueltigerAnschluss(c.von, c.vonAnschluss), nachAnschluss: gueltigerAnschluss(c.nach, c.nachAnschluss),
+      port, protokoll, zweck: text(c.zweck), bemerkung: text(c.bemerkung),
+    }];
   });
 
   const hinweise = [];

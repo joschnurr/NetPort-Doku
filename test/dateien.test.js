@@ -134,8 +134,8 @@ test('CSV-Regel-Freigabeliste: Dateiname, BOM, Semikolon im Zweck gequotet', asy
   assert.equal(log.downloads[0].name, 'Säge_Halle 2-Regel-Freigaben.csv');
   const text = await lies(s.w, log.downloads[0].blob);
   assert.ok(text.includes('Nr.;Quelle;'));
-  assert.ok(text.includes('Nr.;Quelle;Quell-Typ;Quell-IP;Quell-Subnetzmaske;Quell-Gateway;Quell-Zone;Ziel;'));
-  assert.ok(text.includes('1;Server;Server;;;;;SPS;SPS;;;;;102;TCP;S7;"Wartung; Fern";'), text);
+  assert.ok(text.includes('Nr.;Quelle;Quell-Typ;Quell-Anschluss;Quell-IP;Quell-Subnetzmaske;Quell-Gateway;Quell-Zone;Ziel;'));
+  assert.ok(text.includes('1;Server;Server;X1;;;;;SPS;SPS;X1;;;;;102;TCP;S7;"Wartung; Fern";'), text);
 });
 
 test('Druckansicht Übersicht: Kopfzeile + Bild ohne Auswahlmarkierung, dann print()', async () => {
@@ -371,7 +371,7 @@ test('Ausgabe: Geräteliste als CSV mit allen Geräten', async () => {
   menue(s, 'export', 'geraete-csv');
   assert.equal(log.downloads[0].name, 'Säge_Halle 2-Geraeteliste.csv');
   const text = await lies(s.w, log.downloads[0].blob);
-  assert.ok(text.includes('Name;Typ;IP;Subnetzmaske;Gateway;Zone;Eingangsports;Ausgangsports;Bemerkung'));
+  assert.ok(text.includes('Name;Typ;Anschluss;IP;Subnetzmaske;Gateway;Zone;Eingangsports;Ausgangsports;Bemerkung'));
   assert.ok(text.includes('Webcam;Webcam;'), 'auch ohne Verbindung');
 });
 
@@ -382,7 +382,7 @@ test('Import-Menü: Vorlagen als leere CSV mit Spaltenköpfen, Hinweis zu Excel'
   s.klick(s.$('.menue [data-menue="vorlage-freigabe"]'));
   menue(s, 'import', 'vorlage-geraete');
   assert.deepEqual(log.downloads.map((d) => d.name), ['Vorlage-Regel-Freigaben.csv', 'Vorlage-Geraeteliste.csv']);
-  assert.equal((await lies(s.w, log.downloads[0].blob)).replace(/^\ufeff/, ''), 'Quelle;Quell-Typ;Quell-IP;Quell-Subnetzmaske;Quell-Gateway;Quell-Zone;Ziel;Ziel-Typ;Ziel-IP;Ziel-Subnetzmaske;Ziel-Gateway;Ziel-Zone;Port;Protokoll;Dienst;Verwendung;Bemerkung\r\n');
+  assert.equal((await lies(s.w, log.downloads[0].blob)).replace(/^\ufeff/, ''), 'Quelle;Quell-Typ;Quell-Anschluss;Quell-IP;Quell-Subnetzmaske;Quell-Gateway;Quell-Zone;Ziel;Ziel-Typ;Ziel-Anschluss;Ziel-IP;Ziel-Subnetzmaske;Ziel-Gateway;Ziel-Zone;Port;Protokoll;Dienst;Verwendung;Bemerkung\r\n');
 });
 
 // Datei als Bytes wählen (für den Zeichensatz-Test).
@@ -505,4 +505,114 @@ test('Menü heißt „Export“ und enthält CSV, PNG und die Druckansichten', a
   s.klick(knopf);
   assert.deepEqual(s.$$('.menue [data-menue]').map((b) => b.dataset.menue), ['csv', 'geraete-csv', 'png', 'uebersicht', 'freigabe', 'doku']);
   assert.equal(s.$('.kopf [data-aktion="ausgabe"]'), null);
+});
+
+// ---- Anschlüsse (0.8) ----
+export const ANLAGE_ANSCHLUESSE = {
+  formatVersion: 1, meta: { name: 'Zelle' },
+  devices: [
+    { id: 'd-ipc', name: 'IPC', x: 40, y: 40, symbol: '', anschluesse: [
+      { id: 'a-x1', name: 'X1', ip: '192.168.241.70', maske: 24, ports: [{ port: 3389, protokoll: 'TCP', bezeichnung: 'RDP' }] },
+      { id: 'a-x2', name: 'X2', ip: '192.168.125.2', maske: 24, ports: [{ port: 502, protokoll: 'TCP', bezeichnung: 'Modbus' }] },
+    ] },
+    { id: 'd-robo', name: 'Roboter', x: 500, y: 30, ip: '192.168.125.1', maske: 24 }, // auf Höhe von X1
+  ],
+  connections: [{ id: 'c-1', von: 'd-robo', nach: 'd-ipc', nachAnschluss: 'a-x2', port: 502, protokoll: 'TCP' }],
+};
+
+async function mitAnschlussAnlage() {
+  const a = attrappen();
+  const s = await ladeSeite({ vorher: a.vorher });
+  s.klick(s.$('.kopf [data-aktion="oeffnen"]'));
+  await waehleDatei(s, a.log, JSON.stringify(ANLAGE_ANSCHLUESSE));
+  return { s, log: a.log };
+}
+
+test('Blatt: Kasten zeigt die Anschlüsse, der Pfeil setzt im Streifen von X2 an', async () => {
+  const { s } = await mitAnschlussAnlage();
+  const ipc = s.$('#blatt g[data-device="d-ipc"]');
+  const x2 = [...ipc.querySelectorAll('text.anschluss')].find((t) => t.textContent === 'X2 192.168.125.2/24');
+  assert.ok(x2, 'Kopfzeile X2');
+  assert.ok([...ipc.querySelectorAll('text.anschluss')].some((t) => t.textContent === 'X1 192.168.241.70/24'));
+  const punkte = s.$('#blatt [data-gruppe] .strich').getAttribute('points').trim().split(/\s+/).map((p) => p.split(',').map(Number));
+  const [, yEnde] = punkte.at(-1);
+  const grundlinie = Number(x2.getAttribute('y'));
+  // X2-Streifen: von 12 px über der Grundlinie der X2-Zeile bis zum Ende ihrer zwei Zeilen.
+  assert.ok(yEnde >= grundlinie - 12 && yEnde <= grundlinie + 20, `Pfeilende y=${yEnde}, X2-Zeile bei ${grundlinie}`);
+});
+
+// Zug mit Pointer-Events (jsdom: Bildschirm = Welt, Zoom 1).
+function zug(s, start, [x1, y1], [x2, y2]) {
+  const ev = (el, typ, x, y) => el.dispatchEvent(new s.w.PointerEvent(typ, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'mouse' }));
+  ev(start, 'pointerdown', x1, y1);
+  ev(s.w.document, 'pointermove', (x1 + x2) / 2, (y1 + y2) / 2);
+  ev(s.w.document, 'pointermove', x2, y2);
+  ev(s.w.document, 'pointerup', x2, y2);
+}
+const portHaken = (dlg) => [...dlg.querySelectorAll('input[type="checkbox"]')].map((h) => Number(h.value));
+
+test('Verbinden auf den X2-Streifen: Ziel-Anschluss X2 vorgewählt, Port-Haken folgen der Auswahl', async () => {
+  const { s } = await mitAnschlussAnlage();
+  const kreis = s.$('#blatt g[data-device="d-robo"] [data-anschluss]');
+  const x2 = [...s.$$('#blatt g[data-device="d-ipc"] text.anschluss')].find((t) => t.textContent.startsWith('X2'));
+  zug(s, kreis, [Number(kreis.getAttribute('cx')), Number(kreis.getAttribute('cy'))], [60, Number(x2.getAttribute('y')) - 4]); // IPC, Höhe X2
+  const dlg = s.$('.dialog');
+  assert.ok(dlg, 'Verbinden-Dialog offen');
+  const auswahl = dlg.querySelector('[name="nachAnschluss"]');
+  assert.equal(auswahl.selectedOptions[0].textContent.startsWith('X2'), true, auswahl.selectedOptions[0].textContent);
+  assert.equal(dlg.querySelector('[name="vonAnschluss"]'), null, 'Roboter hat nur einen Anschluss');
+  assert.deepEqual(portHaken(dlg), [502]);
+  s.setze(auswahl, 'a-x1');
+  assert.deepEqual(portHaken(dlg), [3389], 'X1 bietet RDP');
+  s.klick(dlg.querySelector('input[type="checkbox"][value="3389"]'));
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.equal(s.$$('#blatt [data-gruppe]').length, 2, 'neuer Pfeil zu X1 neben dem zu X2');
+});
+
+test('Verbindungsdialog und Tabelle: Anschluss wählbar, Spalten nur bei Geräten mit mehreren Anschlüssen', async () => {
+  const { s } = await mitAnschlussAnlage();
+  const zeile = s.$('tr[data-connection="c-1"]');
+  const zielA = zeile.querySelector('[name="nachAnschluss"]');
+  assert.ok(zielA, 'Tabellenspalte Ziel-Anschluss');
+  assert.equal(zielA.value, 'a-x2');
+  assert.equal(zeile.querySelector('.dienst').textContent, 'Modbus', 'Dienst vom Ziel-Anschluss');
+  s.setze(zielA, 'a-x1');
+  assert.equal(s.$('tr[data-connection="c-1"] [name="nachAnschluss"]').value, 'a-x1');
+
+  s.$('#blatt [data-gruppe] .treffer').dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
+  const dlg = s.$('.dialog');
+  assert.equal(dlg.querySelector('[name="nachAnschluss"]').value, 'a-x1');
+  s.setze(dlg.querySelector('[name="nachAnschluss"]'), 'a-x2');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.equal(s.$('tr[data-connection="c-1"] [name="nachAnschluss"]').value, 'a-x2');
+
+  const leer = await ladeSeite();
+  leer.klick(leer.$('[data-typ="Server"]'));
+  leer.klick(leer.$('[data-typ="SPS"]'));
+  assert.equal(leer.$('.verbindungen th[data-sort="nachAnschluss"]'), null, 'ohne Mehrfach-Anschluss keine Spalte');
+});
+
+test('Pfeil-Ziel ziehen: Griff am ausgewählten Pfeil, Ziehen auf ein anderes Gerät hängt um, Strg+Z zurück', async () => {
+  const { s } = await mitAnschlussAnlage();
+  s.klick(s.$('[data-typ="Server"]'));
+  const server = s.$$('li[data-device]').find((li) => li.querySelector('.name').textContent === 'Server').dataset.device;
+  assert.equal(s.$('#blatt [data-griff]'), null, 'ohne Auswahl kein Griff');
+  s.klick(s.$('#blatt [data-gruppe] .treffer'));
+  const griff = s.$('#blatt [data-griff]');
+  assert.ok(griff, 'Griff an der Pfeilspitze');
+  const mitte = (id) => {
+    const r = s.$(`#blatt g[data-device="${id}"] rect`);
+    return [Number(r.getAttribute('x')) + 20, Number(r.getAttribute('y')) + 10];
+  };
+  const ziel = () => s.$('tr[data-connection="c-1"] [name="nach"]').value;
+  zug(s, griff, [Number(griff.getAttribute('cx')), Number(griff.getAttribute('cy'))], mitte(server));
+  assert.equal(ziel(), server, 'Verbindung hängt am Server');
+  s.taste('z', { ctrlKey: true });
+  assert.equal(ziel(), 'd-ipc', 'Strg+Z: wieder am IPC');
+
+  s.klick(s.$('#blatt [data-gruppe] .treffer'));
+  const g2 = s.$('#blatt [data-griff]');
+  zug(s, g2, [Number(g2.getAttribute('cx')), Number(g2.getAttribute('cy'))], mitte('d-robo'));
+  assert.equal(ziel(), 'd-ipc', 'auf die Quelle: unverändert');
+  assert.match(s.$('#meldung').textContent, /Quelle/);
 });

@@ -3,6 +3,7 @@
 // Gerätepool abgeglichen (zusätzliche Typen, Ports, Ausgangsports, Symbole).
 import { FORMAT_VERSION, normalizePort, normalizeProtokoll } from './model.js';
 import { normalisiereSymbol, rateSymbol, istBild } from './symbole.js';
+import { sicht } from './anschluesse.js';
 
 export const PORT_NAMEN = {
   22: 'SSH', 80: 'HTTP', 102: 'S7', 443: 'HTTPS', 3389: 'RDP', 5631: 'pcAnywhere', 5900: 'VNC', 10010: 'PNOZ',
@@ -100,12 +101,20 @@ export function ausgangsportsFuerTyp(pool, name) {
   return structuredClone(pool.typen.find((t) => t.name === name)?.ausgangsports ?? []);
 }
 
+// Anschlüsse eines Typs als Vorlage [{ name, ports, ausgangsports }] (ohne IP); unbekannt → [].
+const typAnschluesse = (t) => t.anschluesse ?? [{ name: 'X1', ports: t.ports ?? [], ausgangsports: t.ausgangsports ?? [] }];
+export function anschluesseFuerTyp(pool, name) {
+  const t = pool.typen.find((x) => x.name === name);
+  return t ? structuredClone(typAnschluesse(t)) : [];
+}
+
 // Port-Vorschläge für eine Verbindung Quelle → Ziel: Eingangsports des Ziels, dann
 // Ausgangsports der Quelle (gleicher Port/Protokoll nur einmal, das Ziel gewinnt).
-export function portVorschlaege(quelle, ziel) {
+// vonAnschluss/nachAnschluss: Ports dieser Anschlüsse (fehlend → erster Anschluss).
+export function portVorschlaege(quelle, ziel, vonAnschluss, nachAnschluss) {
   const liste = [
-    ...(ziel?.ports ?? []).map((p) => ({ ...p, herkunft: 'ziel' })),
-    ...(quelle?.ausgangsports ?? []).map((p) => ({ ...p, herkunft: 'quelle' })),
+    ...(ziel ? sicht(ziel, nachAnschluss).ports ?? [] : []).map((p) => ({ ...p, herkunft: 'ziel' })),
+    ...(quelle ? sicht(quelle, vonAnschluss).ausgangsports ?? [] : []).map((p) => ({ ...p, herkunft: 'quelle' })),
   ];
   const gesehen = new Set();
   return liste.filter((p) => {
@@ -142,13 +151,23 @@ export function setzeTyp(pool, eingabe, alterName) {
   if (pool.typen.some((t) => t.name === name && t.name !== alterName)) {
     return { error: `Einen Gerätetyp „${name}“ gibt es schon.` };
   }
-  const geprueft = normalisierePorts(eingabe.ports ?? []);
-  if (geprueft.error) return geprueft;
-  const aus = normalisierePorts(eingabe.ausgangsports ?? []);
-  if (aus.error) return aus;
+  // Anschlüsse (seit 0.8) – oder die alten Felder ports/ausgangsports als X1.
+  const roh = Array.isArray(eingabe.anschluesse) && eingabe.anschluesse.length
+    ? eingabe.anschluesse : [{ name: 'X1', ports: eingabe.ports, ausgangsports: eingabe.ausgangsports }];
+  const anschluesse = [];
+  for (const [i, a] of roh.entries()) {
+    const ein = normalisierePorts(a?.ports ?? []);
+    if (ein.error) return ein;
+    const aus = normalisierePorts(a?.ausgangsports ?? []);
+    if (aus.error) return aus;
+    anschluesse.push({ name: String(a?.name ?? '').trim() || `X${i + 1}`, ports: ein.ports, ausgangsports: aus.ports });
+  }
   // Ohne Angabe (AutoRules, Pools von vor den Symbolen) wird das Symbol am Namen geraten.
   const symbol = eingabe.symbol === undefined ? rateSymbol(name) : normalisiereSymbol(eingabe.symbol);
-  const neu = { name, symbol, ports: geprueft.ports, ausgangsports: aus.ports };
+  // ports/ausgangsports = X1 (für ältere Versionen und PortCheck); die Liste nur, wenn der Typ
+  // mehr als den einen Standard-Anschluss X1 hat – einfache Typen bleiben wie bisher.
+  const einfach = anschluesse.length === 1 && anschluesse[0].name === 'X1';
+  const neu = { name, symbol, ports: anschluesse[0].ports, ausgangsports: anschluesse[0].ausgangsports, ...(einfach ? {} : { anschluesse }) };
   const vorhanden = alterName !== undefined && pool.typen.some((t) => t.name === alterName);
   const typen = vorhanden ? pool.typen.map((t) => (t.name === alterName ? neu : t)) : [...pool.typen, neu];
   return { ...pool, typen };
@@ -200,7 +219,7 @@ export function bildEntfernen(pool, name) {
   return { ...pool, bilder: pool.bilder.filter((b) => b.name !== name) };
 }
 
-const typInhalt = (t) => JSON.stringify([t.symbol, t.ports, t.ausgangsports]);
+const typInhalt = (t) => JSON.stringify([t.symbol, typAnschluesse(t)]);
 
 // Fremde Typen: gleicher Name + gleicher Inhalt → übersprungen; gleicher Name, anderer Inhalt →
 // „Name (2)“ (es sei denn, dort liegt er schon identisch – zweites Hinzuladen ändert nichts).

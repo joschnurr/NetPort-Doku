@@ -2,6 +2,13 @@
 // (wie bei PortCheck), muss nur diese Tabelle wachsen.
 export const T = {
   anlage: 'Anlage', kunde: 'Kunde', bearbeiter: 'Bearbeiter', datum: 'Datum',
+  verbindungZiehen: 'Ziehen = Verbindung', verbindungVon: (a) => `Ziehen = Verbindung von ${a}`,
+  zielZiehen: 'Ziehen = Pfeil auf ein anderes Gerät umhängen', zielIstQuelle: 'Das neue Ziel kann nicht die Quelle selbst sein.',
+  zielUebersprungen: (n) => `${n} Verbindung${n === 1 ? '' : 'en'} gibt es beim neuen Ziel schon – ${n === 1 ? 'sie bleibt' : 'sie bleiben'} beim alten Ziel.`,
+  quellAnschluss: 'Anschluss Quelle', zielAnschluss: 'Anschluss Ziel', quellAnschlussKurz: 'Quell-Anschl.', zielAnschlussKurz: 'Ziel-Anschl.',
+  anschluss: 'Anschluss', anschlussPlus: '+ Anschluss', anschlussWeg: 'Anschluss entfernen', anschlussOhneName: 'Jeder Anschluss braucht eine Bezeichnung (z. B. X1).',
+  anschlussDoppelt: (n) => `Die Bezeichnung „${n}“ gibt es an diesem Gerät zweimal.`, anschlussVerbindungenWandern: (weg, rest) => `Verbindungen über ${weg} hängen nach OK an ${rest}.`,
+  mehrereAnschluesse: (n) => `Gerät hat ${n} Anschlüsse – im Gerätedialog (✎) bearbeiten`,
   darstellung: 'Darstellung (Strichstärken) …', dlgDarstellung: 'Darstellung', rahmenStaerke: 'Rahmen der Geräte', linienStaerke: 'Verbindungslinien',
   stufeDuenn: 'dünn', stufeNormal: 'normal', stufeKraeftig: 'kräftig', darstellungHinweis: 'Gilt für diese Anlage – auch in PNG und Druck – und wird mit ihr gespeichert.',
   anordnen: 'Anordnen', einpassen: 'Ansicht einpassen (alle Geräte zeigen)', keineGeraeteAnordnen: 'Noch keine Geräte zum Anordnen.',

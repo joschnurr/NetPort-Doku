@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createProject, addDevice, addConnection } from '../src/core/model.js';
-import { SPALTEN, DRUCK_SPALTEN, freigabeZeilen, druckZeilen, toCsv } from '../src/core/exports.js';
+import { SPALTEN, DRUCK_SPALTEN, GERAETE_SPALTEN, freigabeZeilen, druckZeilen, geraeteZeilen, toCsv } from '../src/core/exports.js';
 
 function beispiel() {
   let p = createProject({ name: 'Testanlage' });
@@ -16,8 +16,8 @@ function beispiel() {
 }
 
 test('SPALTEN (CSV) und DRUCK_SPALTEN in festgelegter Reihenfolge', () => {
-  assert.deepEqual(SPALTEN, ['Nr.', 'Quelle', 'Quell-Typ', 'Quell-IP', 'Quell-Subnetzmaske', 'Quell-Gateway', 'Quell-Zone',
-    'Ziel', 'Ziel-Typ', 'Ziel-IP', 'Ziel-Subnetzmaske', 'Ziel-Gateway', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung']);
+  assert.deepEqual(SPALTEN, ['Nr.', 'Quelle', 'Quell-Typ', 'Quell-Anschluss', 'Quell-IP', 'Quell-Subnetzmaske', 'Quell-Gateway', 'Quell-Zone',
+    'Ziel', 'Ziel-Typ', 'Ziel-Anschluss', 'Ziel-IP', 'Ziel-Subnetzmaske', 'Ziel-Gateway', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung']);
   assert.deepEqual(DRUCK_SPALTEN, ['Nr.', 'Quelle', 'Quell-IP', 'Quell-Zone', 'Ziel', 'Ziel-IP', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung']);
 });
 
@@ -45,4 +45,39 @@ test('toCsv beginnt mit BOM, trennt mit Semikolon, Zeilenende CRLF', () => {
 test('toCsv quotet Semikolon, Anführungszeichen und Zeilenumbruch', () => {
   const csv = toCsv(['Name', 'Zweck'], [['Säge "Nord"; Halle', 'Zeile1\nZeile2']]);
   assert.equal(csv, '﻿Name;Zweck\r\n"Säge ""Nord""; Halle";"Zeile1\nZeile2"\r\n');
+});
+
+// IPC mit X1 = LAN, X2 = Roboter-Netz; Roboter spricht X2 an (erfundene Werte).
+function mitAnschluessen() {
+  let p = createProject();
+  const ipc = addDevice(p, { name: 'IPC', typ: 'IPC', anschluesse: [
+    { name: 'X1', ip: '192.168.241.70', maske: 24, zone: 'LAN', ports: [{ port: 3389, protokoll: 'TCP', bezeichnung: 'RDP' }] },
+    { name: 'X2', ip: '192.168.125.2', maske: 24, zone: 'Roboter', ports: [{ port: 502, protokoll: 'TCP', bezeichnung: 'Modbus' }] },
+  ] });
+  p = ipc.project;
+  const robo = addDevice(p, { name: 'Roboter', ip: '192.168.125.1', maske: 24, zone: 'Roboter' });
+  p = robo.project;
+  const x2 = p.devices.find((d) => d.id === ipc.id).anschluesse[1].id;
+  p = addConnection(p, { von: robo.id, nach: ipc.id, nachAnschluss: x2, port: 502 }).project;
+  return p;
+}
+
+test('Freigabeliste nimmt IP, Maske, Zone und Dienst vom Anschluss', () => {
+  const z = freigabeZeilen(mitAnschluessen())[0];
+  const w = (k) => z[SPALTEN.indexOf(k)];
+  assert.deepEqual([w('Quell-Anschluss'), w('Quell-IP'), w('Ziel'), w('Ziel-Anschluss'), w('Ziel-IP'), w('Ziel-Subnetzmaske'), w('Ziel-Zone'), w('Dienst')],
+    ['X1', '192.168.125.1', 'IPC', 'X2', '192.168.125.2', '255.255.255.0', 'Roboter', 'Modbus']);
+});
+
+test('Druck: IP-Zelle mit Anschluss nur bei Geräten mit mehreren Anschlüssen', () => {
+  const z = druckZeilen(mitAnschluessen())[0];
+  assert.equal(z[DRUCK_SPALTEN.indexOf('Quell-IP')], '192.168.125.1/24');
+  assert.equal(z[DRUCK_SPALTEN.indexOf('Ziel-IP')], 'X2 192.168.125.2/24');
+  assert.equal(z[DRUCK_SPALTEN.indexOf('Ziel-Zone')], 'Roboter');
+});
+
+test('Geräteliste: Spalte Anschluss, eine Zeile je Anschluss', () => {
+  assert.deepEqual(GERAETE_SPALTEN.slice(0, 4), ['Name', 'Typ', 'Anschluss', 'IP']);
+  const zeilen = geraeteZeilen(mitAnschluessen()).map((z) => [z[0], z[2], z[3]]);
+  assert.deepEqual(zeilen, [['IPC', 'X1', '192.168.241.70'], ['IPC', 'X2', '192.168.125.2'], ['Roboter', 'X1', '192.168.125.1']]);
 });

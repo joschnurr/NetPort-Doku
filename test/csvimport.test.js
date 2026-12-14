@@ -19,16 +19,16 @@ function anlage() {
 }
 
 test('Export Regel-Freigabeliste: Typ, Subnetzmaske und Gateway je Seite', () => {
-  assert.deepEqual(SPALTEN.slice(1, 7), ['Quelle', 'Quell-Typ', 'Quell-IP', 'Quell-Subnetzmaske', 'Quell-Gateway', 'Quell-Zone']);
+  assert.deepEqual(SPALTEN.slice(1, 8), ['Quelle', 'Quell-Typ', 'Quell-Anschluss', 'Quell-IP', 'Quell-Subnetzmaske', 'Quell-Gateway', 'Quell-Zone']);
   const z = freigabeZeilen(anlage());
-  assert.deepEqual(z[0].slice(1, 13), ['Server', 'Server', '192.168.1.10', '255.255.255.0', '192.168.1.1', 'Büro', 'SPS 1', 'SPS', '192.168.10.20', '255.255.255.0', '', 'Anlage']);
-  assert.deepEqual(z[0].slice(13), ['102', 'TCP', 'S7', 'Wartung; Fern', 'nur "tagsüber"']);
+  assert.deepEqual(z[0].slice(1, 15), ['Server', 'Server', 'X1', '192.168.1.10', '255.255.255.0', '192.168.1.1', 'Büro', 'SPS 1', 'SPS', 'X1', '192.168.10.20', '255.255.255.0', '', 'Anlage']);
+  assert.deepEqual(z[0].slice(15), ['102', 'TCP', 'S7', 'Wartung; Fern', 'nur "tagsüber"']);
 });
 
 test('Export Geräteliste: alle Geräte, auch ohne Verbindung, Ports als Text', () => {
   const z = geraeteZeilen(anlage());
   assert.deepEqual(z.map((r) => r[0]), ['Drucker', 'Server', 'SPS 1']);
-  assert.deepEqual(z[2], ['SPS 1', 'SPS', '192.168.10.20', '255.255.255.0', '', 'Anlage', '102 S7', '443 Cloud', '']);
+  assert.deepEqual(z[2], ['SPS 1', 'SPS', 'X1', '192.168.10.20', '255.255.255.0', '', 'Anlage', '102 S7', '443 Cloud', '']);
   assert.equal(GERAETE_SPALTEN.length, z[0].length);
 });
 
@@ -109,4 +109,51 @@ test('Import: ungültige Maske/Gateway als Fehlerzeile, unbekannte Spalten → v
   assert.equal(r.bericht.geraeteNeu, 1);
   assert.equal(importiereCsv(createProject(), 'x;y\n1;2', STANDARD_POOL).error, FEHLER_IMPORT.SPALTEN);
   assert.equal(importiereCsv(createProject(), '\n\n', STANDARD_POOL).error, FEHLER_IMPORT.LEER);
+});
+
+// ---- Anschlüsse (0.8) ----
+const anschluesseVonName = (p, name) => p.devices.find((d) => d.name === name).anschluesse.map((a) => [a.name, a.ip]);
+
+test('Geräteliste: Zeilen mit gleichem Namen und Spalte Anschluss → ein Gerät mit mehreren Anschlüssen', () => {
+  const csv = 'Name;Typ;Anschluss;IP;Subnetzmaske;Eingangsports\nIPC;IPC;X1;192.168.241.70;24;3389\nIPC;IPC;X2;192.168.125.2;24;502\nRoboter;;;192.168.125.1;24;\n';
+  const r = importiereCsv(createProject(), csv, STANDARD_POOL);
+  assert.equal(r.project.devices.length, 2);
+  assert.deepEqual(anschluesseVonName(r.project, 'IPC'), [['X1', '192.168.241.70'], ['X2', '192.168.125.2']]);
+  assert.deepEqual(r.project.devices.find((d) => d.name === 'IPC').anschluesse[1].ports.map((p) => p.port), [502]);
+  assert.deepEqual(anschluesseVonName(r.project, 'Roboter'), [['X1', '192.168.125.1']]);
+});
+
+test('Geräteliste-Export mit Anschlüssen lässt sich wieder einlesen', () => {
+  const csv = 'Name;Typ;Anschluss;IP\nIPC;;X1;10.0.0.1\nIPC;;X2;10.1.0.1\n';
+  const p = importiereCsv(createProject(), csv, STANDARD_POOL).project;
+  const zurueck = importiereCsv(createProject(), toCsv(GERAETE_SPALTEN, geraeteZeilen(p)), STANDARD_POOL).project;
+  assert.deepEqual(anschluesseVonName(zurueck, 'IPC'), [['X1', '10.0.0.1'], ['X2', '10.1.0.1']]);
+});
+
+test('Freigabeliste: Ziel-Anschluss über Spalte, sonst über IP, sonst X1; fehlender Anschluss wird angelegt', () => {
+  let p = importiereCsv(createProject(), 'Name;Anschluss;IP\nIPC;X1;192.168.241.70\nIPC;X2;192.168.125.2\n', STANDARD_POOL).project;
+  const csv = ['Quelle;Quell-IP;Ziel;Ziel-Anschluss;Ziel-IP;Port',
+    'Roboter;192.168.125.1;IPC;X2;;502', // über die Spalte
+    'Büro-PC;192.168.241.9;IPC;;192.168.241.70;3389', // über die IP
+    'Panel;;IPC;;;5900', // nichts → X1
+    'Profinet-IO;;IPC;X3;192.168.1.1;34964', // X3 fehlt → wird angelegt
+  ].join('\n');
+  const r = importiereCsv(p, csv, STANDARD_POOL);
+  p = r.project;
+  const ipc = p.devices.find((d) => d.name === 'IPC');
+  const name = (id) => ipc.anschluesse.find((a) => a.id === id).name;
+  const ziel = (port) => name(p.connections.find((c) => c.port === port).nachAnschluss);
+  assert.deepEqual([ziel(502), ziel(3389), ziel(5900), ziel(34964)], ['X2', 'X1', 'X1', 'X3']);
+  assert.equal(ipc.anschluesse.find((a) => a.name === 'X3').ip, '192.168.1.1');
+  assert.ok(ipc.anschluesse.find((a) => a.name === 'X2').ports.some((x) => x.port === 502), 'Port am Ziel-Anschluss hinterlegt');
+  assert.deepEqual(r.bericht.fehler, []);
+});
+
+test('Freigabeliste-Export mit Anschlüssen → Import ergibt dieselben Anschlüsse an den Verbindungen', () => {
+  let p = importiereCsv(createProject(), 'Name;Anschluss;IP\nIPC;X1;10.0.0.1\nIPC;X2;10.1.0.1\n', STANDARD_POOL).project;
+  p = importiereCsv(p, 'Quelle;Ziel;Ziel-Anschluss;Port\nRoboter;IPC;X2;502\n', STANDARD_POOL).project;
+  const neu = importiereCsv(createProject(), toCsv(SPALTEN, freigabeZeilen(p)), STANDARD_POOL).project;
+  const ipc = neu.devices.find((d) => d.name === 'IPC');
+  assert.equal(ipc.anschluesse.find((a) => a.id === neu.connections[0].nachAnschluss).name, 'X2');
+  assert.equal(ipc.anschluesse.find((a) => a.name === 'X2').ip, '10.1.0.1');
 });

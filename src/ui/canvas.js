@@ -3,17 +3,18 @@
 // Gerät ziehen = Verbindung, Pool-Typ fallen lassen = Gerät, Rad/leere Fläche = Zoom/Verschieben.
 // Alles läuft über den Store – die Tabelle zeigt dieselben Daten.
 import { T, esc } from './texte.js';
-import { updateDevice } from '../core/model.js';
+import { updateDevice, verschiebeZiel } from '../core/model.js';
 import { zweckFarbe, zweckListe, setzeZweckFarbe } from '../core/zwecke.js';
 import { symbolSvg } from '../core/symbole.js';
-import { geraetRechteck, geraetLayout, gruppiereVerbindungen, kantenPunkte, eckigePunkte, GERAET_BREITE } from '../core/geometry.js';
+import { geraetRechteck, geraetLayout, gruppiereVerbindungen, geradePunkte, anschlussRechteck, andockPunkte, portFarben, portStuecke, GERAET_BREITE, TRENN } from '../core/geometry.js';
 import { gruppenRahmen, belegteRechtecke, anordnungsWahl } from '../core/anordnung.js';
-import { umgehePunkte, faechereAuf } from '../core/linienfuehrung.js';
+import { umgehePunkte, faechereAuf, einfachePunkte } from '../core/linienfuehrung.js';
 import { platziereBeschriftungen } from '../core/beschriftung.js';
 import { darstellungsWerte } from '../core/darstellung.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { dienstName } from '../core/pool.js';
-import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler } from './dialogs.js';
+import { anschluesseVon, sicht, hatMehrere } from '../core/anschluesse.js';
+import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler, zeigeHinweis } from './dialogs.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const RASTER = 10;
@@ -70,17 +71,21 @@ export function mountCanvas(el, store) {
     const hindernisse = eckig ? [...rechtecke.values()] : [];
     const linie = (a, b, versatz, g) => {
       if (eckig) {
-        if (verschoben && (g.von === verschoben.id || g.nach === verschoben.id)) return eckigePunkte(a, b, versatz);
-        const schluessel = `${g.von}>${g.nach}>${versatz}`;
+        if (verschoben && (g.von === verschoben.id || g.nach === verschoben.id)) return einfachePunkte(a, b, versatz);
+        const schluessel = `${g.von}:${g.vonAnschluss}>${g.nach}:${g.nachAnschluss}>${versatz}>${a.andock?.y ?? ''}>${b.andock?.y ?? ''}`;
         if (!wege.karte.has(schluessel) || (!verschoben && wege.lage !== lage)) wege.karte.set(schluessel, umgehePunkte(a, b, hindernisse, versatz));
         return wege.karte.get(schluessel);
       }
-      const k = kantenPunkte(a, b, versatz);
-      return { punkte: [[k.x1, k.y1], [k.x2, k.y2]], lx: k.lx, ly: k.ly };
+      return geradePunkte(a, b, versatz);
     };
 
     const sichtbar = gruppen.filter((g) => rechtecke.has(g.von) && rechtecke.has(g.nach));
-    let verlaeufe = sichtbar.map((g) => linie(rechtecke.get(g.von), rechtecke.get(g.nach), paare.has(`${g.nach}\u0000${g.von}`) ? GEGENVERSATZ : 0, g));
+    // Geräte mit mehreren Anschlüssen: Pfeile kommen links am Streifen ihres Anschlusses an und gehen
+    // rechts davon ab (Andockpunkte); Geräte mit einem Anschluss: ganzer Kasten, günstigste Seite.
+    const geraetVon = new Map(devices.map((d) => [d.id, d]));
+    const andock = andockPunkte(sichtbar, geraetVon);
+    const ende = (id, punkt) => (punkt ? { ...rechtecke.get(id), andock: punkt } : rechtecke.get(id));
+    let verlaeufe = sichtbar.map((g, n) => linie(ende(g.von, andock[n].von), ende(g.nach, andock[n].nach), paare.has(`${g.nach}\u0000${g.von}`) ? GEGENVERSATZ : 0, g));
     if (eckig && wahl.auffaechern) verlaeufe = faechereAuf(verlaeufe);
     // Beschriftungen gemeinsam platzieren: keine Überlappung untereinander und mit Geräten.
     const breiteVon = (g) => g.label.length * 6.6 + 8;
@@ -95,6 +100,8 @@ export function mountCanvas(el, store) {
       }
       plaetze = schilderCache.plaetze;
     }
+    // Griff an der Spitze des ausgewählten Pfeils: ziehen = alle Verbindungen des Pfeils umhängen.
+    const griff = (punkte, ids) => `<circle class="griff" data-griff="${esc(ids.join(' '))}" cx="${punkte.at(-1)[0]}" cy="${punkte.at(-1)[1]}" r="7"><title>${T.zielZiehen}</title></circle>`;
     const kanten = sichtbar.map((g, nr) => {
       const k = { ...verlaeufe[nr], ...plaetze[nr] };
       const punkte = k.punkte.map((p) => p.join(',')).join(' ');
@@ -115,7 +122,7 @@ export function mountCanvas(el, store) {
         <polyline class="treffer" points="${punkte}"/>
         <polyline class="strich" points="${punkte}" marker-end="url(#${farbe ? spitzeId(farbe) : 'pfeil'})"/>
         <rect class="label-hg" x="${k.lx - breite / 2}" y="${k.ly - 9}" width="${breite}" height="18" rx="3"/>
-        <text class="label" x="${k.lx}" y="${k.ly + 4}" text-anchor="middle">${teile}${esc(g.suffix)}</text></g>`;
+        <text class="label" x="${k.lx}" y="${k.ly + 4}" text-anchor="middle">${teile}${esc(g.suffix)}</text>${aus && !verschoben ? griff(k.punkte, g.ids) : ''}</g>`;
     }).join('');
     svg.querySelector('.kanten').innerHTML = `<defs>${[...spitzen].map((f) => `<marker id="${spitzeId(f)}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="${spitzeGroesse}" markerHeight="${spitzeGroesse}" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="${f}"/></marker>`).join('')}</defs>${kanten}`;
@@ -131,10 +138,20 @@ export function mountCanvas(el, store) {
       const symbol = symbolSvg(d.symbol, r.x + 8, r.y + 8, SYMBOL_GROESSE);
       const layout = geraetLayout(d);
       const tx = r.x + (symbol ? layout.einzug : 10);
-      const zeilen = layout.zeilen.map((z, i) => `<text class="${z.art}" x="${tx}" y="${r.y + 22 + i * 16}">${esc(z.text)}</text>`).join('');
+      // Ports in der Farbe der Verwendung ihrer Verbindung – wie am Pfeil.
+      const farben = portFarben(project, d);
+      const text = (z) => (z.ports ? portStuecke(z.text).map((st) => {
+        const f = st.port && farben.get(`${z.anschluss}|${z.ports}|${st.port}`);
+        return f ? `<tspan class="port-farbig" fill="${f}">${esc(st.text)}</tspan>` : esc(st.text);
+      }).join('') : esc(z.text));
+      const zeilen = layout.zeilen.map((z) => `<text class="${z.art}" x="${tx}" y="${r.y + z.y + 12}">${text(z)}</text>`).join('');
+      const trenner = layout.trenner.map((y) => `<line class="trenner" x1="${r.x}" x2="${r.x + r.w}" y1="${r.y + y}" y2="${r.y + y}"/>`).join('');
+      // Ziehkreise rechts: je Anschluss einer (Verbindung von genau diesem Anschluss), sonst einer mittig.
+      const kreise = hatMehrere(d)
+        ? anschluesseVon(d).map((a) => { const s = anschlussRechteck(d, a.id); return `<circle data-anschluss="${esc(a.id)}" cx="${r.x + r.w}" cy="${s.y + s.h / 2}" r="5"><title>${esc(T.verbindungVon(a.name))}</title></circle>`; }).join('')
+        : `<circle data-anschluss="" cx="${r.x + r.w}" cy="${r.y + r.h / 2}" r="6"><title>${T.verbindungZiehen}</title></circle>`;
       return `<g class="geraet${aus ? ' ausgewaehlt' : ''}" data-device="${esc(d.id)}">
-        <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="5"/>${symbol}${zeilen}
-        <circle data-anschluss="1" cx="${r.x + r.w}" cy="${r.y + r.h / 2}" r="6"><title>Ziehen = Verbindung</title></circle></g>`;
+        <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="5"/>${trenner}${symbol}${zeilen}${kreise}</g>`;
     }).join('');
   };
 
@@ -158,6 +175,41 @@ export function mountCanvas(el, store) {
     if (r.error) zeigeFehler(r.error);
   });
   legende.addEventListener('keydown', (e) => e.stopPropagation());
+
+  // Pfeilende vom Griff auf ein anderes Gerät ziehen (seit 0.8): Vorschau vom Pfeilanfang zum
+  // Zeiger; losgelassen über einem Gerät hängt das Ziel aller Verbindungen des Pfeils um – auf den
+  // Anschluss-Streifen unter dem Zeiger. Ein Rückgängig-Schritt.
+  const zieheZiel = (e, start, griffEl) => {
+    e.preventDefault();
+    const ids = griffEl.dataset.griff.split(' ');
+    const erste = store.get().project.connections.find((c) => c.id === ids[0]);
+    if (!erste) return;
+    const [ax, ay] = griffEl.closest('.kante').querySelector('.strich').getAttribute('points').trim().split(/\s+/)[0].split(',').map(Number);
+    const weg = () => vorschau.setAttribute('visibility', 'hidden');
+    zug(start, (ev) => {
+      const p = inWelt(ev);
+      for (const [k, v] of Object.entries({ x1: ax, y1: ay, x2: p.x, y2: p.y })) vorschau.setAttribute(k, v);
+      vorschau.setAttribute('visibility', 'visible');
+    }, (bewegt, ev) => {
+      weg();
+      if (!bewegt) return;
+      const punkt = inWelt(ev);
+      const ziel = treffer(punkt);
+      if (!ziel) return;
+      if (ziel.id === erste.von) return void zeigeHinweis(T.zielIstQuelle);
+      const anschluss = anschlussUnter(ziel, punkt);
+      if (ziel.id === erste.nach && (!anschluss || anschluss === erste.nachAnschluss)) return;
+      const r = verschiebeZiel(store.get().project, ids, ziel.id, anschluss);
+      if (r.verschoben) store.apply(() => r.project);
+      if (r.uebersprungen) zeigeHinweis(T.zielUebersprungen(r.uebersprungen));
+    }, weg);
+  };
+
+  // Anschluss-Streifen eines Geräts unter dem Punkt (bei einem Anschluss: undefined → Vorschlag).
+  const anschlussUnter = (d, punkt) => (anschluesseVon(d).length < 2 ? undefined : anschluesseVon(d).find((a) => {
+    const r = anschlussRechteck(d, a.id);
+    return punkt.y >= r.y - TRENN / 2 && punkt.y <= r.y + r.h + TRENN / 2;
+  })?.id);
 
   const treffer = (punkt, ausser) => store.get().project.devices.find((d) => {
     if (d.id === ausser) return false;
@@ -256,21 +308,25 @@ export function mountCanvas(el, store) {
     document.activeElement?.blur?.();
     svg.focus?.({ preventScroll: true });
     const start = { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType };
+    const griffEl = e.target.closest('[data-griff]');
+    if (griffEl) return void zieheZiel(e, start, griffEl);
     const p0 = inWelt(e);
     const g = e.target.closest('[data-device]');
-    if (e.target.closest('[data-anschluss]') && g) {
+    const kreis = e.target.closest('[data-anschluss]');
+    if (kreis && g) {
       e.preventDefault();
       const von = g.dataset.device;
-      const r = geraetRechteck(store.get().project.devices.find((d) => d.id === von));
-      const ax = r.x + r.w; const ay = r.y + r.h / 2;
+      const vonAnschluss = kreis.dataset.anschluss || undefined;
+      const ax = Number(kreis.getAttribute('cx')); const ay = Number(kreis.getAttribute('cy'));
       zug(start, (ev) => {
         const p = inWelt(ev);
         for (const [k, v] of Object.entries({ x1: ax, y1: ay, x2: p.x, y2: p.y })) vorschau.setAttribute(k, v);
         vorschau.setAttribute('visibility', 'visible');
       }, (bewegt, ev) => {
         vorschau.setAttribute('visibility', 'hidden');
-        const ziel = bewegt && treffer(inWelt(ev), von);
-        if (ziel) verbindeGeraete(store, von, ziel.id);
+        const punkt = inWelt(ev);
+        const ziel = bewegt && treffer(punkt, von);
+        if (ziel) verbindeGeraete(store, von, ziel.id, { vonAnschluss, nachAnschluss: anschlussUnter(ziel, punkt) });
       }, () => vorschau.setAttribute('visibility', 'hidden'));
     } else if (g) {
       e.preventDefault();
@@ -364,7 +420,7 @@ export function mountCanvas(el, store) {
     const c = project.connections.find((x) => x.id === teil.dataset.connection);
     if (!c) return versteckeTipp();
     const von = project.devices.find((d) => d.id === c.von); const nach = project.devices.find((d) => d.id === c.nach);
-    const dienst = dienstName(nach?.ports ?? [], c.port, c.protokoll, von?.ausgangsports ?? []);
+    const dienst = von && nach ? dienstName(sicht(nach, c.nachAnschluss).ports, c.port, c.protokoll, sicht(von, c.vonAnschluss).ausgangsports) : '';
     tipp.innerHTML = `<div class="kopf-zeile">${esc(`${c.port}/${c.protokoll}`)}${dienst ? ` · ${esc(dienst)}` : ''} <span class="richtung">${esc(von?.name ?? '?')} → ${esc(nach?.name ?? '?')}</span></div>
       ${c.zweck ? `<div><span class="etikett">${T.zweck}:</span> ${esc(c.zweck)}</div>` : ''}
       <div class="bemerkung${c.bemerkung ? '' : ' leer'}"><span class="etikett">${T.bemerkung}:</span> ${c.bemerkung ? esc(c.bemerkung) : T.keineBemerkung}</div>`;

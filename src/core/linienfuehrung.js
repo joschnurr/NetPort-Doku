@@ -10,7 +10,10 @@
 // Anschlüsse: Mitte jeder Seite von Quelle und Ziel (die Quelle um +versatz, das Ziel um
 // -versatz entlang der Seite verschoben, so laufen A→B und B→A getrennt). Die Linie verlässt
 // die Quelle senkrecht zur Seite und läuft senkrecht in das Ziel.
-import { eckigePunkte } from './geometry.js';
+import { eckigePunkte, geradePunkte } from './geometry.js';
+
+// Einfache Linie ohne Ausweichen: rechtwinklig, mit festem Andockpunkt gerade mit Stummel.
+export const einfachePunkte = (a, b, versatz = 0) => (a.andock || b.andock ? geradePunkte(a, b, versatz) : eckigePunkte(a, b, versatz));
 
 export const ABSTAND = 12;
 const ECKE = 40;
@@ -18,6 +21,11 @@ const RICHTUNGEN = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // rechts, unten, links, 
 const r2 = (z) => Math.round(z * 100) / 100;
 
 function anschluesse(q, versatz) {
+  // Fester Andockpunkt an einem Geräte-Anschluss (siehe andockPunkte in geometry.js): nur diese Seite.
+  if (q.andock) {
+    const { x, y, richtung } = q.andock;
+    return [{ rand: [x, y], punkt: [x + (richtung === 0 ? ABSTAND : -ABSTAND), y], richtung }];
+  }
   const cx = q.x + q.w / 2; const cy = q.y + q.h / 2;
   // Versatz höchstens bis kurz vor die Ecke.
   const ox = Math.max(-q.w / 2 + 4, Math.min(q.w / 2 - 4, versatz));
@@ -129,7 +137,7 @@ export function umgehePunkte(a, b, hindernisse, versatz = 0) {
     const n = knoten(ix.get(r2(z.punkt[0])), iy.get(r2(z.punkt[1])));
     if (!zu[n]) zielVon.set(n, k);
   });
-  if (!zielVon.size) return eckigePunkte(a, b, versatz);
+  if (!zielVon.size) return einfachePunkte(a, b, versatz);
   const schaetzung = (i, j) => Math.min(...ziele.map((z) => Math.abs(xs[i] - z.punkt[0]) + Math.abs(ys[j] - z.punkt[1])));
 
   const kosten = new Float64Array(nx * ny * 4).fill(Infinity);
@@ -169,7 +177,7 @@ export function umgehePunkte(a, b, hindernisse, versatz = 0) {
       }
     }
   }
-  if (!ende) return eckigePunkte(a, b, versatz);
+  if (!ende) return einfachePunkte(a, b, versatz);
 
   const weg = [];
   for (let s = ende.s; s !== -1; s = vorher[s]) {
