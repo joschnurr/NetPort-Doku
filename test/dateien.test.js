@@ -352,7 +352,7 @@ test('Druck: Titel = Projektname (PDF-Name), Seitenrand-Zeilen in der Tabelle, S
   assert.equal(titelBeimDruck, 'Säge Halle 2');
   assert.equal(s.$$('#druck thead tr.seitenrand').length, 1);
   assert.equal(s.$$('#druck tfoot tr.seitenrand').length, 1);
-  assert.match(s.$('#druck .erstellt').textContent, /Erstellt mit NetPort Doku v\d+\.\d+$/);
+  assert.match(s.$('#druck .erstellt').textContent, /Erstellt mit NetPort Doku v\d+\.\d+(\.\d+)?$/);
   s.w.dispatchEvent(new s.w.Event('afterprint'));
   assert.equal(s.w.document.title, 'NetPort Doku');
 });
