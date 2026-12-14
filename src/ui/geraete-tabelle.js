@@ -6,7 +6,7 @@ import { T, esc } from './texte.js';
 import { updateDevice, removeDevice, dupliziereGeraet, zonenListe } from '../core/model.js';
 import { symbolIcon } from '../core/symbole.js';
 import { anschluesseVon } from '../core/anschluesse.js';
-import { praefixAusEingabe, normalisiereGateway, maskeText } from '../core/netz.js';
+import { praefixAusEingabe, normalisiereGateway, maskeText, IP_MAX } from '../core/netz.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { bearbeiteGeraet, zeigeFehler } from './dialogs.js';
 
@@ -49,7 +49,7 @@ export function mountGeraeteTabelle(el, store) {
 
   const zeile = (d, auswahl) => `<tr data-device="${esc(d.id)}"${auswahl?.art === 'device' && auswahl.id === d.id ? ' class="ausgewaehlt"' : ''}>
     <td class="symbolzelle" data-symbol="${esc(d.symbol)}">${symbolIcon(d.symbol, 18)}</td>
-    ${FELDER.map(([k]) => `<td><input name="${k}" value="${esc(anzeige(d, k))}"${k === 'maske' ? ` placeholder="${T.maskeHinweis}" title="${T.maskeHinweis}"` : ''}${k === 'typ' ? ' list="geraete-typen"' : ''}${k === 'zone' ? ' list="geraete-zonen"' : ''}${NETZFELDER.includes(k) && anzahl(d) > 1 ? ` readonly title="${esc(sperrHinweis(d))}"` : ''}></td>`).join('')}
+    ${FELDER.map(([k]) => `<td><input name="${k}" value="${esc(anzeige(d, k))}"${k === 'maske' ? ` placeholder="${T.maskeHinweis}" title="${T.maskeHinweis}"` : ''}${k === 'typ' ? ' list="geraete-typen"' : ''}${k === 'zone' ? ' list="geraete-zonen"' : ''}${k === 'ip' ? ` maxlength="${IP_MAX}"` : ''}${NETZFELDER.includes(k) && anzahl(d) > 1 ? ` readonly title="${esc(sperrHinweis(d))}"` : ''}></td>`).join('')}
     <td class="ports">${esc(portsJeAnschluss(d, 'ports'))}</td><td class="ports aus">${esc(portsJeAnschluss(d, 'ausgangsports'))}</td>
     <td class="knoepfe-zelle"><button data-aktion="bearbeiten" title="${T.bearbeitenPorts}">✎</button><button data-aktion="duplizieren" title="${T.duplizieren}">⧉</button><button data-aktion="loeschen" title="${T.geraetLoeschen}">×</button></td></tr>`;
 

@@ -149,7 +149,7 @@ export function mountCanvas(el, store) {
         const f = st.port && farben.get(`${z.anschluss}|${z.ports}|${st.port}`);
         return f ? `<tspan class="port-farbig" fill="${f}">${esc(st.text)}</tspan>` : esc(st.text);
       }).join('') : esc(z.text));
-      const zeilen = layout.zeilen.map((z) => `<text class="${z.art}" x="${tx}" y="${r.y + z.y + 12}">${text(z)}</text>`).join('');
+      const zeilen = layout.zeilen.map((z) => `<text class="${z.art}" x="${tx}" y="${r.y + z.y + 12}">${z.voll ? `<title>${esc(z.voll)}</title>` : ''}${text(z)}</text>`).join('');
       const trenner = layout.trenner.map((y) => `<line class="trenner" x1="${r.x}" x2="${r.x + r.w}" y1="${r.y + y}" y2="${r.y + y}"/>`).join('');
       // Ziehkreise rechts: je Anschluss einer (Verbindung von genau diesem Anschluss), sonst einer mittig.
       const kreise = hatMehrere(d)

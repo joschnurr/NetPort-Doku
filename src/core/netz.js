@@ -63,6 +63,10 @@ export function normalisiereGateway(eingabe) {
   return z === null ? { error: FEHLER_NETZ.GATEWAY } : { gateway: zahlAlsIp(z) };
 }
 
+// Höchstlänge des IP-Felds: reicht für IPv6 mit Präfix und Freitext wie „dhcp ?“ oder
+// „VPN Kunde“, verhindert aber, dass versehentlich eingefügter Seitentext den Plan sprengt.
+export const IP_MAX = 45;
+
 // IP mit Präfix zum Anzeigen („192.168.1.10/24“), sofern die IP nicht schon eins trägt.
 export const ipMitPraefix = (d) => (d.ip && Number.isInteger(d.maske) && !d.ip.includes('/') ? `${d.ip}/${d.maske}` : (d.ip ?? ''));
 
