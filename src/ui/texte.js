@@ -2,6 +2,7 @@
 // (wie bei PortCheck), muss nur diese Tabelle wachsen.
 export const T = {
   anlage: 'Anlage', kunde: 'Kunde', bearbeiter: 'Bearbeiter', datum: 'Datum',
+  quellAnschluss: 'Anschluss Quelle', zielAnschluss: 'Anschluss Ziel', quellAnschlussKurz: 'Quell-Anschl.', zielAnschlussKurz: 'Ziel-Anschl.',
   anschluss: 'Anschluss', anschlussPlus: '+ Anschluss', anschlussWeg: 'Anschluss entfernen', anschlussOhneName: 'Jeder Anschluss braucht eine Bezeichnung (z. B. X1).',
   anschlussDoppelt: (n) => `Die Bezeichnung „${n}“ gibt es an diesem Gerät zweimal.`, anschlussVerbindungenWandern: (weg, rest) => `Verbindungen über ${weg} hängen nach OK an ${rest}.`,
   mehrereAnschluesse: (n) => `Gerät hat ${n} Anschlüsse – im Gerätedialog (✎) bearbeiten`,

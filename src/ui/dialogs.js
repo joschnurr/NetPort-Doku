@@ -3,7 +3,8 @@
 import { T, esc } from './texte.js';
 import { PROTOKOLLE, updateDevice, updateConnection, addConnection, zonenListe } from '../core/model.js';
 import { normalisierePorts, setzeTyp, portVorschlaege, bildHinzufuegen, bildUmbenennen, bildEntfernen, anschluesseFuerTyp } from '../core/pool.js';
-import { anschluesseVon } from '../core/anschluesse.js';
+import { anschluesseVon, hatMehrere, schlageAnschluesseVor } from '../core/anschluesse.js';
+import { ipMitPraefix } from '../core/netz.js';
 import { symbolIcon } from '../core/symbole.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
 import { anordnungsWahl, gruppen, waehleAnordnung, ABSTAENDE } from '../core/anordnung.js';
@@ -54,6 +55,10 @@ const portListe = (ports = [], art = 'ein') => `<fieldset data-ports="${art}"><l
 const lesePorts = (dlg, art = 'ein') => normalisierePorts([...dlg.querySelectorAll(`[data-ports="${art}"] .portzeile`)]
   .map((z) => ({ port: z.querySelector('[name="port"]').value, protokoll: z.querySelector('[name="protokoll"]').value, bezeichnung: z.querySelector('[name="bezeichnung"]').value.trim() }))
   .filter((p) => p.port.trim() !== ''));
+
+// Auswahl eines Anschlusses (Verbinden, Verbindungsdialog): „X2 – 192.168.125.2/24“.
+const anschlussOptionen = (d, gewaehlt) => anschluesseVon(d).map((a) => `<option value="${esc(a.id)}"${a.id === gewaehlt ? ' selected' : ''}>${esc(`${a.name}${ipMitPraefix(a) ? ` – ${ipMitPraefix(a)}` : ''}`)}</option>`).join('');
+const anschlussAuswahl = (name, titel, d, gewaehlt, versteckt = false) => `<label class="anschlusswahl"${versteckt ? ' hidden' : ''}>${titel}<select name="${name}">${d ? anschlussOptionen(d, gewaehlt) : ''}</select></label>`;
 
 // ---- Anschluss-Editor (Geräte- und Typ-Dialog, seit 0.8) ----------------------------------
 // Je Anschluss ein Block: Bezeichnung, (beim Gerät) IP, Maske, Gateway, Zone, dazu Eingangs- und
@@ -245,11 +250,23 @@ export function bearbeiteVerbindung(store, id) {
   if (!c) return;
   const auswahl = (name, gewaehlt) => `<label>${name === 'von' ? T.quelle : T.ziel}<select name="${name}">${project.devices
     .map((d) => `<option value="${esc(d.id)}"${d.id === gewaehlt ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>`;
-  oeffne(T.dlgVerbindung, `<div class="felder">${auswahl('von', c.von)}${auswahl('nach', c.nach)}${feld('port', T.port, c.port, 'inputmode="numeric"')}
+  const geraet = (gid) => project.devices.find((d) => d.id === gid);
+  const dlg = oeffne(T.dlgVerbindung, `<div class="felder">${auswahl('von', c.von)}${anschlussAuswahl('vonAnschluss', T.quellAnschluss, geraet(c.von), c.vonAnschluss, !hatMehrere(geraet(c.von)))}
+    ${auswahl('nach', c.nach)}${anschlussAuswahl('nachAnschluss', T.zielAnschluss, geraet(c.nach), c.nachAnschluss, !hatMehrere(geraet(c.nach)))}${feld('port', T.port, c.port, 'inputmode="numeric"')}
     <label>${T.protokoll}${protokollAuswahl(c.protokoll)}</label>${zweckFeld(project, c.zweck)}${feld('bemerkung', T.bemerkung, c.bemerkung)}</div>`,
-  (dlg) => store.apply((p) => updateConnection(p, id, {
-    von: wert(dlg, 'von'), nach: wert(dlg, 'nach'), port: wert(dlg, 'port'), protokoll: wert(dlg, 'protokoll'), zweck: wert(dlg, 'zweck'), bemerkung: wert(dlg, 'bemerkung'),
+  (d) => store.apply((p) => updateConnection(p, id, {
+    von: wert(d, 'von'), nach: wert(d, 'nach'), vonAnschluss: wert(d, 'vonAnschluss'), nachAnschluss: wert(d, 'nachAnschluss'),
+    port: wert(d, 'port'), protokoll: wert(d, 'protokoll'), zweck: wert(d, 'zweck'), bemerkung: wert(d, 'bemerkung'),
   })));
+  // Anderes Gerät gewählt → dessen Anschlüsse anbieten (erster vorgewählt).
+  dlg.addEventListener('change', (e) => {
+    const seite = { von: 'vonAnschluss', nach: 'nachAnschluss' }[e.target.name];
+    if (!seite) return;
+    const d = geraet(e.target.value);
+    const sel = dlg.querySelector(`[name="${seite}"]`);
+    sel.innerHTML = anschlussOptionen(d);
+    sel.closest('label').hidden = !hatMehrere(d);
+  });
 }
 
 export function bearbeiteTyp(store, name) {
@@ -272,15 +289,23 @@ export function bearbeiteTyp(store, name) {
 // Nach dem Ziehen von Gerät zu Gerät: Eingangsports des Ziels und Ausgangsports der Quelle
 // zum Ankreuzen + ein freier Port.
 // Je Port eine Verbindung; was das Modell ablehnt (z. B. Duplikat), wird einzeln gemeldet.
-export function verbindeGeraete(store, von, nach) {
+// vorwahl: { vonAnschluss, nachAnschluss } – z. B. der Anschluss-Streifen, auf dem der Zug endete;
+// sonst der Vorschlag (Netz/Ports). Bei Geräten mit mehreren Anschlüssen erscheint eine Auswahl,
+// die Port-Haken folgen ihr.
+export function verbindeGeraete(store, von, nach, vorwahl = {}) {
   const { project } = store.get();
   const { devices } = project;
   const quelle = devices.find((d) => d.id === von);
   const ziel = devices.find((d) => d.id === nach);
   if (!quelle || !ziel) return;
-  const haken = portVorschlaege(quelle, ziel).map((p) => `<label class="haken"><input type="checkbox" value="${p.port}" data-protokoll="${p.protokoll}">
-    ${p.port}/${p.protokoll}${p.bezeichnung ? ` – ${esc(p.bezeichnung)}` : ''}${p.herkunft === 'quelle' ? ` <span class="herkunft">(${T.ausgangVonQuelle})</span>` : ''}</label>`).join('');
-  oeffne(`${quelle.name} → ${ziel.name}`, `<fieldset><legend>${T.portsDesZiels}</legend>${haken || `<p class="leer">${T.zielOhnePorts}</p>`}
+  const vorschlag = schlageAnschluesseVor(quelle, ziel);
+  const vonA = vorwahl.vonAnschluss ?? vorschlag.vonAnschluss;
+  const nachA = vorwahl.nachAnschluss ?? vorschlag.nachAnschluss;
+  const haken = (va, na) => portVorschlaege(quelle, ziel, va, na).map((p) => `<label class="haken"><input type="checkbox" value="${p.port}" data-protokoll="${p.protokoll}">
+    ${p.port}/${p.protokoll}${p.bezeichnung ? ` – ${esc(p.bezeichnung)}` : ''}${p.herkunft === 'quelle' ? ` <span class="herkunft">(${T.ausgangVonQuelle})</span>` : ''}</label>`).join('') || `<p class="leer">${T.zielOhnePorts}</p>`;
+  const wahl = `${hatMehrere(quelle) ? anschlussAuswahl('vonAnschluss', T.quellAnschluss, quelle, vonA) : ''}${hatMehrere(ziel) ? anschlussAuswahl('nachAnschluss', T.zielAnschluss, ziel, nachA) : ''}`;
+  const anschlussVon = (dlg, name, standard) => dlg.querySelector(`[name="${name}"]`)?.value ?? standard;
+  const dlg = oeffne(`${quelle.name} → ${ziel.name}`, `${wahl ? `<div class="felder">${wahl}</div>` : ''}<fieldset><legend>${T.portsDesZiels}</legend><div class="haken-liste">${haken(vonA, nachA)}</div>
     <div class="felder">${feld('freierPort', T.weitererPort, '', 'inputmode="numeric"')}<label>${T.protokoll}${protokollAuswahl('TCP')}</label></div></fieldset>
     <div class="felder">${zweckFeld(project, '')}</div>`, (dlg) => {
     const gewaehlt = [...dlg.querySelectorAll('input[type="checkbox"]:checked')].map((h) => ({ port: Number(h.value), protokoll: h.dataset.protokoll }));
@@ -293,11 +318,17 @@ export function verbindeGeraete(store, von, nach) {
     if (!gewaehlt.length) return { error: T.keinPortGewaehlt };
     const fehler = [];
     for (const p of gewaehlt) {
-      const r = store.apply((proj) => addConnection(proj, { von, nach, ...p, zweck: wert(dlg, 'zweck') }));
+      const r = store.apply((proj) => addConnection(proj, {
+        von, nach, vonAnschluss: anschlussVon(dlg, 'vonAnschluss', vonA), nachAnschluss: anschlussVon(dlg, 'nachAnschluss', nachA), ...p, zweck: wert(dlg, 'zweck'),
+      }));
       if (r.error) fehler.push(`${p.port}/${p.protokoll}: ${r.error}`);
     }
     if (fehler.length) zeigeFehler(fehler.join(' · '));
     return undefined;
+  });
+  dlg.addEventListener('change', (e) => {
+    if (!['vonAnschluss', 'nachAnschluss'].includes(e.target.name)) return;
+    dlg.querySelector('.haken-liste').innerHTML = haken(anschlussVon(dlg, 'vonAnschluss', vonA), anschlussVon(dlg, 'nachAnschluss', nachA));
   });
 }
 

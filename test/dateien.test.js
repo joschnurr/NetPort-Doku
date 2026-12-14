@@ -540,3 +540,53 @@ test('Blatt: Kasten zeigt die Anschlüsse, der Pfeil setzt im Streifen von X2 an
   // X2-Streifen: von 12 px über der Grundlinie der X2-Zeile bis zum Ende ihrer zwei Zeilen.
   assert.ok(yEnde >= grundlinie - 12 && yEnde <= grundlinie + 20, `Pfeilende y=${yEnde}, X2-Zeile bei ${grundlinie}`);
 });
+
+// Zug mit Pointer-Events (jsdom: Bildschirm = Welt, Zoom 1).
+function zug(s, start, [x1, y1], [x2, y2]) {
+  const ev = (el, typ, x, y) => el.dispatchEvent(new s.w.PointerEvent(typ, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'mouse' }));
+  ev(start, 'pointerdown', x1, y1);
+  ev(s.w.document, 'pointermove', (x1 + x2) / 2, (y1 + y2) / 2);
+  ev(s.w.document, 'pointermove', x2, y2);
+  ev(s.w.document, 'pointerup', x2, y2);
+}
+const portHaken = (dlg) => [...dlg.querySelectorAll('input[type="checkbox"]')].map((h) => Number(h.value));
+
+test('Verbinden auf den X2-Streifen: Ziel-Anschluss X2 vorgewählt, Port-Haken folgen der Auswahl', async () => {
+  const { s } = await mitAnschlussAnlage();
+  const kreis = s.$('#blatt g[data-device="d-robo"] [data-anschluss]');
+  zug(s, kreis, [Number(kreis.getAttribute('cx')), Number(kreis.getAttribute('cy'))], [60, 112]); // IPC, Höhe X2
+  const dlg = s.$('.dialog');
+  assert.ok(dlg, 'Verbinden-Dialog offen');
+  const auswahl = dlg.querySelector('[name="nachAnschluss"]');
+  assert.equal(auswahl.selectedOptions[0].textContent.startsWith('X2'), true, auswahl.selectedOptions[0].textContent);
+  assert.equal(dlg.querySelector('[name="vonAnschluss"]'), null, 'Roboter hat nur einen Anschluss');
+  assert.deepEqual(portHaken(dlg), [502]);
+  s.setze(auswahl, 'a-x1');
+  assert.deepEqual(portHaken(dlg), [3389], 'X1 bietet RDP');
+  s.klick(dlg.querySelector('input[type="checkbox"][value="3389"]'));
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.equal(s.$$('#blatt [data-gruppe]').length, 2, 'neuer Pfeil zu X1 neben dem zu X2');
+});
+
+test('Verbindungsdialog und Tabelle: Anschluss wählbar, Spalten nur bei Geräten mit mehreren Anschlüssen', async () => {
+  const { s } = await mitAnschlussAnlage();
+  const zeile = s.$('tr[data-connection="c-1"]');
+  const zielA = zeile.querySelector('[name="nachAnschluss"]');
+  assert.ok(zielA, 'Tabellenspalte Ziel-Anschluss');
+  assert.equal(zielA.value, 'a-x2');
+  assert.equal(zeile.querySelector('.dienst').textContent, 'Modbus', 'Dienst vom Ziel-Anschluss');
+  s.setze(zielA, 'a-x1');
+  assert.equal(s.$('tr[data-connection="c-1"] [name="nachAnschluss"]').value, 'a-x1');
+
+  s.$('#blatt [data-gruppe] .treffer').dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
+  const dlg = s.$('.dialog');
+  assert.equal(dlg.querySelector('[name="nachAnschluss"]').value, 'a-x1');
+  s.setze(dlg.querySelector('[name="nachAnschluss"]'), 'a-x2');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.equal(s.$('tr[data-connection="c-1"] [name="nachAnschluss"]').value, 'a-x2');
+
+  const leer = await ladeSeite();
+  leer.klick(leer.$('[data-typ="Server"]'));
+  leer.klick(leer.$('[data-typ="SPS"]'));
+  assert.equal(leer.$('.verbindungen th[data-sort="nachAnschluss"]'), null, 'ohne Mehrfach-Anschluss keine Spalte');
+});

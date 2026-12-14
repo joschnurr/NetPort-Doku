@@ -13,6 +13,7 @@ import { platziereBeschriftungen } from '../core/beschriftung.js';
 import { darstellungsWerte } from '../core/darstellung.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { dienstName } from '../core/pool.js';
+import { anschluesseVon, sicht } from '../core/anschluesse.js';
 import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler } from './dialogs.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -162,6 +163,12 @@ export function mountCanvas(el, store) {
   });
   legende.addEventListener('keydown', (e) => e.stopPropagation());
 
+  // Anschluss-Streifen eines Geräts unter dem Punkt (bei einem Anschluss: undefined → Vorschlag).
+  const anschlussUnter = (d, punkt) => (anschluesseVon(d).length < 2 ? undefined : anschluesseVon(d).find((a) => {
+    const r = anschlussRechteck(d, a.id);
+    return punkt.y >= r.y && punkt.y <= r.y + r.h;
+  })?.id);
+
   const treffer = (punkt, ausser) => store.get().project.devices.find((d) => {
     if (d.id === ausser) return false;
     const r = geraetRechteck(d);
@@ -272,8 +279,9 @@ export function mountCanvas(el, store) {
         vorschau.setAttribute('visibility', 'visible');
       }, (bewegt, ev) => {
         vorschau.setAttribute('visibility', 'hidden');
-        const ziel = bewegt && treffer(inWelt(ev), von);
-        if (ziel) verbindeGeraete(store, von, ziel.id);
+        const punkt = inWelt(ev);
+        const ziel = bewegt && treffer(punkt, von);
+        if (ziel) verbindeGeraete(store, von, ziel.id, { nachAnschluss: anschlussUnter(ziel, punkt) });
       }, () => vorschau.setAttribute('visibility', 'hidden'));
     } else if (g) {
       e.preventDefault();
@@ -367,7 +375,7 @@ export function mountCanvas(el, store) {
     const c = project.connections.find((x) => x.id === teil.dataset.connection);
     if (!c) return versteckeTipp();
     const von = project.devices.find((d) => d.id === c.von); const nach = project.devices.find((d) => d.id === c.nach);
-    const dienst = dienstName(nach?.ports ?? [], c.port, c.protokoll, von?.ausgangsports ?? []);
+    const dienst = von && nach ? dienstName(sicht(nach, c.nachAnschluss).ports, c.port, c.protokoll, sicht(von, c.vonAnschluss).ausgangsports) : '';
     tipp.innerHTML = `<div class="kopf-zeile">${esc(`${c.port}/${c.protokoll}`)}${dienst ? ` · ${esc(dienst)}` : ''} <span class="richtung">${esc(von?.name ?? '?')} → ${esc(nach?.name ?? '?')}</span></div>
       ${c.zweck ? `<div><span class="etikett">${T.zweck}:</span> ${esc(c.zweck)}</div>` : ''}
       <div class="bemerkung${c.bemerkung ? '' : ' leer'}"><span class="etikett">${T.bemerkung}:</span> ${c.bemerkung ? esc(c.bemerkung) : T.keineBemerkung}</div>`;
