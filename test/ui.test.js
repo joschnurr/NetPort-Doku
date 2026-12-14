@@ -525,3 +525,24 @@ test('Mehrere Anschlüsse: Trennlinien, Ziehkreis je Anschluss, Pfeil dockt rech
   assert.equal(farbig[0].textContent, '102');
   assert.equal(farbig[0].getAttribute('fill'), s.$('#blatt .kante').style.getPropertyValue('--farbe'));
 });
+
+// ---- Leiste anpinnen / ausblenden (0.8.2) ----
+test('Leiste: ausblenden gibt dem Blatt Platz, Streifen klappt sie auf, anpinnen holt sie zurück, Wahl gemerkt', async () => {
+  const s = await ladeSeite();
+  const app = s.$('#app'); const leiste = s.$('.leiste'); const knopf = s.$('[data-aktion="leiste"]');
+  assert.equal(app.classList.contains('leiste-zu'), false, 'Standard: angepinnt');
+  s.klick(knopf);
+  assert.equal(app.classList.contains('leiste-zu'), true);
+  assert.equal(s.w.localStorage.getItem('netzplan.leiste'), 'aus');
+  s.klick(s.$('.leiste-streifen'));
+  assert.equal(leiste.classList.contains('offen'), true, 'Streifen klappt auf');
+  s.klick(s.$('[data-typ="Server"]'));
+  assert.equal(s.$$('#blatt g[data-device]').length, 1, 'Typ anklicken legt Gerät an');
+  s.$('#blatt svg').dispatchEvent(new s.w.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', pointerId: 5 }));
+  assert.equal(leiste.classList.contains('offen'), false, 'Tippen aufs Blatt klappt zu');
+  const s2 = await ladeSeite({ vorher: (w) => w.localStorage.setItem('netzplan.leiste', 'aus') });
+  assert.equal(s2.$('#app').classList.contains('leiste-zu'), true, 'nach Neuladen weiter ausgeblendet');
+  s2.klick(s2.$('[data-aktion="leiste"]'));
+  assert.equal(s2.$('#app').classList.contains('leiste-zu'), false, 'anpinnen');
+  assert.equal(s2.w.localStorage.getItem('netzplan.leiste'), 'an');
+});

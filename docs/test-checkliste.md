@@ -225,6 +225,14 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 6. Ports im Kasten (⇢ Eingang, ↗ Ausgang) mit Verbindung erscheinen fett in der Farbe ihrer Verwendung, wie am Pfeil; Farbe in der Legende ändern → Port im Kasten ändert mit. Ports ohne Verbindung bleiben grau.
 7. Druck/PNG: Trennlinien und farbige Ports sind mit drauf.
 
+## Links ein, rechts aus für alle Geräte; Leiste ausblenden (0.8.2)
+
+1. Gerät mit einem Anschluss: eingehende Pfeile kommen links an, ausgehende gehen rechts ab (gerade und rechtwinklig); Ziel links vom Quellgerät → Linie läuft außen herum.
+2. Anordnen → „Pfeile links ein, rechts aus (alle Geräte)“ ausschalten → Geräte mit einem Anschluss nehmen wieder die günstigste Seite; Geräte mit mehreren Anschlüssen docken weiter am Anschluss an. Einstellung wird mit der Anlage gespeichert, Strg+Z nimmt sie zurück.
+3. Leiste: Knopf ⇤ oben rechts im Gerätepool → Leiste verschwindet, links bleibt ein schmaler Streifen „Gerätepool“, das Blatt wird breiter.
+4. Maus auf den Streifen (oder antippen) → Leiste klappt über dem Blatt auf; Typ anklicken oder aufs Blatt ziehen funktioniert; Maus weg bzw. aufs Blatt tippen → klappt wieder zu.
+5. In der aufgeklappten Leiste 📌 → wieder angepinnt. Nach Neuladen bleibt die Wahl erhalten.
+
 ## Pfeil-Ziel ziehen (0.8)
 
 1. Pfeil anklicken → an der Spitze ein runder Griff; ohne Auswahl kein Griff; nicht in PNG/Druck.

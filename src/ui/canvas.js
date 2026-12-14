@@ -86,7 +86,7 @@ export function mountCanvas(el, store) {
     // Identische Pfeile (gleiche Ports und Verwendung) teilen sich den Andockplatz und laufen
     // als ein Strang hinein.
     const gleich = (g) => `${g.label}\u0000${[...new Set(g.ids.map((id) => verbindung.get(id)?.zweck ?? ''))].sort().join('\u0000')}`;
-    const andock = andockPunkte(sichtbar, geraetVon, gleich);
+    const andock = andockPunkte(sichtbar, geraetVon, gleich, { alle: wahl.seitlich });
     const platz = (p) => (p ? `@${p.x},${p.y}` : '');
     const buendel = sichtbar.map((g, n) => (andock[n].von || andock[n].nach ? `${gleich(g)}${andock[n].nach ? `>${platz(andock[n].nach)}` : `<${platz(andock[n].von)}`}` : undefined));
     const ende = (id, punkt) => (punkt ? { ...rechtecke.get(id), andock: punkt } : rechtecke.get(id));

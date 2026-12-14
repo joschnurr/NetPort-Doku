@@ -97,24 +97,23 @@ export function anschlussRechteck(d, id) {
   return { x: ganz.x, y: ganz.y + zeilen[0].y, w: ganz.w, h: zeilen.at(-1).y + ZEILE - zeilen[0].y };
 }
 
-// Andockpunkte (seit 0.8.1): Bei Geräten mit mehreren Anschlüssen kommen Pfeile links am Streifen
-// ihres Anschlusses an (eingehend) und gehen rechts davon ab (ausgehend) – so sieht man, zu welchem
-// Anschluss eine Verbindung gehört. Mehrere Pfeile an derselben Stelle verteilen sich über die Höhe
-// des Streifens, geordnet nach der Lage des anderen Endes (weniger Kreuzungen). Geräte mit einem
-// Anschluss bleiben frei (null): dort sucht die Linienführung die günstigste Seite.
+// Andockpunkte: Pfeile kommen links an (eingehend) und gehen rechts ab (ausgehend) – bei Geräten
+// mit mehreren Anschlüssen am Streifen ihres Anschlusses (so sieht man, zu welchem Anschluss eine
+// Verbindung gehört), bei einem Anschluss am ganzen Kasten (seit 0.8.2). Mehrere Pfeile an derselben
+// Stelle verteilen sich über die Höhe, geordnet nach der Lage des anderen Endes (weniger Kreuzungen).
 // gruppen: aus gruppiereVerbindungen; geraete: Map id → Gerät (mit aktueller Lage).
 // Ergebnis je Gruppe { von, nach }: { x, y, richtung } (richtung 0 = nach rechts, 2 = nach links) oder null.
 const ANDOCK_ABSTAND = 8;
 // gleich(g): Schlüssel für „identische“ Pfeile (z. B. Ports + Verwendung). Pfeile mit gleichem
 // Schlüssel am selben Anschluss teilen sich einen Andockplatz und laufen dort zusammen.
-export function andockPunkte(gruppen, geraete, gleich = (g) => g.label) {
+export function andockPunkte(gruppen, geraete, gleich = (g) => g.label, { alle = true } = {}) {
   const ergebnis = gruppen.map(() => ({ von: null, nach: null }));
   const stellen = new Map();
   const mitte = (d) => { const r = geraetRechteck(d); return r.y + r.h / 2; };
   gruppen.forEach((g, n) => {
     for (const [ende, id, anschluss, andere] of [['von', g.von, g.vonAnschluss, g.nach], ['nach', g.nach, g.nachAnschluss, g.von]]) {
       const d = geraete.get(id);
-      if (!d || !hatMehrere(d) || !geraete.has(andere)) continue;
+      if (!d || !geraete.has(andere) || id === andere || (!alle && !hatMehrere(d))) continue;
       const a = anschlussVon(d, anschluss).id;
       const k = `${id}\u0000${a}\u0000${ende}`;
       if (!stellen.has(k)) stellen.set(k, { d, a, ende, plaetze: new Map() });

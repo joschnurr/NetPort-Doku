@@ -9,7 +9,8 @@ import { mountCanvas } from './ui/canvas.js';
 import { speichere, speichereUnter, aktuelleDatei, importiere, exportGeraeteCsv, vorlageCsv, oeffne, neu, bibliothekSpeichern, bibliothekHinzuladen, bibliothekErsetzen, bilderAusAnlage, standardTypen, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
-import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung, setzeGruppenRahmen, setzeLinien, setzeAuffaechern } from './core/anordnung.js';
+import { mountLeiste } from './ui/leiste.js';
+import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung, setzeGruppenRahmen, setzeLinien, setzeAuffaechern, setzeSeitlich } from './core/anordnung.js';
 import { zeigeHinweis, bearbeiteReihenfolge, bearbeiteDarstellung, verwalteBilder } from './ui/dialogs.js';
 import { STAND, standKurz } from './ui/stand.js';
 
@@ -25,7 +26,10 @@ document.getElementById('app').innerHTML = `
       <button data-aktion="thema" title="${T.thema}"></button>
       <span class="stand"><span class="datei" title="${T.datei}"></span><span class="version" title="${esc(T.standTitel(STAND))}">${esc(standKurz)}</span></span></div>
   </header>
-  <aside id="pool"></aside>
+  <div class="leiste">
+    <button class="leiste-streifen" title="${T.leisteZeigen}"><span>${T.geraetepool}</span></button>
+    <div class="leiste-inhalt"><button data-aktion="leiste" class="leiste-knopf"></button><aside id="pool"></aside></div>
+  </div>
   <main id="blatt"></main>
   <section id="tabelle">
     <div class="reiter" role="tablist">${REITER.map(([k, l], i) => `<button role="tab" data-reiter="${k}" aria-selected="${i === 0}">${l}</button>`).join('')}</div>
@@ -46,6 +50,8 @@ document.querySelector('#tabelle .reiter').addEventListener('click', (e) => {
   for (const [r] of REITER) document.getElementById(`tab-${r}`).hidden = r !== k;
 });
 const blatt = mountCanvas(document.getElementById('blatt'), store);
+// Linke Leiste anpinnen/ausblenden – mehr Platz fürs Blatt.
+mountLeiste(document.getElementById('app'), document.querySelector('.leiste'));
 
 const kopf = document.querySelector('.kopf');
 const zeigeKopf = () => {
@@ -124,7 +130,8 @@ const AKTIONEN = {
       ['auffaechern', T.auffaechern, () => {
         store.apply((p) => setzeAuffaechern(p, !wahl.auffaechern));
         if (!wahl.auffaechern && wahl.linien !== 'eckig') zeigeHinweis(T.auffaechernNurEckig);
-      }, wahl.auffaechern], ['-'],
+      }, wahl.auffaechern],
+      ['seitlich', T.seitlich, () => store.apply((p) => setzeSeitlich(p, !wahl.seitlich)), wahl.seitlich], ['-'],
       ['darstellung', T.darstellung, () => bearbeiteDarstellung(store)],
       ['einpassen', T.einpassen, () => blatt.einpassen()]]);
   },
