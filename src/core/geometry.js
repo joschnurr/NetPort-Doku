@@ -1,5 +1,6 @@
 // Geometrie fürs Blatt – rein und ohne DOM, damit sie in Node testbar bleibt.
 import { ipMitPraefix } from './netz.js';
+import { anschluesseVon, hatMehrere } from './anschluesse.js';
 
 export const GERAET_BREITE = 160;
 const ZEILE = 16;
@@ -8,15 +9,26 @@ const RAND = 10;
 // Ports kurz: „102, 443“, nur Nicht-TCP mit Protokoll („161/UDP“).
 export const portKurz = (ports) => (ports ?? []).map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ');
 
-// Textzeilen eines Geräts: Name, Typ, IP (mit /Präfix), Gateway, Eingangsports (⇢), Ausgangsports (↗); leere entfallen.
-export function geraetZeilen(d) {
-  const ein = d.ports?.length ? `⇢ ${portKurz(d.ports)}` : '';
-  const aus = d.ausgangsports?.length ? `↗ ${portKurz(d.ausgangsports)}` : '';
-  // IP mit Präfix („192.168.1.10/24“), sofern die IP nicht schon eins trägt; Gateway eigene Zeile.
-  const ip = ipMitPraefix(d);
-  const gw = d.gateway ? `GW ${d.gateway}` : '';
-  return [d.name || '–', d.typ, ip, gw, ein, aus].filter(Boolean);
+// Textzeilen eines Geräts mit Art und Anschluss: Name, Typ, dann je Anschluss IP (mit /Präfix),
+// Gateway, Eingangsports (⇢), Ausgangsports (↗); leere entfallen. Bei mehreren Anschlüssen beginnt
+// jeder Block mit „X2 192.168.125.2/24“ (Art 'anschluss') – die Pfeile setzen dort an.
+function zeilenMitAnschluss(d) {
+  const mehrere = hatMehrere(d);
+  const kopf = [{ text: d.name || '–', art: 'name' }, ...(d.typ ? [{ text: d.typ, art: 'zeile' }] : [])];
+  const bloecke = anschluesseVon(d).flatMap((a) => {
+    const ip = ipMitPraefix(a);
+    const zeilen = [
+      mehrere ? { text: `${a.name} ${ip}`.trim(), art: 'anschluss' } : (ip ? { text: ip, art: 'zeile' } : null),
+      a.gateway ? { text: `GW ${a.gateway}`, art: 'zeile' } : null,
+      a.ports?.length ? { text: `⇢ ${portKurz(a.ports)}`, art: 'zeile' } : null,
+      a.ausgangsports?.length ? { text: `↗ ${portKurz(a.ausgangsports)}`, art: 'zeile' } : null,
+    ];
+    return zeilen.filter(Boolean).map((z) => ({ ...z, anschluss: a.id }));
+  });
+  return [...kopf, ...bloecke];
 }
+
+export const geraetZeilen = (d) => zeilenMitAnschluss(d).map((z) => z.text);
 
 // Breite wächst mit dem längsten Text (ohne DOM geschätzt: Zeichen × mittlere Breite der
 // Schrift) von GERAET_BREITE bis GERAET_MAX; was dann nicht passt, wird umgebrochen – Ports
@@ -24,7 +36,7 @@ export function geraetZeilen(d) {
 export const GERAET_MAX = 260;
 export const SYMBOL_EINZUG = 38; // Symbol 22 px + Ränder; ohne Symbol 10 px
 const RECHTS = 14; // Platz für den Anschlusskreis am rechten Rand
-const ZEICHEN = { name: 8, zeile: 7 };
+const ZEICHEN = { name: 8, zeile: 7, anschluss: 7.5 };
 const textBreite = (t, art) => [...t].length * ZEICHEN[art];
 const einzug = (d) => (d.symbol ? SYMBOL_EINZUG : 10);
 
@@ -49,17 +61,29 @@ function umbrechen(text, art, platz) {
 
 // Breite und fertig umbrochene Zeilen [{text, art: 'name' | 'zeile'}] eines Geräts.
 export function geraetLayout(d) {
-  const roh = geraetZeilen(d).map((text, i) => ({ text, art: i ? 'zeile' : 'name' }));
+  const roh = zeilenMitAnschluss(d);
   const rand = einzug(d) + RECHTS;
   const natuerlich = Math.max(...roh.map((z) => textBreite(z.text, z.art))) + rand;
   const w = Math.min(GERAET_MAX, Math.max(GERAET_BREITE, Math.ceil(natuerlich / 10) * 10));
-  const zeilen = roh.flatMap((z) => umbrechen(z.text, z.art, w - rand).map((text) => ({ text, art: z.art })));
+  const zeilen = roh.flatMap((z) => umbrechen(z.text, z.art, w - rand).map((text) => ({ text, art: z.art, anschluss: z.anschluss })));
   return { w, zeilen, einzug: einzug(d) };
 }
 
 export function geraetRechteck(d) {
   const { w, zeilen } = geraetLayout(d);
   return { x: d.x, y: d.y, w, h: RAND * 2 + zeilen.length * ZEILE };
+}
+
+// Streifen eines Anschlusses im Kasten (seine Zeilen über die ganze Breite) – Pfeile setzen dort
+// an. Ein Anschluss oder Anschluss ohne Zeilen: der ganze Kasten.
+export function anschlussRechteck(d, id) {
+  const ganz = geraetRechteck(d);
+  if (!hatMehrere(d)) return ganz;
+  const zeilen = geraetLayout(d).zeilen;
+  const erste = zeilen.findIndex((z) => z.anschluss === id);
+  if (erste < 0) return ganz;
+  const letzte = zeilen.findLastIndex((z) => z.anschluss === id);
+  return { x: ganz.x, y: ganz.y + RAND + erste * ZEILE, w: ganz.w, h: (letzte - erste + 1) * ZEILE };
 }
 
 // Eine Gruppe je geordnetem Paar (A→B und B→A getrennt); Beschriftung „102, 443/TCP“,
@@ -69,17 +93,18 @@ export function geraetRechteck(d) {
 export function gruppiereVerbindungen(project) {
   const gruppen = new Map();
   for (const c of project.connections) {
-    const k = `${c.von}\u0000${c.nach}`;
-    if (!gruppen.has(k)) gruppen.set(k, { von: c.von, nach: c.nach, verbindungen: [] });
+    // Ein Pfeil je Paar Quelle+Anschluss → Ziel+Anschluss.
+    const k = `${c.von}\u0000${c.vonAnschluss ?? ''}\u0000${c.nach}\u0000${c.nachAnschluss ?? ''}`;
+    if (!gruppen.has(k)) gruppen.set(k, { von: c.von, nach: c.nach, vonAnschluss: c.vonAnschluss, nachAnschluss: c.nachAnschluss, verbindungen: [] });
     gruppen.get(k).verbindungen.push(c);
   }
-  return [...gruppen.values()].map(({ von, nach, verbindungen }) => {
+  return [...gruppen.values()].map(({ von, nach, vonAnschluss, nachAnschluss, verbindungen }) => {
     const v = [...verbindungen].sort((a, b) => a.port - b.port || a.protokoll.localeCompare(b.protokoll));
     const einProtokoll = new Set(v.map((c) => c.protokoll)).size === 1;
     const teile = v.map((c) => ({ id: c.id, text: einProtokoll ? String(c.port) : `${c.port}/${c.protokoll}` }));
     const suffix = einProtokoll ? `/${v[0].protokoll}` : '';
     const label = teile.map((t) => t.text).join(', ') + suffix;
-    return { von, nach, ids: v.map((c) => c.id), label, teile, suffix };
+    return { von, nach, vonAnschluss, nachAnschluss, ids: v.map((c) => c.id), label, teile, suffix };
   });
 }
 

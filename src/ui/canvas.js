@@ -6,7 +6,7 @@ import { T, esc } from './texte.js';
 import { updateDevice } from '../core/model.js';
 import { zweckFarbe, zweckListe, setzeZweckFarbe } from '../core/zwecke.js';
 import { symbolSvg } from '../core/symbole.js';
-import { geraetRechteck, geraetLayout, gruppiereVerbindungen, kantenPunkte, eckigePunkte, GERAET_BREITE } from '../core/geometry.js';
+import { geraetRechteck, geraetLayout, gruppiereVerbindungen, kantenPunkte, eckigePunkte, anschlussRechteck, GERAET_BREITE } from '../core/geometry.js';
 import { gruppenRahmen, belegteRechtecke, anordnungsWahl } from '../core/anordnung.js';
 import { umgehePunkte, faechereAuf } from '../core/linienfuehrung.js';
 import { platziereBeschriftungen } from '../core/beschriftung.js';
@@ -71,7 +71,7 @@ export function mountCanvas(el, store) {
     const linie = (a, b, versatz, g) => {
       if (eckig) {
         if (verschoben && (g.von === verschoben.id || g.nach === verschoben.id)) return eckigePunkte(a, b, versatz);
-        const schluessel = `${g.von}>${g.nach}>${versatz}`;
+        const schluessel = `${g.von}:${g.vonAnschluss}>${g.nach}:${g.nachAnschluss}>${versatz}`;
         if (!wege.karte.has(schluessel) || (!verschoben && wege.lage !== lage)) wege.karte.set(schluessel, umgehePunkte(a, b, hindernisse, versatz));
         return wege.karte.get(schluessel);
       }
@@ -80,7 +80,10 @@ export function mountCanvas(el, store) {
     };
 
     const sichtbar = gruppen.filter((g) => rechtecke.has(g.von) && rechtecke.has(g.nach));
-    let verlaeufe = sichtbar.map((g) => linie(rechtecke.get(g.von), rechtecke.get(g.nach), paare.has(`${g.nach}\u0000${g.von}`) ? GEGENVERSATZ : 0, g));
+    // Pfeile setzen am Streifen ihres Anschlusses an (bei Geräten mit einem Anschluss: ganzer Kasten).
+    const geraetVon = new Map(devices.map((d) => [d.id, d]));
+    const ende = (id, anschluss) => anschlussRechteck(geraetVon.get(id), anschluss);
+    let verlaeufe = sichtbar.map((g) => linie(ende(g.von, g.vonAnschluss), ende(g.nach, g.nachAnschluss), paare.has(`${g.nach}\u0000${g.von}`) ? GEGENVERSATZ : 0, g));
     if (eckig && wahl.auffaechern) verlaeufe = faechereAuf(verlaeufe);
     // Beschriftungen gemeinsam platzieren: keine Überlappung untereinander und mit Geräten.
     const breiteVon = (g) => g.label.length * 6.6 + 8;

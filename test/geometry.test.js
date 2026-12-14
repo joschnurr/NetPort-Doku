@@ -137,3 +137,48 @@ test('Zu lange Zeilen werden umgebrochen: Ports nach dem Komma, Namen am Leerzei
   const wort = geraetLayout({ ...d, name: 'X'.repeat(60), ports: [] });
   assert.ok(wort.zeilen.length >= 2 && wort.zeilen.every((z) => z.text.length * 8 + 24 <= GERAET_MAX));
 });
+
+// ---- Anschlüsse (0.8) ----
+import { anschlussRechteck, geraetZeilen as zeilenVon } from '../src/core/geometry.js';
+
+function ipcMitZwei() {
+  let p = createProject();
+  let ipc; let robo;
+  ({ project: p, id: ipc } = addDevice(p, { name: 'IPC', anschluesse: [
+    { name: 'X1', ip: '192.168.241.70', maske: 24, ports: [{ port: 3389, protokoll: 'TCP', bezeichnung: 'RDP' }] },
+    { name: 'X2', ip: '192.168.125.2', maske: 24, gateway: '192.168.125.254', ports: [{ port: 502, protokoll: 'TCP', bezeichnung: '' }] },
+  ] }));
+  ({ project: p, id: robo } = addDevice(p, { name: 'Roboter', ip: '192.168.125.1', x: 400 }));
+  return { p, ipc, robo };
+}
+
+test('Kasten mit mehreren Anschlüssen: je Anschluss ein Block, ein Anschluss wie bisher', () => {
+  const { p, ipc, robo } = ipcMitZwei();
+  assert.deepEqual(zeilenVon(p.devices.find((d) => d.id === ipc)),
+    ['IPC', 'X1 192.168.241.70/24', '⇢ 3389', 'X2 192.168.125.2/24', 'GW 192.168.125.254', '⇢ 502']);
+  assert.deepEqual(zeilenVon(p.devices.find((d) => d.id === robo)), ['Roboter', '192.168.125.1']);
+});
+
+test('anschlussRechteck: Streifen des Anschlusses im Kasten; ein Anschluss = ganzer Kasten', () => {
+  const { p, ipc, robo } = ipcMitZwei();
+  const d = p.devices.find((x) => x.id === ipc);
+  const ganz = geraetRechteck(d);
+  const x2 = anschlussRechteck(d, d.anschluesse[1].id);
+  assert.equal(x2.x, ganz.x);
+  assert.equal(x2.w, ganz.w);
+  assert.equal(x2.y, ganz.y + 10 + 3 * 16, 'ab Zeile 4 (X2)');
+  assert.equal(x2.h, 3 * 16, 'drei Zeilen: X2, GW, Ports');
+  const r = p.devices.find((x) => x.id === robo);
+  assert.deepEqual(anschlussRechteck(r, r.anschluesse[0].id), geraetRechteck(r));
+});
+
+test('gruppiereVerbindungen: ein Pfeil je Anschlusspaar', () => {
+  let { p, ipc, robo } = ipcMitZwei();
+  const [x1, x2] = p.devices.find((d) => d.id === ipc).anschluesse;
+  p = addConnection(p, { von: robo, nach: ipc, nachAnschluss: x2.id, port: 502 }).project;
+  p = addConnection(p, { von: robo, nach: ipc, nachAnschluss: x2.id, port: 503 }).project;
+  p = addConnection(p, { von: robo, nach: ipc, nachAnschluss: x1.id, port: 3389 }).project;
+  const g = gruppiereVerbindungen(p);
+  assert.equal(g.length, 2);
+  assert.deepEqual(g.map((x) => [x.nachAnschluss === x2.id ? 'X2' : 'X1', x.label]).sort(), [['X1', '3389/TCP'], ['X2', '502, 503/TCP']]);
+});

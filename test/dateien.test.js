@@ -506,3 +506,37 @@ test('Menü heißt „Export“ und enthält CSV, PNG und die Druckansichten', a
   assert.deepEqual(s.$$('.menue [data-menue]').map((b) => b.dataset.menue), ['csv', 'geraete-csv', 'png', 'uebersicht', 'freigabe', 'doku']);
   assert.equal(s.$('.kopf [data-aktion="ausgabe"]'), null);
 });
+
+// ---- Anschlüsse (0.8) ----
+export const ANLAGE_ANSCHLUESSE = {
+  formatVersion: 1, meta: { name: 'Zelle' },
+  devices: [
+    { id: 'd-ipc', name: 'IPC', x: 40, y: 40, symbol: '', anschluesse: [
+      { id: 'a-x1', name: 'X1', ip: '192.168.241.70', maske: 24, ports: [{ port: 3389, protokoll: 'TCP', bezeichnung: 'RDP' }] },
+      { id: 'a-x2', name: 'X2', ip: '192.168.125.2', maske: 24, ports: [{ port: 502, protokoll: 'TCP', bezeichnung: 'Modbus' }] },
+    ] },
+    { id: 'd-robo', name: 'Roboter', x: 500, y: 30, ip: '192.168.125.1', maske: 24 }, // auf Höhe von X1
+  ],
+  connections: [{ id: 'c-1', von: 'd-robo', nach: 'd-ipc', nachAnschluss: 'a-x2', port: 502, protokoll: 'TCP' }],
+};
+
+async function mitAnschlussAnlage() {
+  const a = attrappen();
+  const s = await ladeSeite({ vorher: a.vorher });
+  s.klick(s.$('.kopf [data-aktion="oeffnen"]'));
+  await waehleDatei(s, a.log, JSON.stringify(ANLAGE_ANSCHLUESSE));
+  return { s, log: a.log };
+}
+
+test('Blatt: Kasten zeigt die Anschlüsse, der Pfeil setzt im Streifen von X2 an', async () => {
+  const { s } = await mitAnschlussAnlage();
+  const ipc = s.$('#blatt g[data-device="d-ipc"]');
+  const x2 = [...ipc.querySelectorAll('text.anschluss')].find((t) => t.textContent === 'X2 192.168.125.2/24');
+  assert.ok(x2, 'Kopfzeile X2');
+  assert.ok([...ipc.querySelectorAll('text.anschluss')].some((t) => t.textContent === 'X1 192.168.241.70/24'));
+  const punkte = s.$('#blatt [data-gruppe] .strich').getAttribute('points').trim().split(/\s+/).map((p) => p.split(',').map(Number));
+  const [, yEnde] = punkte.at(-1);
+  const grundlinie = Number(x2.getAttribute('y'));
+  // X2-Streifen: von 12 px über der Grundlinie der X2-Zeile bis zum Ende ihrer zwei Zeilen.
+  assert.ok(yEnde >= grundlinie - 12 && yEnde <= grundlinie + 20, `Pfeilende y=${yEnde}, X2-Zeile bei ${grundlinie}`);
+});
