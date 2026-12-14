@@ -168,3 +168,7 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
 .dialog fieldset.anschluss > legend { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .dialog fieldset.anschluss > legend input { width: 6em; font-weight: 600; }
 .geraete-tabelle input[readonly] { color: var(--text-2); background: transparent; cursor: not-allowed; }
+
+/* Griff an der Spitze des ausgewählten Pfeils: Ziel umhängen (seit 0.8) */
+.kante .griff { fill: var(--flaeche); stroke: var(--akzent); stroke-width: 2; cursor: grab; pointer-events: all; }
+.kante .griff:hover { fill: var(--akzent); }

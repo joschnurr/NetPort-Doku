@@ -590,3 +590,28 @@ test('Verbindungsdialog und Tabelle: Anschluss wählbar, Spalten nur bei Geräte
   leer.klick(leer.$('[data-typ="SPS"]'));
   assert.equal(leer.$('.verbindungen th[data-sort="nachAnschluss"]'), null, 'ohne Mehrfach-Anschluss keine Spalte');
 });
+
+test('Pfeil-Ziel ziehen: Griff am ausgewählten Pfeil, Ziehen auf ein anderes Gerät hängt um, Strg+Z zurück', async () => {
+  const { s } = await mitAnschlussAnlage();
+  s.klick(s.$('[data-typ="Server"]'));
+  const server = s.$$('li[data-device]').find((li) => li.querySelector('.name').textContent === 'Server').dataset.device;
+  assert.equal(s.$('#blatt [data-griff]'), null, 'ohne Auswahl kein Griff');
+  s.klick(s.$('#blatt [data-gruppe] .treffer'));
+  const griff = s.$('#blatt [data-griff]');
+  assert.ok(griff, 'Griff an der Pfeilspitze');
+  const mitte = (id) => {
+    const r = s.$(`#blatt g[data-device="${id}"] rect`);
+    return [Number(r.getAttribute('x')) + 20, Number(r.getAttribute('y')) + 10];
+  };
+  const ziel = () => s.$('tr[data-connection="c-1"] [name="nach"]').value;
+  zug(s, griff, [Number(griff.getAttribute('cx')), Number(griff.getAttribute('cy'))], mitte(server));
+  assert.equal(ziel(), server, 'Verbindung hängt am Server');
+  s.taste('z', { ctrlKey: true });
+  assert.equal(ziel(), 'd-ipc', 'Strg+Z: wieder am IPC');
+
+  s.klick(s.$('#blatt [data-gruppe] .treffer'));
+  const g2 = s.$('#blatt [data-griff]');
+  zug(s, g2, [Number(g2.getAttribute('cx')), Number(g2.getAttribute('cy'))], mitte('d-robo'));
+  assert.equal(ziel(), 'd-ipc', 'auf die Quelle: unverändert');
+  assert.match(s.$('#meldung').textContent, /Quelle/);
+});

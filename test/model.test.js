@@ -106,3 +106,26 @@ test('Funktionen verändern das Eingangsobjekt nicht', () => {
   removeConnection(mitVerb, mitVerb.connections[0].id);
   assert.deepEqual(mitVerb, vorher2);
 });
+
+// ---- Pfeil-Ziel ziehen (0.8) ----
+import { verschiebeZiel } from '../src/core/model.js';
+
+test('verschiebeZiel: alle Verbindungen eines Pfeils zum neuen Ziel, Duplikate und Selbstbezug übersprungen', () => {
+  let p = createProject();
+  const neu = (name, felder = {}) => { const r = addDevice(p, { name, ...felder }); p = r.project; return r.id; };
+  const panel = neu('Panel'); const sps = neu('SPS'); const sps2 = neu('SPS 2', { anschluesse: [{ name: 'X1' }, { name: 'X2' }] });
+  const c1 = addConnection(p, { von: panel, nach: sps, port: 102 }); p = c1.project;
+  const c2 = addConnection(p, { von: panel, nach: sps, port: 443 }); p = c2.project;
+  p = addConnection(p, { von: panel, nach: sps2, port: 443 }).project; // gibt es am neuen Ziel schon (X1)
+
+  const x1 = p.devices.find((d) => d.id === sps2).anschluesse[0].id;
+  const r = verschiebeZiel(p, [c1.id, c2.id], sps2, x1);
+  assert.deepEqual([r.verschoben, r.uebersprungen], [1, 1]);
+  const v1 = r.project.connections.find((c) => c.id === c1.id);
+  assert.deepEqual([v1.nach, v1.nachAnschluss], [sps2, x1]);
+  assert.equal(r.project.connections.find((c) => c.id === c2.id).nach, sps, 'Duplikat bleibt beim alten Ziel');
+
+  const selbst = verschiebeZiel(p, [c1.id], panel);
+  assert.deepEqual([selbst.verschoben, selbst.uebersprungen], [0, 1]);
+  assert.equal(selbst.project, p, 'nichts geändert → dasselbe Projekt');
+});

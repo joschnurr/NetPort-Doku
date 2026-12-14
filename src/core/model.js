@@ -172,3 +172,17 @@ export function updateConnection(project, id, patch) {
 export function removeConnection(project, id) {
   return { ...project, connections: project.connections.filter((c) => c.id !== id) };
 }
+
+// Pfeil auf ein neues Ziel ziehen (seit 0.8): alle Verbindungen ids bekommen das Ziel nach
+// (und dessen Anschluss nachAnschluss, sonst den ersten). Was dort ein Duplikat wäre oder auf die
+// Quelle selbst zeigte, bleibt unverändert und zählt als übersprungen. Ein Rückgängig-Schritt.
+export function verschiebeZiel(project, ids, nach, nachAnschluss) {
+  let p = project;
+  let verschoben = 0; let uebersprungen = 0;
+  for (const id of ids) {
+    const r = updateConnection(p, id, { nach, nachAnschluss });
+    if (r.error) uebersprungen += 1;
+    else { p = r; verschoben += 1; }
+  }
+  return { project: verschoben ? p : project, verschoben, uebersprungen };
+}

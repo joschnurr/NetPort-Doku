@@ -3,7 +3,7 @@
 // Gerät ziehen = Verbindung, Pool-Typ fallen lassen = Gerät, Rad/leere Fläche = Zoom/Verschieben.
 // Alles läuft über den Store – die Tabelle zeigt dieselben Daten.
 import { T, esc } from './texte.js';
-import { updateDevice } from '../core/model.js';
+import { updateDevice, verschiebeZiel } from '../core/model.js';
 import { zweckFarbe, zweckListe, setzeZweckFarbe } from '../core/zwecke.js';
 import { symbolSvg } from '../core/symbole.js';
 import { geraetRechteck, geraetLayout, gruppiereVerbindungen, kantenPunkte, eckigePunkte, anschlussRechteck, GERAET_BREITE } from '../core/geometry.js';
@@ -14,7 +14,7 @@ import { darstellungsWerte } from '../core/darstellung.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { dienstName } from '../core/pool.js';
 import { anschluesseVon, sicht } from '../core/anschluesse.js';
-import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler } from './dialogs.js';
+import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler, zeigeHinweis } from './dialogs.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const RASTER = 10;
@@ -99,6 +99,8 @@ export function mountCanvas(el, store) {
       }
       plaetze = schilderCache.plaetze;
     }
+    // Griff an der Spitze des ausgewählten Pfeils: ziehen = alle Verbindungen des Pfeils umhängen.
+    const griff = (punkte, ids) => `<circle class="griff" data-griff="${esc(ids.join(' '))}" cx="${punkte.at(-1)[0]}" cy="${punkte.at(-1)[1]}" r="7"><title>${T.zielZiehen}</title></circle>`;
     const kanten = sichtbar.map((g, nr) => {
       const k = { ...verlaeufe[nr], ...plaetze[nr] };
       const punkte = k.punkte.map((p) => p.join(',')).join(' ');
@@ -119,7 +121,7 @@ export function mountCanvas(el, store) {
         <polyline class="treffer" points="${punkte}"/>
         <polyline class="strich" points="${punkte}" marker-end="url(#${farbe ? spitzeId(farbe) : 'pfeil'})"/>
         <rect class="label-hg" x="${k.lx - breite / 2}" y="${k.ly - 9}" width="${breite}" height="18" rx="3"/>
-        <text class="label" x="${k.lx}" y="${k.ly + 4}" text-anchor="middle">${teile}${esc(g.suffix)}</text></g>`;
+        <text class="label" x="${k.lx}" y="${k.ly + 4}" text-anchor="middle">${teile}${esc(g.suffix)}</text>${aus && !verschoben ? griff(k.punkte, g.ids) : ''}</g>`;
     }).join('');
     svg.querySelector('.kanten').innerHTML = `<defs>${[...spitzen].map((f) => `<marker id="${spitzeId(f)}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="${spitzeGroesse}" markerHeight="${spitzeGroesse}" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="${f}"/></marker>`).join('')}</defs>${kanten}`;
@@ -162,6 +164,35 @@ export function mountCanvas(el, store) {
     if (r.error) zeigeFehler(r.error);
   });
   legende.addEventListener('keydown', (e) => e.stopPropagation());
+
+  // Pfeilende vom Griff auf ein anderes Gerät ziehen (seit 0.8): Vorschau vom Pfeilanfang zum
+  // Zeiger; losgelassen über einem Gerät hängt das Ziel aller Verbindungen des Pfeils um – auf den
+  // Anschluss-Streifen unter dem Zeiger. Ein Rückgängig-Schritt.
+  const zieheZiel = (e, start, griffEl) => {
+    e.preventDefault();
+    const ids = griffEl.dataset.griff.split(' ');
+    const erste = store.get().project.connections.find((c) => c.id === ids[0]);
+    if (!erste) return;
+    const [ax, ay] = griffEl.closest('.kante').querySelector('.strich').getAttribute('points').trim().split(/\s+/)[0].split(',').map(Number);
+    const weg = () => vorschau.setAttribute('visibility', 'hidden');
+    zug(start, (ev) => {
+      const p = inWelt(ev);
+      for (const [k, v] of Object.entries({ x1: ax, y1: ay, x2: p.x, y2: p.y })) vorschau.setAttribute(k, v);
+      vorschau.setAttribute('visibility', 'visible');
+    }, (bewegt, ev) => {
+      weg();
+      if (!bewegt) return;
+      const punkt = inWelt(ev);
+      const ziel = treffer(punkt);
+      if (!ziel) return;
+      if (ziel.id === erste.von) return void zeigeHinweis(T.zielIstQuelle);
+      const anschluss = anschlussUnter(ziel, punkt);
+      if (ziel.id === erste.nach && (!anschluss || anschluss === erste.nachAnschluss)) return;
+      const r = verschiebeZiel(store.get().project, ids, ziel.id, anschluss);
+      if (r.verschoben) store.apply(() => r.project);
+      if (r.uebersprungen) zeigeHinweis(T.zielUebersprungen(r.uebersprungen));
+    }, weg);
+  };
 
   // Anschluss-Streifen eines Geräts unter dem Punkt (bei einem Anschluss: undefined → Vorschlag).
   const anschlussUnter = (d, punkt) => (anschluesseVon(d).length < 2 ? undefined : anschluesseVon(d).find((a) => {
@@ -266,6 +297,8 @@ export function mountCanvas(el, store) {
     document.activeElement?.blur?.();
     svg.focus?.({ preventScroll: true });
     const start = { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType };
+    const griffEl = e.target.closest('[data-griff]');
+    if (griffEl) return void zieheZiel(e, start, griffEl);
     const p0 = inWelt(e);
     const g = e.target.closest('[data-device]');
     if (e.target.closest('[data-anschluss]') && g) {
