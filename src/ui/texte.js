@@ -2,6 +2,7 @@
 // (wie bei PortCheck), muss nur diese Tabelle wachsen.
 export const T = {
   anlage: 'Anlage', kunde: 'Kunde', bearbeiter: 'Bearbeiter', datum: 'Datum',
+  verbindungZiehen: 'Ziehen = Verbindung', verbindungVon: (a) => `Ziehen = Verbindung von ${a}`,
   zielZiehen: 'Ziehen = Pfeil auf ein anderes Gerät umhängen', zielIstQuelle: 'Das neue Ziel kann nicht die Quelle selbst sein.',
   zielUebersprungen: (n) => `${n} Verbindung${n === 1 ? '' : 'en'} gibt es beim neuen Ziel schon – ${n === 1 ? 'sie bleibt' : 'sie bleiben'} beim alten Ziel.`,
   quellAnschluss: 'Anschluss Quelle', zielAnschluss: 'Anschluss Ziel', quellAnschlussKurz: 'Quell-Anschl.', zielAnschlussKurz: 'Ziel-Anschl.',

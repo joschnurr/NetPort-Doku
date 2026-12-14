@@ -214,6 +214,16 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 11. Typ „+ Typ“ mit zwei Anschlüssen und Ports anlegen (keine IP-Felder) → Gerät aus diesem Typ hat X1/X2 mit den Ports; Bibliothek speichern/hinzuladen behält die Anschlüsse.
 12. Anlage aus 0.7 öffnen → alle Geräte haben X1 mit ihren bisherigen Werten; speichern und in 0.7 öffnen → X1-Werte sind da.
 
+## Andocken je Anschluss, Trennlinien, Port-Farben (0.8)
+
+1. Gerät mit X1/X2/X3: zwischen Kopf und jedem Anschlussblock Abstand mit gestrichelter Trennlinie; Gerät mit einem Anschluss unverändert.
+2. Rechts am Kasten je Anschluss ein Kreis auf Höhe seines Blocks; vom X2-Kreis auf ein Gerät ziehen → Dialog mit „Anschluss Quelle: X2“ vorgewählt.
+3. Eingehende Pfeile kommen links am Block ihres Anschlusses an, ausgehende gehen rechts davon ab – gerade und rechtwinklig.
+4. Mehrere Pfeile am selben Anschluss liegen nebeneinander innerhalb des Blocks (nicht übereinander).
+5. Gerade Linien: Ziel links von einem rechts abgehenden Pfeil → Linie läuft unter/über dem Kasten herum, nicht hindurch.
+6. Ports im Kasten (⇢ Eingang, ↗ Ausgang) mit Verbindung erscheinen fett in der Farbe ihrer Verwendung, wie am Pfeil; Farbe in der Legende ändern → Port im Kasten ändert mit. Ports ohne Verbindung bleiben grau.
+7. Druck/PNG: Trennlinien und farbige Ports sind mit drauf.
+
 ## Pfeil-Ziel ziehen (0.8)
 
 1. Pfeil anklicken → an der Spitze ein runder Griff; ohne Auswahl kein Griff; nicht in PNG/Druck.

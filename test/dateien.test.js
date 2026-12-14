@@ -554,7 +554,8 @@ const portHaken = (dlg) => [...dlg.querySelectorAll('input[type="checkbox"]')].m
 test('Verbinden auf den X2-Streifen: Ziel-Anschluss X2 vorgewählt, Port-Haken folgen der Auswahl', async () => {
   const { s } = await mitAnschlussAnlage();
   const kreis = s.$('#blatt g[data-device="d-robo"] [data-anschluss]');
-  zug(s, kreis, [Number(kreis.getAttribute('cx')), Number(kreis.getAttribute('cy'))], [60, 112]); // IPC, Höhe X2
+  const x2 = [...s.$$('#blatt g[data-device="d-ipc"] text.anschluss')].find((t) => t.textContent.startsWith('X2'));
+  zug(s, kreis, [Number(kreis.getAttribute('cx')), Number(kreis.getAttribute('cy'))], [60, Number(x2.getAttribute('y')) - 4]); // IPC, Höhe X2
   const dlg = s.$('.dialog');
   assert.ok(dlg, 'Verbinden-Dialog offen');
   const auswahl = dlg.querySelector('[name="nachAnschluss"]');

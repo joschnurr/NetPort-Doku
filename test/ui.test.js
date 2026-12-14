@@ -495,3 +495,33 @@ test('Gerätetabelle: Netzzellen eines Geräts mit mehreren Anschlüssen sind ge
   const sps = s.$(`.geraete-tabelle tr[data-device="${geraetId(s, 'SPS')}"]`);
   assert.equal(sps.querySelector('[name="ip"]').readOnly, false, 'ein Anschluss: editierbar wie bisher');
 });
+
+// ---- Andocken je Anschluss, Trennlinien, Port-Farben (0.8.1) ----
+test('Mehrere Anschlüsse: Trennlinien, Ziehkreis je Anschluss, Pfeil dockt rechts am Anschluss an, Port in Verwendungsfarbe', async () => {
+  const s = await mitZweiGeraeten();
+  const dlg = oeffneGeraet(s, 'Server');
+  s.klick(dlg.querySelector('[data-aktion="anschluss-plus"]'));
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  const server = s.$$('#blatt g[data-device]').find((g) => g.querySelector('.name').textContent === 'Server');
+  assert.equal(server.querySelectorAll('line.trenner').length, 2, 'vor X1 und vor X2');
+  const kreise = [...server.querySelectorAll('circle[data-anschluss]')];
+  assert.equal(kreise.length, 2, 'ein Ziehkreis je Anschluss');
+  const x2 = kreise[1];
+  const [cx, cy] = [Number(x2.getAttribute('cx')), Number(x2.getAttribute('cy'))];
+  const sps = s.$$('#blatt g[data-device]').find((g) => g.querySelector('.name').textContent === 'SPS').querySelector('rect');
+  const ziel = { x: Number(sps.getAttribute('x')) + 30, y: Number(sps.getAttribute('y')) + 15 };
+  for (const [typ, x, y, el] of [['pointerdown', cx, cy, x2], ['pointermove', ziel.x, ziel.y, s.w.document], ['pointerup', ziel.x, ziel.y, s.w.document]]) {
+    el.dispatchEvent(new s.w.PointerEvent(typ, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'mouse' }));
+  }
+  const vdlg = s.$('.dialog');
+  assert.equal(vdlg.querySelector('[name="vonAnschluss"]').value, x2.dataset.anschluss, 'X2 vorgewählt');
+  s.klick(vdlg.querySelector('input[type="checkbox"][value="102"]'));
+  s.setze(vdlg.querySelector('[name="zweck"]'), 'Produktion');
+  s.klick(vdlg.querySelector('[data-aktion="ok"]'));
+  const start = s.$('#blatt .kante .strich').getAttribute('points').trim().split(/\s+/)[0].split(',').map(Number);
+  assert.deepEqual(start, [cx, cy], 'Pfeil beginnt rechts am Streifen von X2');
+  const farbig = s.$$('#blatt g[data-device] tspan.port-farbig');
+  assert.equal(farbig.length, 1);
+  assert.equal(farbig[0].textContent, '102');
+  assert.equal(farbig[0].getAttribute('fill'), s.$('#blatt .kante').style.getPropertyValue('--farbe'));
+});
