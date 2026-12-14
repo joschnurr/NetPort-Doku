@@ -162,3 +162,9 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
 
 /* Kopfzeile eines Anschlusses („X2 192.168.125.2/24“) bei Geräten mit mehreren Anschlüssen */
 .geraet text.anschluss { font-size: 12px; font-weight: 600; fill: var(--text); }
+
+/* Anschluss-Blöcke im Geräte-/Typ-Dialog (seit 0.8) */
+.dialog fieldset.anschluss { border: 1px solid var(--rand); border-radius: 6px; margin: 8px 0; padding: 6px 10px; }
+.dialog fieldset.anschluss > legend { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.dialog fieldset.anschluss > legend input { width: 6em; font-weight: 600; }
+.geraete-tabelle input[readonly] { color: var(--text-2); background: transparent; cursor: not-allowed; }

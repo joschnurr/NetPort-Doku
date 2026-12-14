@@ -5,6 +5,7 @@
 import { T, esc } from './texte.js';
 import { updateDevice, removeDevice, dupliziereGeraet, zonenListe } from '../core/model.js';
 import { symbolIcon } from '../core/symbole.js';
+import { anschluesseVon } from '../core/anschluesse.js';
 import { praefixAusEingabe, normalisiereGateway, maskeText } from '../core/netz.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { bearbeiteGeraet, zeigeFehler } from './dialogs.js';
@@ -21,6 +22,13 @@ const lese = (k, text) => {
 const SPALTEN = [...FELDER, ['ports', T.eingangsports], ['ausgangsports', T.ausgang]];
 const vergleich = (a, b) => String(a).localeCompare(String(b), 'de', { sensitivity: 'base', numeric: true });
 const portText = (ports) => ports.map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ');
+// Netzzellen gehören bei mehreren Anschlüssen nicht eindeutig zu einem – dann gesperrt mit
+// Hinweis auf den Gerätedialog; Ports je Anschluss („X1: 3389 · X2: 502“).
+const NETZFELDER = ['ip', 'maske', 'gateway', 'zone'];
+const anzahl = (d) => anschluesseVon(d).length;
+const sperrHinweis = (d) => (anzahl(d) > 1 ? T.mehrereAnschluesse(anzahl(d)) : '');
+const portsJeAnschluss = (d, art) => (anzahl(d) > 1
+  ? anschluesseVon(d).map((a) => `${a.name}: ${portText(a[art] ?? [])}`).join(' · ') : portText(d[art] ?? []));
 
 export function mountGeraeteTabelle(el, store) {
   let sortierung = null; // { key, richtung: 1 | -1 }
@@ -41,8 +49,8 @@ export function mountGeraeteTabelle(el, store) {
 
   const zeile = (d, auswahl) => `<tr data-device="${esc(d.id)}"${auswahl?.art === 'device' && auswahl.id === d.id ? ' class="ausgewaehlt"' : ''}>
     <td class="symbolzelle" data-symbol="${esc(d.symbol)}">${symbolIcon(d.symbol, 18)}</td>
-    ${FELDER.map(([k]) => `<td><input name="${k}" value="${esc(anzeige(d, k))}"${k === 'maske' ? ` placeholder="${T.maskeHinweis}" title="${T.maskeHinweis}"` : ''}${k === 'typ' ? ' list="geraete-typen"' : ''}${k === 'zone' ? ' list="geraete-zonen"' : ''}></td>`).join('')}
-    <td class="ports">${esc(portText(d.ports))}</td><td class="ports aus">${esc(portText(d.ausgangsports ?? []))}</td>
+    ${FELDER.map(([k]) => `<td><input name="${k}" value="${esc(anzeige(d, k))}"${k === 'maske' ? ` placeholder="${T.maskeHinweis}" title="${T.maskeHinweis}"` : ''}${k === 'typ' ? ' list="geraete-typen"' : ''}${k === 'zone' ? ' list="geraete-zonen"' : ''}${NETZFELDER.includes(k) && anzahl(d) > 1 ? ` readonly title="${esc(sperrHinweis(d))}"` : ''}></td>`).join('')}
+    <td class="ports">${esc(portsJeAnschluss(d, 'ports'))}</td><td class="ports aus">${esc(portsJeAnschluss(d, 'ausgangsports'))}</td>
     <td class="knoepfe-zelle"><button data-aktion="bearbeiten" title="${T.bearbeitenPorts}">✎</button><button data-aktion="duplizieren" title="${T.duplizieren}">⧉</button><button data-aktion="loeschen" title="${T.geraetLoeschen}">×</button></td></tr>`;
 
   const baue = () => {
@@ -69,8 +77,13 @@ export function mountGeraeteTabelle(el, store) {
       const icon = symbolIcon(d.symbol, 18);
       const zelle = tr.querySelector('.symbolzelle');
       if (zelle.dataset.symbol !== d.symbol) { zelle.innerHTML = icon; zelle.dataset.symbol = d.symbol; }
-      tr.querySelector('.ports').textContent = portText(d.ports);
-      tr.querySelector('.ports.aus').textContent = portText(d.ausgangsports ?? []);
+      for (const k of NETZFELDER) {
+        const f = tr.querySelector(`[name="${k}"]`);
+        f.readOnly = anzahl(d) > 1;
+        f.title = sperrHinweis(d) || (k === 'maske' ? T.maskeHinweis : '');
+      }
+      tr.querySelector('.ports').textContent = portsJeAnschluss(d, 'ports');
+      tr.querySelector('.ports.aus').textContent = portsJeAnschluss(d, 'ausgangsports');
     }
   };
 

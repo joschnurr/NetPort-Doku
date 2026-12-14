@@ -404,3 +404,94 @@ test('Tooltip: Maus über einem Port am Pfeil zeigt die Bemerkung der Verbindung
   teil.dispatchEvent(new s.w.PointerEvent('pointerover', { bubbles: true, pointerType: 'touch' }));
   assert.equal(tipp.hidden, true, 'Finger: kein Tooltip');
 });
+
+// ---- Anschlüsse (0.8) ----
+const oeffneGeraet = (s, name) => {
+  s.$$('li[data-device]').find((li) => li.querySelector('.name').textContent === name).dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
+  return s.$('.dialog');
+};
+const blockVon = (dlg, name) => [...dlg.querySelectorAll('fieldset.anschluss')].find((f) => f.querySelector('[name="anschlussname"]').value === name);
+const kastenTexte = (s, name) => [...s.$$('#blatt g[data-device]').find((g) => g.querySelector('.name').textContent === name).querySelectorAll('text')].map((t) => t.textContent);
+
+test('Gerätedialog: ein Anschluss sieht aus wie bisher, „+ Anschluss“ legt X2 mit eigener IP und Ports an', async () => {
+  const s = await mitZweiGeraeten();
+  let dlg = oeffneGeraet(s, 'Server');
+  assert.equal(dlg.querySelectorAll('fieldset.anschluss').length, 1);
+  assert.equal(blockVon(dlg, 'X1').querySelector('[name="ip"]').value, '');
+  s.setze(blockVon(dlg, 'X1').querySelector('[name="ip"]'), '192.168.241.70');
+  s.klick(dlg.querySelector('[data-aktion="anschluss-plus"]'));
+  const x2 = blockVon(dlg, 'X2');
+  assert.ok(x2, 'X2 angelegt');
+  s.setze(x2.querySelector('[name="ip"]'), '192.168.125.2');
+  s.setze(x2.querySelector('[name="maske"]'), '24');
+  assert.match(x2.querySelector('.netzinfo').textContent, /192\.168\.125\.0/, 'Netzinfo je Anschluss');
+  s.klick(x2.querySelector('[data-ports="ein"] [data-aktion="port-plus"]'));
+  s.setze(x2.querySelector('[data-ports="ein"] .portzeile:last-child [name="port"]'), '502');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.equal(s.$('.dialog'), null, dlg.querySelector('.fehler').textContent);
+  const texte = kastenTexte(s, 'Server');
+  assert.ok(texte.includes('X1 192.168.241.70'), texte.join(' | '));
+  assert.ok(texte.includes('X2 192.168.125.2/24'));
+  assert.ok(texte.includes('⇢ 502'));
+  dlg = oeffneGeraet(s, 'Server');
+  assert.equal(dlg.querySelectorAll('fieldset.anschluss').length, 2, 'beim erneuten Öffnen beide da');
+});
+
+test('Gerätedialog: doppelte Anschlussnamen und ungültige Maske je Anschluss werden gemeldet', async () => {
+  const s = await mitZweiGeraeten();
+  const dlg = oeffneGeraet(s, 'Server');
+  s.klick(dlg.querySelector('[data-aktion="anschluss-plus"]'));
+  s.setze(blockVon(dlg, 'X2').querySelector('[name="maske"]'), '255.0.255.0');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.match(dlg.querySelector('.fehler').textContent, /X2/);
+  s.setze(dlg.querySelectorAll('fieldset.anschluss')[1].querySelector('[name="maske"]'), '');
+  s.setze(dlg.querySelectorAll('fieldset.anschluss')[1].querySelector('[name="anschlussname"]'), 'X1');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.match(dlg.querySelector('.fehler').textContent, /X1/);
+  assert.ok(s.$('.dialog'), 'Dialog bleibt offen');
+});
+
+test('Anschluss mit Verbindung entfernen: Hinweis, nach OK hängt die Verbindung am verbleibenden Anschluss', async () => {
+  const s = await mitZweiGeraeten();
+  let dlg = oeffneGeraet(s, 'SPS');
+  s.klick(dlg.querySelector('[data-aktion="anschluss-plus"]'));
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  neueVerbindung(s, { von: geraetId(s, 'Server'), nach: geraetId(s, 'SPS'), port: '102' });
+  dlg = oeffneGeraet(s, 'SPS');
+  assert.equal(blockVon(dlg, 'X1').querySelector('[data-aktion="anschluss-weg"]').hidden, false);
+  s.klick(blockVon(dlg, 'X1').querySelector('[data-aktion="anschluss-weg"]')); // X1 trägt die Verbindung
+  assert.match(dlg.querySelector('.fehler').textContent, /Verbindung/);
+  assert.equal(blockVon(dlg, 'X2').querySelector('[data-aktion="anschluss-weg"]').hidden, true, 'letzter Anschluss nicht löschbar');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.equal(s.$('.dialog'), null);
+  assert.equal(s.$$('tr[data-connection]').length, 1, 'Verbindung bleibt');
+});
+
+test('Typ-Dialog: Typ mit zwei Anschlüssen (ohne Netzfelder), neues Gerät bekommt beide', async () => {
+  const s = await ladeSeite();
+  s.klick(s.$('[data-aktion="typ-neu"]'));
+  const dlg = s.$('.dialog');
+  assert.equal(dlg.querySelector('[name="ip"]'), null, 'Typ ohne IP-Felder');
+  s.setze(dlg.querySelector('[name="name"]'), 'Roboterzelle IPC');
+  s.klick(dlg.querySelector('[data-aktion="anschluss-plus"]'));
+  s.klick(blockVon(dlg, 'X2').querySelector('[data-ports="ein"] [data-aktion="port-plus"]'));
+  s.setze(blockVon(dlg, 'X2').querySelector('[data-ports="ein"] .portzeile:last-child [name="port"]'), '502');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.equal(s.$('.dialog'), null, dlg.querySelector('.fehler').textContent);
+  s.klick(s.$('[data-typ="Roboterzelle IPC"]'));
+  const texte = kastenTexte(s, 'Roboterzelle IPC');
+  assert.ok(texte.includes('X1') && texte.includes('X2') && texte.includes('⇢ 502'), texte.join(' | '));
+});
+
+test('Gerätetabelle: Netzzellen eines Geräts mit mehreren Anschlüssen sind gesperrt mit Hinweis', async () => {
+  const s = await mitZweiGeraeten();
+  const dlg = oeffneGeraet(s, 'Server');
+  s.klick(dlg.querySelector('[data-aktion="anschluss-plus"]'));
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  s.klick(s.$('[data-reiter="geraete"]'));
+  const zeile = s.$(`.geraete-tabelle tr[data-device="${geraetId(s, 'Server')}"]`);
+  for (const k of ['ip', 'maske', 'gateway', 'zone']) assert.equal(zeile.querySelector(`[name="${k}"]`).readOnly, true, k);
+  assert.match(zeile.querySelector('[name="ip"]').title, /2 Anschlüsse/);
+  const sps = s.$(`.geraete-tabelle tr[data-device="${geraetId(s, 'SPS')}"]`);
+  assert.equal(sps.querySelector('[name="ip"]').readOnly, false, 'ein Anschluss: editierbar wie bisher');
+});
