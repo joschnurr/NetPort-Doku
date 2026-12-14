@@ -134,8 +134,8 @@ test('CSV-Regel-Freigabeliste: Dateiname, BOM, Semikolon im Zweck gequotet', asy
   assert.equal(log.downloads[0].name, 'Säge_Halle 2-Regel-Freigaben.csv');
   const text = await lies(s.w, log.downloads[0].blob);
   assert.ok(text.includes('Nr.;Quelle;'));
-  assert.ok(text.includes('Nr.;Quelle;Quell-Typ;Quell-IP;Quell-Subnetzmaske;Quell-Gateway;Quell-Zone;Ziel;'));
-  assert.ok(text.includes('1;Server;Server;;;;;SPS;SPS;;;;;102;TCP;S7;"Wartung; Fern";'), text);
+  assert.ok(text.includes('Nr.;Quelle;Quell-Typ;Quell-Anschluss;Quell-IP;Quell-Subnetzmaske;Quell-Gateway;Quell-Zone;Ziel;'));
+  assert.ok(text.includes('1;Server;Server;X1;;;;;SPS;SPS;X1;;;;;102;TCP;S7;"Wartung; Fern";'), text);
 });
 
 test('Druckansicht Übersicht: Kopfzeile + Bild ohne Auswahlmarkierung, dann print()', async () => {
@@ -371,7 +371,7 @@ test('Ausgabe: Geräteliste als CSV mit allen Geräten', async () => {
   menue(s, 'export', 'geraete-csv');
   assert.equal(log.downloads[0].name, 'Säge_Halle 2-Geraeteliste.csv');
   const text = await lies(s.w, log.downloads[0].blob);
-  assert.ok(text.includes('Name;Typ;IP;Subnetzmaske;Gateway;Zone;Eingangsports;Ausgangsports;Bemerkung'));
+  assert.ok(text.includes('Name;Typ;Anschluss;IP;Subnetzmaske;Gateway;Zone;Eingangsports;Ausgangsports;Bemerkung'));
   assert.ok(text.includes('Webcam;Webcam;'), 'auch ohne Verbindung');
 });
 
@@ -382,7 +382,7 @@ test('Import-Menü: Vorlagen als leere CSV mit Spaltenköpfen, Hinweis zu Excel'
   s.klick(s.$('.menue [data-menue="vorlage-freigabe"]'));
   menue(s, 'import', 'vorlage-geraete');
   assert.deepEqual(log.downloads.map((d) => d.name), ['Vorlage-Regel-Freigaben.csv', 'Vorlage-Geraeteliste.csv']);
-  assert.equal((await lies(s.w, log.downloads[0].blob)).replace(/^\ufeff/, ''), 'Quelle;Quell-Typ;Quell-IP;Quell-Subnetzmaske;Quell-Gateway;Quell-Zone;Ziel;Ziel-Typ;Ziel-IP;Ziel-Subnetzmaske;Ziel-Gateway;Ziel-Zone;Port;Protokoll;Dienst;Verwendung;Bemerkung\r\n');
+  assert.equal((await lies(s.w, log.downloads[0].blob)).replace(/^\ufeff/, ''), 'Quelle;Quell-Typ;Quell-Anschluss;Quell-IP;Quell-Subnetzmaske;Quell-Gateway;Quell-Zone;Ziel;Ziel-Typ;Ziel-Anschluss;Ziel-IP;Ziel-Subnetzmaske;Ziel-Gateway;Ziel-Zone;Port;Protokoll;Dienst;Verwendung;Bemerkung\r\n');
 });
 
 // Datei als Bytes wählen (für den Zeichensatz-Test).

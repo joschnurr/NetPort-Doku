@@ -3,18 +3,19 @@
 // lassen sich auch wieder importieren (csvimport.js) – die Spaltennamen sind die Schnittstelle.
 import { dienstName } from './pool.js';
 import { maskeAusPraefix, ipMitPraefix } from './netz.js';
+import { sicht, anschluesseVon, hatMehrere } from './anschluesse.js';
 
 // CSV: vollständig (für Excel und Import).
 export const SPALTEN = [
-  'Nr.', 'Quelle', 'Quell-Typ', 'Quell-IP', 'Quell-Subnetzmaske', 'Quell-Gateway', 'Quell-Zone',
-  'Ziel', 'Ziel-Typ', 'Ziel-IP', 'Ziel-Subnetzmaske', 'Ziel-Gateway', 'Ziel-Zone',
+  'Nr.', 'Quelle', 'Quell-Typ', 'Quell-Anschluss', 'Quell-IP', 'Quell-Subnetzmaske', 'Quell-Gateway', 'Quell-Zone',
+  'Ziel', 'Ziel-Typ', 'Ziel-Anschluss', 'Ziel-IP', 'Ziel-Subnetzmaske', 'Ziel-Gateway', 'Ziel-Zone',
   'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung',
 ];
 
 // Druck: kompakt für A4 quer – IP mit /Präfix, ohne Typ, Maske und Gateway.
 export const DRUCK_SPALTEN = ['Nr.', 'Quelle', 'Quell-IP', 'Quell-Zone', 'Ziel', 'Ziel-IP', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung'];
 
-export const GERAETE_SPALTEN = ['Name', 'Typ', 'IP', 'Subnetzmaske', 'Gateway', 'Zone', 'Eingangsports', 'Ausgangsports', 'Bemerkung'];
+export const GERAETE_SPALTEN = ['Name', 'Typ', 'Anschluss', 'IP', 'Subnetzmaske', 'Gateway', 'Zone', 'Eingangsports', 'Ausgangsports', 'Bemerkung'];
 
 const vergleich = (a, b) => a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true });
 const maske = (d) => (Number.isInteger(d.maske) ? maskeAusPraefix(d.maske) : '');
@@ -22,8 +23,9 @@ const maske = (d) => (Number.isInteger(d.maske) ? maskeAusPraefix(d.maske) : '')
 function verbindungen(project) {
   const geraete = new Map(project.devices.map((d) => [d.id, d]));
   return project.connections
-    .map((c) => ({ c, von: geraete.get(c.von), nach: geraete.get(c.nach) }))
-    .filter((z) => z.von && z.nach)
+    .filter((c) => geraete.get(c.von) && geraete.get(c.nach))
+    // Je Verbindung die Sicht ihrer Anschlüsse: IP, Netz, Zone und Ports von dort.
+    .map((c) => ({ c, von: sicht(geraete.get(c.von), c.vonAnschluss), nach: sicht(geraete.get(c.nach), c.nachAnschluss), mehrere: { von: hatMehrere(geraete.get(c.von)), nach: hatMehrere(geraete.get(c.nach)) } }))
     .sort((x, y) => vergleich(x.von.name, y.von.name) || vergleich(x.nach.name, y.nach.name)
       || x.c.port - y.c.port || vergleich(x.c.protokoll, y.c.protokoll))
     .map((z) => ({ ...z, dienst: dienstName(z.nach.ports, z.c.port, z.c.protokoll, z.von.ausgangsports) }));
@@ -32,15 +34,17 @@ function verbindungen(project) {
 export function freigabeZeilen(project) {
   return verbindungen(project).map(({ c, von, nach, dienst }, i) => [
     String(i + 1),
-    von.name, von.typ, von.ip, maske(von), von.gateway ?? '', von.zone,
-    nach.name, nach.typ, nach.ip, maske(nach), nach.gateway ?? '', nach.zone,
+    von.name, von.typ, von.anschluss, von.ip, maske(von), von.gateway ?? '', von.zone,
+    nach.name, nach.typ, nach.anschluss, nach.ip, maske(nach), nach.gateway ?? '', nach.zone,
     String(c.port), c.protokoll, dienst, c.zweck, c.bemerkung,
   ]);
 }
 
 export function druckZeilen(project) {
-  return verbindungen(project).map(({ c, von, nach, dienst }, i) => [
-    String(i + 1), von.name, ipMitPraefix(von), von.zone, nach.name, ipMitPraefix(nach), nach.zone,
+  // Bei Geräten mit mehreren Anschlüssen steht der Anschluss vor der IP („X2 192.168.125.2/24“).
+  const ip = (s, mehrere) => (mehrere ? `${s.anschluss} ${ipMitPraefix(s)}`.trim() : ipMitPraefix(s));
+  return verbindungen(project).map(({ c, von, nach, dienst, mehrere }, i) => [
+    String(i + 1), von.name, ip(von, mehrere.von), von.zone, nach.name, ip(nach, mehrere.nach), nach.zone,
     String(c.port), c.protokoll, dienst, c.zweck, c.bemerkung,
   ]);
 }
@@ -50,9 +54,10 @@ export const portsAlsText = (ports) => (ports ?? [])
   .map((p) => `${p.port}${p.protokoll === 'TCP' ? '' : `/${p.protokoll}`}${p.bezeichnung ? ` ${p.bezeichnung}` : ''}`).join(', ');
 
 export function geraeteZeilen(project) {
-  return [...project.devices].sort((a, b) => vergleich(a.name, b.name)).map((d) => [
-    d.name, d.typ, d.ip, maske(d), d.gateway ?? '', d.zone, portsAlsText(d.ports), portsAlsText(d.ausgangsports), d.bemerkung,
-  ]);
+  // Eine Zeile je Anschluss; Name, Typ und Bemerkung stehen in jeder Zeile (Import fügt sie zusammen).
+  return [...project.devices].sort((a, b) => vergleich(a.name, b.name)).flatMap((d) => anschluesseVon(d).map((a) => [
+    d.name, d.typ, a.name, a.ip, maske(a), a.gateway ?? '', a.zone, portsAlsText(a.ports), portsAlsText(a.ausgangsports), d.bemerkung,
+  ]));
 }
 
 const feld = (wert) => {

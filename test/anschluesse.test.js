@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anschluesseVon, anschlussVon, sicht, naechsterName, zoneVon, neuerAnschluss } from '../src/core/anschluesse.js';
+import { anschluesseVon, anschlussVon, sicht, naechsterName, zoneVon, neuerAnschluss, schlageAnschluesseVor } from '../src/core/anschluesse.js';
+import { portVorschlaege } from '../src/core/pool.js';
 import { createProject, addDevice, updateDevice, dupliziereGeraet, addConnection, updateConnection, zonenListe, FEHLER } from '../src/core/model.js';
 import { parseProject, serializeProject } from '../src/core/io.js';
 
@@ -132,4 +133,25 @@ test('Datei: ungültige Anschluss-IDs an Verbindungen werden zum ersten Anschlus
 test('neuerAnschluss: Standardwerte', () => {
   const a = neuerAnschluss({}, 'X2');
   assert.deepEqual([a.name, a.ip, a.maske, a.gateway, a.zone, a.ports, a.ausgangsports], ['X2', '', null, '', '', [], []]);
+});
+
+test('schlageAnschluesseVor: Ziel-Anschluss mit dem Port, sonst im Netz der Quelle; Quelle im Netz des Ziels', () => {
+  const { p, ipc, robo } = ipcUndRoboter();
+  const d = p.devices.find((x) => x.id === ipc);
+  const r = p.devices.find((x) => x.id === robo);
+  const [x1, x2] = d.anschluesse;
+  assert.equal(schlageAnschluesseVor(r, d, { port: 102, protokoll: 'TCP' }).nachAnschluss, x2.id, 'Port 102 bietet nur X2');
+  assert.equal(schlageAnschluesseVor(r, d, { port: 3389, protokoll: 'TCP' }).nachAnschluss, x1.id, 'Port vor Netz');
+  assert.equal(schlageAnschluesseVor(r, d).nachAnschluss, x2.id, 'ohne Port: gleiches Netz 192.168.125.0/24');
+  assert.equal(schlageAnschluesseVor(d, r).vonAnschluss, x2.id, 'Quelle im Netz des Ziels');
+  const fremd = { id: 'f', name: 'Fremd', ip: '10.9.9.9', maske: 8 };
+  assert.equal(schlageAnschluesseVor(fremd, d).nachAnschluss, x1.id, 'nichts passt → erster');
+});
+
+test('portVorschlaege je Anschluss: Eingänge des Ziel-Anschlusses, Ausgänge des Quell-Anschlusses', () => {
+  const { p, ipc, robo } = ipcUndRoboter();
+  const d = p.devices.find((x) => x.id === ipc);
+  const r = p.devices.find((x) => x.id === robo);
+  assert.deepEqual(portVorschlaege(r, d, undefined, d.anschluesse[1].id).map((x) => x.port), [102]);
+  assert.deepEqual(portVorschlaege(r, d).map((x) => x.port), [3389], 'ohne Angabe: erster Anschluss');
 });

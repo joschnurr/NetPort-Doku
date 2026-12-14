@@ -3,6 +3,7 @@
 // Gerätepool abgeglichen (zusätzliche Typen, Ports, Ausgangsports, Symbole).
 import { FORMAT_VERSION, normalizePort, normalizeProtokoll } from './model.js';
 import { normalisiereSymbol, rateSymbol, istBild } from './symbole.js';
+import { sicht } from './anschluesse.js';
 
 export const PORT_NAMEN = {
   22: 'SSH', 80: 'HTTP', 102: 'S7', 443: 'HTTPS', 3389: 'RDP', 5631: 'pcAnywhere', 5900: 'VNC', 10010: 'PNOZ',
@@ -102,10 +103,11 @@ export function ausgangsportsFuerTyp(pool, name) {
 
 // Port-Vorschläge für eine Verbindung Quelle → Ziel: Eingangsports des Ziels, dann
 // Ausgangsports der Quelle (gleicher Port/Protokoll nur einmal, das Ziel gewinnt).
-export function portVorschlaege(quelle, ziel) {
+// vonAnschluss/nachAnschluss: Ports dieser Anschlüsse (fehlend → erster Anschluss).
+export function portVorschlaege(quelle, ziel, vonAnschluss, nachAnschluss) {
   const liste = [
-    ...(ziel?.ports ?? []).map((p) => ({ ...p, herkunft: 'ziel' })),
-    ...(quelle?.ausgangsports ?? []).map((p) => ({ ...p, herkunft: 'quelle' })),
+    ...(ziel ? sicht(ziel, nachAnschluss).ports ?? [] : []).map((p) => ({ ...p, herkunft: 'ziel' })),
+    ...(quelle ? sicht(quelle, vonAnschluss).ausgangsports ?? [] : []).map((p) => ({ ...p, herkunft: 'quelle' })),
   ];
   const gesehen = new Set();
   return liste.filter((p) => {

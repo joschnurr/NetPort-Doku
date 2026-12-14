@@ -4,7 +4,7 @@ import { createProject, addDevice, addConnection } from '../src/core/model.js';
 import { parseProject, serializeProject } from '../src/core/io.js';
 import { STANDARD_POOL, setzeTyp, parsePool, serializePool, ausgangsportsFuerTyp, portVorschlaege, dienstName } from '../src/core/pool.js';
 import { geraetZeilen } from '../src/core/geometry.js';
-import { freigabeZeilen } from '../src/core/exports.js';
+import { freigabeZeilen, SPALTEN } from '../src/core/exports.js';
 import { ladeSeite } from './helfer-ui.js';
 
 const HTTPS = { port: 443, protokoll: 'TCP', bezeichnung: 'Cloud-Update' };
@@ -43,7 +43,7 @@ test('Dienst: Bezeichnung am Ziel vor Ausgang der Quelle vor Standardname', () =
   const a = addDevice(createProject(), { name: 'Panel', ausgangsports: [HTTPS] });
   const b = addDevice(a.project, { name: 'Internet' });
   const p = addConnection(b.project, { von: a.id, nach: b.id, port: 443 }).project;
-  assert.equal(freigabeZeilen(p)[0][15], 'Cloud-Update', 'Spalte Dienst');
+  assert.equal(freigabeZeilen(p)[0][SPALTEN.indexOf('Dienst')], 'Cloud-Update', 'Spalte Dienst');
 });
 
 test('Oberfläche: Ausgangsports im Gerätedialog und als Vorschlag beim Verbinden', async () => {

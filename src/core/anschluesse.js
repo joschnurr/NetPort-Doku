@@ -7,6 +7,7 @@
 // Stellen, die ein Gerät mit einem Anschluss lesen, unverändert, und ältere Versionen öffnen
 // neue Dateien (zeigen dann X1). Rein und ohne DOM.
 import { newId } from './ids.js';
+import { ipZahl } from './netz.js';
 
 export const ALT_FELDER = ['ip', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports'];
 
@@ -59,3 +60,27 @@ export function naechsterName(d) {
 export const zoneVon = (d) => anschluesseVon(d)[0].zone ?? '';
 
 export const hatMehrere = (d) => anschluesseVon(d).length > 1;
+
+// Liegen zwei Anschlüsse im selben IPv4-Netz? Präfix aus der Maske eines der beiden (oder aus
+// „/24“ in der IP); ohne Präfix oder ohne gültige IPs: nein.
+function imSelbenNetz(a, b) {
+  const teile = (x) => String(x?.ip ?? '').split('/');
+  const [ipA, pA] = teile(a); const [ipB, pB] = teile(b);
+  const x = ipZahl(ipA); const y = ipZahl(ipB);
+  if (x === null || y === null) return false;
+  const praefix = [a.maske, b.maske, Number(pA), Number(pB)].find((v) => Number.isInteger(v) && v >= 0 && v <= 32);
+  if (praefix === undefined) return false;
+  const m = praefix === 0 ? 0 : (0xffffffff << (32 - praefix)) >>> 0;
+  return ((x & m) >>> 0) === ((y & m) >>> 0);
+}
+
+// Vorschlag beim Verbinden: Ziel-Anschluss, der den Port anbietet, sonst der im Netz eines
+// Quell-Anschlusses, sonst der erste; Quell-Anschluss im Netz des gewählten Ziel-Anschlusses,
+// sonst der mit passendem Ausgangsport, sonst der erste.
+export function schlageAnschluesseVor(quelle, ziel, { port, protokoll = 'TCP' } = {}) {
+  const za = anschluesseVon(ziel); const qa = anschluesseVon(quelle);
+  const bietet = (liste) => port !== undefined && port !== null && liste.some((p) => p.port === Number(port) && p.protokoll === protokoll);
+  const nach = za.find((a) => bietet(a.ports)) ?? za.find((a) => qa.some((q) => imSelbenNetz(a, q))) ?? za[0];
+  const von = qa.find((q) => imSelbenNetz(q, nach)) ?? qa.find((q) => bietet(q.ausgangsports)) ?? qa[0];
+  return { vonAnschluss: von.id, nachAnschluss: nach.id };
+}
