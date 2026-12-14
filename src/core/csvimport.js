@@ -9,7 +9,7 @@
 // Verbindungen werden übersprungen, fehlerhafte Zeilen mit Zeilennummer gemeldet.
 // Rein und ohne DOM; das Ergebnis übernimmt die Oberfläche als EINEN Rückgängig-Schritt.
 import { addDevice, updateDevice, addConnection, normalizePort, normalizeProtokoll, FEHLER } from './model.js';
-import { portsFuerTyp, ausgangsportsFuerTyp, symbolFuerTyp, PORT_NAMEN } from './pool.js';
+import { anschluesseFuerTyp, symbolFuerTyp, PORT_NAMEN } from './pool.js';
 import { rateSymbol } from './symbole.js';
 import { praefixAusEingabe, normalisiereGateway } from './netz.js';
 import { geraetRechteck, GERAET_BREITE } from './geometry.js';
@@ -211,16 +211,22 @@ export function importiereCsv(project, text, pool) {
       return { id: vorhanden.id, anschluss: ziel.id };
     }
     const typ = felder.typ ?? '';
-    const ausPool = { ports: portsFuerTyp(pool, typ), ausgangsports: ausgangsportsFuerTyp(pool, typ) };
+    // Anschlüsse aus dem Gerätetyp (sonst X1); die Werte der Zeile gehen an den genannten
+    // Anschluss (fehlt er in der Vorlage: neu) bzw. an den ersten.
+    let liste = anschluesseFuerTyp(pool, typ);
+    if (!liste.length) liste = [{ name: anschlussName || 'X1', ports: [], ausgangsports: [] }];
+    let i = anschlussName ? liste.findIndex((a) => gleich(a.name, anschlussName)) : 0;
+    if (i < 0) { liste = [...liste, { name: anschlussName, ports: [], ausgangsports: [] }]; i = liste.length - 1; }
+    liste = liste.map((a, j) => (j === i ? { ...a, ...netzwerte } : a));
     const r = addDevice(p, {
       name: werte.name.trim(),
       symbol: symbolFuerTyp(pool, typ) || rateSymbol(typ || werte.name),
       ...geraetewerte,
-      anschluesse: [{ name: anschlussName || 'X1', ...ausPool, ...netzwerte }],
+      anschluesse: liste,
     });
     p = r.project;
     neueIds.push(r.id);
-    return { id: r.id, anschluss: p.devices.find((d) => d.id === r.id).anschluesse[0].id };
+    return { id: r.id, anschluss: p.devices.find((d) => d.id === r.id).anschluesse[i].id };
   };
 
   // Dienstname am Ziel-Anschluss hinterlegen, wenn der Port dort noch fehlt.
