@@ -64,6 +64,16 @@ function umbrechen(text, art, platz) {
 // der Zeile relativ zum Kasten (Grundlinie bei y + 12). Bei mehreren Anschlüssen steht vor jedem
 // Anschlussblock ein Abstand TRENN mit einer Trennlinie in der Mitte (trenner: deren y).
 export const TRENN = 10;
+// Höchstens so viele umbrochene Zeilen je Text (außer Portlisten); der Rest wird mit „…“
+// abgeschnitten, der volle Text steht dann in voll (Tooltip). So sprengt z. B. versehentlich
+// in ein Feld eingefügter Seitentext nicht den Plan.
+export const MAX_UMBRUCH = 3;
+function kuerzen(stuecke, art, platz) {
+  if (stuecke.length <= MAX_UMBRUCH) return stuecke;
+  const n = Math.max(1, Math.floor(platz / ZEICHEN[art]) - 1);
+  const letzte = [...stuecke[MAX_UMBRUCH - 1]].slice(0, n).join('').trimEnd();
+  return [...stuecke.slice(0, MAX_UMBRUCH - 1), `${letzte}…`];
+}
 export function geraetLayout(d) {
   const roh = zeilenMitAnschluss(d);
   const rand = einzug(d) + RECHTS;
@@ -74,8 +84,11 @@ export function geraetLayout(d) {
   let y = RAND;
   for (const z of roh) {
     if (mehrere && z.art === 'anschluss') { trenner.push(y + TRENN / 2); y += TRENN; }
-    for (const text of umbrechen(z.text, z.art, w - rand)) {
-      zeilen.push({ text, art: z.art, anschluss: z.anschluss, ...(z.ports ? { ports: z.ports } : {}), y });
+    const alle = umbrechen(z.text, z.art, w - rand);
+    const stuecke = z.ports ? alle : kuerzen(alle, z.art, w - rand);
+    const voll = stuecke.length < alle.length ? { voll: z.text } : {};
+    for (const text of stuecke) {
+      zeilen.push({ text, art: z.art, anschluss: z.anschluss, ...(z.ports ? { ports: z.ports } : {}), ...voll, y });
       y += ZEILE;
     }
   }

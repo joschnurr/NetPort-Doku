@@ -4,7 +4,7 @@ import { T, esc } from './texte.js';
 import { PROTOKOLLE, updateDevice, updateConnection, addConnection, zonenListe } from '../core/model.js';
 import { normalisierePorts, setzeTyp, portVorschlaege, bildHinzufuegen, bildUmbenennen, bildEntfernen, anschluesseFuerTyp } from '../core/pool.js';
 import { anschluesseVon, hatMehrere, schlageAnschluesseVor } from '../core/anschluesse.js';
-import { ipMitPraefix } from '../core/netz.js';
+import { ipMitPraefix, IP_MAX } from '../core/netz.js';
 import { symbolIcon } from '../core/symbole.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
 import { anordnungsWahl, gruppen, waehleAnordnung, ABSTAENDE } from '../core/anordnung.js';
@@ -66,7 +66,7 @@ const anschlussAuswahl = (name, titel, d, gewaehlt, versteckt = false) => `<labe
 const anschlussBlock = (a, mitNetz) => `<fieldset class="anschluss"${a.id ? ` data-anschluss-id="${esc(a.id)}"` : ''}>
   <legend><label>${T.anschluss} <input name="anschlussname" value="${esc(a.name)}" size="8"></label>
   <button type="button" data-aktion="anschluss-weg" title="${T.anschlussWeg}">×</button></legend>
-  ${mitNetz ? `<div class="felder">${feld('ip', T.ip, a.ip ?? '')}${feld('maske', T.maske, maskeText(a.maske), `placeholder="${T.maskeHinweis}"`)}${feld('gateway', T.gateway, a.gateway ?? '', 'placeholder="192.168.1.1"')}
+  ${mitNetz ? `<div class="felder">${feld('ip', T.ip, a.ip ?? '', `maxlength="${IP_MAX}"`)}${feld('maske', T.maske, maskeText(a.maske), `placeholder="${T.maskeHinweis}"`)}${feld('gateway', T.gateway, a.gateway ?? '', 'placeholder="192.168.1.1"')}
     <p class="netzinfo" aria-live="polite"></p>${feld('zone', T.zone, a.zone ?? '', 'list="dlg-zonen"')}</div>` : ''}
   ${portListe(a.ports ?? [])}${portListe(a.ausgangsports ?? [], 'aus')}</fieldset>`;
 

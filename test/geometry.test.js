@@ -300,3 +300,20 @@ test('faechereAuf: Wege eines Bündels bleiben übereinander, andere weichen aus
   assert.deepEqual(aus[0].punkte, aus[1].punkte, 'Bündel gemeinsam');
   assert.notDeepEqual(aus[0].punkte, aus[2].punkte, 'anderer Weg daneben');
 });
+
+test('Überlanger Text (z. B. versehentlich eingefügt) wird nach drei Zeilen mit „…“ gekürzt, voller Text bleibt erhalten', async () => {
+  const { MAX_UMBRUCH } = await import('../src/core/geometry.js');
+  const lang = `192.1${' 5900/TCP 443/TCP Pro / Expert Control X1_LAN'.repeat(30)}68.1.X`;
+  const d = { x: 0, y: 0, name: 'Profinet', typ: 'Profinet', ip: lang, maske: 24, symbol: 'sonstiges', ports: [port(102)], ausgangsports: [] };
+  const l = geraetLayout(d);
+  const ip = l.zeilen.filter((z) => z.voll);
+  assert.equal(ip.length, MAX_UMBRUCH);
+  assert.ok(ip.at(-1).text.endsWith('…'));
+  assert.equal(ip[0].voll, lang); // enthält schon „/“ → kein Präfix angehängt
+  assert.equal(l.zeilen.length, 2 + MAX_UMBRUCH + 1); // Name, Typ, 3 IP-Zeilen, Ports
+  assert.ok(l.zeilen.every((z) => [...z.text].length * 7 + l.einzug + 14 <= l.w + 8), 'passt in die Box');
+  // Portlisten werden nie gekürzt
+  const viele = geraetLayout({ ...d, ip: '', ports: Array.from({ length: 60 }, (_, i) => port(1000 + i)) });
+  assert.ok(viele.zeilen.filter((z) => z.ports).length > MAX_UMBRUCH);
+  assert.ok(viele.zeilen.every((z) => !z.voll));
+});

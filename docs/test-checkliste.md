@@ -240,3 +240,10 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 3. Griff auf die X2-Zeile eines Geräts mit mehreren Anschlüssen → Ziel-Anschluss X2.
 4. Griff auf die Quelle → Meldung, nichts ändert sich; Ziel hat den Port schon → Meldung, diese Verbindung bleibt.
 5. Mit dem Finger (Tablet) dasselbe.
+
+## Überlange Texte in der Box; IP-Feld begrenzt
+
+1. Anlage mit einem Gerät öffnen, dessen IP sehr lang ist (z. B. versehentlich eingefügter Seitentext) → Box bleibt kompakt, die IP-Zeile endet nach drei Zeilen mit „…“.
+2. Mit der Maus auf die gekürzte Zeile zeigen → Tooltip mit dem vollen Text.
+3. Gerätedialog und Gerätetabelle: in das IP-Feld einen langen Text einfügen → es werden höchstens 45 Zeichen übernommen.
+4. Lange Portlisten werden weiterhin vollständig umgebrochen, nicht gekürzt.

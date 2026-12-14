@@ -546,3 +546,19 @@ test('Leiste: ausblenden gibt dem Blatt Platz, Streifen klappt sie auf, anpinnen
   assert.equal(s2.$('#app').classList.contains('leiste-zu'), false, 'anpinnen');
   assert.equal(s2.w.localStorage.getItem('netzplan.leiste'), 'an');
 });
+
+test('IP-Feld ist begrenzt; überlanger Text wird in der Box gekürzt und als Tooltip gezeigt', async () => {
+  const s = await mitZweiGeraeten();
+  s.klick(s.$(`li[data-device="${geraetId(s, 'SPS')}"] [data-aktion="bearbeiten"]`));
+  const dlg = s.$('.dialog');
+  assert.equal(dlg.querySelector('[name="ip"]').getAttribute('maxlength'), '45');
+  const lang = `192.1${' 5900/TCP Verbindungen Geräte'.repeat(40)}68.1.X`;
+  s.setze(dlg.querySelector('[name="ip"]'), lang); // wie aus einer älteren Datei geladen
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  const g = s.$(`g.geraet[data-device="${geraetId(s, 'SPS')}"]`);
+  const gekuerzt = [...g.querySelectorAll('text')].filter((t) => t.querySelector('title'));
+  assert.equal(gekuerzt.length, 3);
+  assert.ok(gekuerzt[2].textContent.endsWith('…'));
+  assert.equal(gekuerzt[0].querySelector('title').textContent, lang);
+  assert.equal(s.$('.geraete-tabelle [name="ip"]').getAttribute('maxlength'), '45');
+});
