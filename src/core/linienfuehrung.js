@@ -197,7 +197,9 @@ export function umgehePunkte(a, b, hindernisse, versatz = 0) {
 // Anfangs- und Endstück rutschen dabei an der Geräteseite entlang.
 export const FAECHER_ABSTAND = 8;
 const FAECHER_MAX = 20;
-export function faechereAuf(wege) {
+// buendel[n] (optional): Wege mit gleichem Schlüssel gelten als ein Strang und bekommen im selben
+// Gang denselben Platz (zusammengelegte, identische Pfeile).
+export function faechereAuf(wege, buendel = []) {
   const stuecke = [];
   wege.forEach((w, n) => {
     for (let i = 1; i < w.punkte.length; i += 1) {
@@ -226,8 +228,12 @@ export function faechereAuf(wege) {
     const fertig = () => {
       if (gruppe.length > 1) {
         gruppe.sort((a, b) => a.seite - b.seite || a.n - b.n);
-        const abstand = Math.min(FAECHER_ABSTAND, FAECHER_MAX / (gruppe.length - 1));
-        gruppe.forEach((s, k) => verschiebung.set(`${s.n}:${s.i}`, (k - (gruppe.length - 1) / 2) * abstand));
+        const strang = (st) => buendel[st.n] ?? `#${st.n}`;
+        const straenge = [...new Set(gruppe.map(strang))];
+        if (straenge.length > 1) {
+          const abstand = Math.min(FAECHER_ABSTAND, FAECHER_MAX / (straenge.length - 1));
+          gruppe.forEach((st) => verschiebung.set(`${st.n}:${st.i}`, (straenge.indexOf(strang(st)) - (straenge.length - 1) / 2) * abstand));
+        }
       }
     };
     for (const s of liste) {

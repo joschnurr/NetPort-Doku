@@ -83,10 +83,15 @@ export function mountCanvas(el, store) {
     // Geräte mit mehreren Anschlüssen: Pfeile kommen links am Streifen ihres Anschlusses an und gehen
     // rechts davon ab (Andockpunkte); Geräte mit einem Anschluss: ganzer Kasten, günstigste Seite.
     const geraetVon = new Map(devices.map((d) => [d.id, d]));
-    const andock = andockPunkte(sichtbar, geraetVon);
+    // Identische Pfeile (gleiche Ports und Verwendung) teilen sich den Andockplatz und laufen
+    // als ein Strang hinein.
+    const gleich = (g) => `${g.label}\u0000${[...new Set(g.ids.map((id) => verbindung.get(id)?.zweck ?? ''))].sort().join('\u0000')}`;
+    const andock = andockPunkte(sichtbar, geraetVon, gleich);
+    const platz = (p) => (p ? `@${p.x},${p.y}` : '');
+    const buendel = sichtbar.map((g, n) => (andock[n].von || andock[n].nach ? `${gleich(g)}${andock[n].nach ? `>${platz(andock[n].nach)}` : `<${platz(andock[n].von)}`}` : undefined));
     const ende = (id, punkt) => (punkt ? { ...rechtecke.get(id), andock: punkt } : rechtecke.get(id));
     let verlaeufe = sichtbar.map((g, n) => linie(ende(g.von, andock[n].von), ende(g.nach, andock[n].nach), paare.has(`${g.nach}\u0000${g.von}`) ? GEGENVERSATZ : 0, g));
-    if (eckig && wahl.auffaechern) verlaeufe = faechereAuf(verlaeufe);
+    if (eckig && wahl.auffaechern) verlaeufe = faechereAuf(verlaeufe, buendel);
     // Beschriftungen gemeinsam platzieren: keine Überlappung untereinander und mit Geräten.
     const breiteVon = (g) => g.label.length * 6.6 + 8;
     // Während eines Zugs bleiben die Schilder an ihrer einfachen Stelle (flüssiges Ziehen);

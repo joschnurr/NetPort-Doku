@@ -105,7 +105,9 @@ export function anschlussRechteck(d, id) {
 // gruppen: aus gruppiereVerbindungen; geraete: Map id → Gerät (mit aktueller Lage).
 // Ergebnis je Gruppe { von, nach }: { x, y, richtung } (richtung 0 = nach rechts, 2 = nach links) oder null.
 const ANDOCK_ABSTAND = 8;
-export function andockPunkte(gruppen, geraete) {
+// gleich(g): Schlüssel für „identische“ Pfeile (z. B. Ports + Verwendung). Pfeile mit gleichem
+// Schlüssel am selben Anschluss teilen sich einen Andockplatz und laufen dort zusammen.
+export function andockPunkte(gruppen, geraete, gleich = (g) => g.label) {
   const ergebnis = gruppen.map(() => ({ von: null, nach: null }));
   const stellen = new Map();
   const mitte = (d) => { const r = geraetRechteck(d); return r.y + r.h / 2; };
@@ -115,17 +117,23 @@ export function andockPunkte(gruppen, geraete) {
       if (!d || !hatMehrere(d) || !geraete.has(andere)) continue;
       const a = anschlussVon(d, anschluss).id;
       const k = `${id}\u0000${a}\u0000${ende}`;
-      if (!stellen.has(k)) stellen.set(k, { d, a, ende, liste: [] });
-      stellen.get(k).liste.push({ n, gegen: mitte(geraete.get(andere)) });
+      if (!stellen.has(k)) stellen.set(k, { d, a, ende, plaetze: new Map() });
+      const plaetze = stellen.get(k).plaetze;
+      const schluessel = gleich(g);
+      if (!plaetze.has(schluessel)) plaetze.set(schluessel, { n, gegen: [], mitglieder: [] });
+      const platz = plaetze.get(schluessel);
+      platz.gegen.push(mitte(geraete.get(andere)));
+      platz.mitglieder.push(n);
     }
   });
-  for (const { d, a, ende, liste } of stellen.values()) {
+  for (const { d, a, ende, plaetze } of stellen.values()) {
     const s = anschlussRechteck(d, a);
+    const liste = [...plaetze.values()].map((p) => ({ ...p, gegen: p.gegen.reduce((x, y) => x + y, 0) / p.gegen.length }));
     const schritt = liste.length > 1 ? Math.min(ANDOCK_ABSTAND, (s.h - 6) / (liste.length - 1)) : 0;
     liste.sort((p, q) => p.gegen - q.gegen || p.n - q.n);
-    liste.forEach(({ n }, k) => {
+    liste.forEach(({ mitglieder }, k) => {
       const y = Math.round((s.y + s.h / 2 + (k - (liste.length - 1) / 2) * schritt) * 100) / 100;
-      ergebnis[n][ende] = ende === 'von' ? { x: s.x + s.w, y, richtung: 0 } : { x: s.x, y, richtung: 2 };
+      for (const n of mitglieder) ergebnis[n][ende] = ende === 'von' ? { x: s.x + s.w, y, richtung: 0 } : { x: s.x, y, richtung: 2 };
     });
   }
   return ergebnis;
