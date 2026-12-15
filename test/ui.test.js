@@ -562,3 +562,20 @@ test('IP-Feld ist begrenzt; überlanger Text wird in der Box gekürzt und als To
   assert.equal(gekuerzt[0].querySelector('title').textContent, lang);
   assert.equal(s.$('.geraete-tabelle [name="ip"]').getAttribute('maxlength'), '45');
 });
+
+test('Gerätetabelle: Ports je Anschluss in eigener Zeile, Anschlüsse ohne Ports entfallen', async () => {
+  const s = await mitZweiGeraeten();
+  const id = geraetId(s, 'SPS');
+  s.klick(s.$(`li[data-device="${id}"] [data-aktion="bearbeiten"]`));
+  const dlg = s.$('.dialog');
+  for (const port of ['502', null]) {
+    s.klick(dlg.querySelector('[data-aktion="anschluss-plus"]'));
+    if (!port) continue;
+    const block = [...dlg.querySelectorAll('fieldset.anschluss')].at(-1);
+    s.klick(block.querySelector('[data-ports="ein"] [data-aktion="port-plus"]'));
+    s.setze(block.querySelector('[data-ports="ein"] [name="port"]'), port);
+  }
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.equal(s.$('.dialog'), null);
+  assert.match(s.$(`.geraete-tabelle tr[data-device="${id}"] .ports`).textContent, /^X1: [^\n]*102[^\n]*\nX2: 502$/);
+});

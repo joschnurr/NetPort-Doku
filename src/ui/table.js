@@ -63,7 +63,7 @@ export function mountTable(el, store) {
     <td>${geraeteAuswahl('von', c.von)}</td>${mit ? `<td>${anschlussAuswahl('vonAnschluss', g.get(c.von), c.vonAnschluss)}</td>` : ''}
     <td>${geraeteAuswahl('nach', c.nach)}</td>${mit ? `<td>${anschlussAuswahl('nachAnschluss', g.get(c.nach), c.nachAnschluss)}</td>` : ''}
     <td><input name="port" inputmode="numeric" size="6" value="${c.port}" list="${listeFuer(c.von, c.nach, c.vonAnschluss, c.nachAnschluss)}"></td>
-    <td>${protokollAuswahl(c.protokoll)}</td><td class="dienst">${esc(dienst(c, g))}</td>
+    <td>${protokollAuswahl(c.protokoll)}</td><td><div class="dienst">${esc(dienst(c, g))}</div></td>
     <td><input name="zweck" value="${esc(c.zweck)}" list="zwecke-liste"></td><td><input name="bemerkung" value="${esc(c.bemerkung)}"></td>
     <td><button data-aktion="verbindung-loeschen" title="${T.loeschen}">×</button></td></tr>`;
 

@@ -23,12 +23,12 @@ const SPALTEN = [...FELDER, ['ports', T.eingangsports], ['ausgangsports', T.ausg
 const vergleich = (a, b) => String(a).localeCompare(String(b), 'de', { sensitivity: 'base', numeric: true });
 const portText = (ports) => ports.map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ');
 // Netzzellen gehören bei mehreren Anschlüssen nicht eindeutig zu einem – dann gesperrt mit
-// Hinweis auf den Gerätedialog; Ports je Anschluss („X1: 3389 · X2: 502“).
+// Hinweis auf den Gerätedialog; Ports je Anschluss in eigener Zeile („X1: 3389“, „X2: 502“).
 const NETZFELDER = ['ip', 'maske', 'gateway', 'zone'];
 const anzahl = (d) => anschluesseVon(d).length;
 const sperrHinweis = (d) => (anzahl(d) > 1 ? T.mehrereAnschluesse(anzahl(d)) : '');
 const portsJeAnschluss = (d, art) => (anzahl(d) > 1
-  ? anschluesseVon(d).map((a) => `${a.name}: ${portText(a[art] ?? [])}`).join(' · ') : portText(d[art] ?? []));
+  ? anschluesseVon(d).filter((a) => a[art]?.length).map((a) => `${a.name}: ${portText(a[art] ?? [])}`).join('\n') : portText(d[art] ?? []));
 
 export function mountGeraeteTabelle(el, store) {
   let sortierung = null; // { key, richtung: 1 | -1 }
@@ -50,7 +50,7 @@ export function mountGeraeteTabelle(el, store) {
   const zeile = (d, auswahl) => `<tr data-device="${esc(d.id)}"${auswahl?.art === 'device' && auswahl.id === d.id ? ' class="ausgewaehlt"' : ''}>
     <td class="symbolzelle" data-symbol="${esc(d.symbol)}">${symbolIcon(d.symbol, 18)}</td>
     ${FELDER.map(([k]) => `<td><input name="${k}" value="${esc(anzeige(d, k))}"${k === 'maske' ? ` placeholder="${T.maskeHinweis}" title="${T.maskeHinweis}"` : ''}${k === 'typ' ? ' list="geraete-typen"' : ''}${k === 'zone' ? ' list="geraete-zonen"' : ''}${k === 'ip' ? ` maxlength="${IP_MAX}"` : ''}${NETZFELDER.includes(k) && anzahl(d) > 1 ? ` readonly title="${esc(sperrHinweis(d))}"` : ''}></td>`).join('')}
-    <td class="ports">${esc(portsJeAnschluss(d, 'ports'))}</td><td class="ports aus">${esc(portsJeAnschluss(d, 'ausgangsports'))}</td>
+    <td><div class="ports">${esc(portsJeAnschluss(d, 'ports'))}</div></td><td><div class="ports aus">${esc(portsJeAnschluss(d, 'ausgangsports'))}</div></td>
     <td class="knoepfe-zelle"><button data-aktion="bearbeiten" title="${T.bearbeitenPorts}">✎</button><button data-aktion="duplizieren" title="${T.duplizieren}">⧉</button><button data-aktion="loeschen" title="${T.geraetLoeschen}">×</button></td></tr>`;
 
   const baue = () => {

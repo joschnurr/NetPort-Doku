@@ -208,7 +208,7 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 5. Pfeil setzt an der Zeile von X2 an – auch mit „Rechtwinklige Linien“; zwei Verbindungen zu X1 und X2 = zwei Pfeile.
 6. Tabelle unten: Spalten „Quell-Anschl./Ziel-Anschl.“ nur, solange ein Gerät mehrere Anschlüsse hat; Anschluss dort ändern → Pfeil wandert.
 7. Anschluss mit Verbindungen entfernen (×) → Hinweis, nach OK hängen die Verbindungen am verbleibenden Anschluss.
-8. Gerätetabelle: bei mehreren Anschlüssen IP/Maske/Gateway/Zone gesperrt (Tooltip), Ports „X1: … · X2: …“.
+8. Gerätetabelle: bei mehreren Anschlüssen IP/Maske/Gateway/Zone gesperrt (Tooltip), Ports je Anschluss in eigener Zeile („X1: …“, „X2: …“).
 9. Export → Regel-Freigabeliste CSV: Spalten Quell-/Ziel-Anschluss, IP/Maske vom Anschluss; Druckansicht: „X2 192.168.125.2/24“ in der IP-Spalte.
 10. Export → Geräteliste CSV: eine Zeile je Anschluss; Import derselben Datei in eine leere Anlage → gleiche Anschlüsse.
 11. Typ „+ Typ“ mit zwei Anschlüssen und Ports anlegen (keine IP-Felder) → Gerät aus diesem Typ hat X1/X2 mit den Ports; Bibliothek speichern/hinzuladen behält die Anschlüsse.
@@ -247,3 +247,9 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 2. Mit der Maus auf die gekürzte Zeile zeigen → Tooltip mit dem vollen Text.
 3. Gerätedialog und Gerätetabelle: in das IP-Feld einen langen Text einfügen → es werden höchstens 45 Zeichen übernommen.
 4. Lange Portlisten werden weiterhin vollständig umgebrochen, nicht gekürzt.
+
+## Zoomleiste; Tabellen mit vielen Einträgen
+
+1. Unten rechts auf dem Blatt: − / + zoomen um die Blattmitte, die Prozentzahl läuft mit (auch beim Mausrad und mit zwei Fingern), Klick darauf → 100 %, Rahmen-Symbol → alle Geräte sichtbar. Leiste erscheint nicht in PNG/Druck.
+2. Gerät mit vielen Ports bzw. mehreren Anschlüssen: Reiter „Geräte“ bricht die Ports um (je Anschluss eine Zeile), Name, IP usw. bleiben lesbar.
+3. Fenster schmal ziehen → Tabelle scrollt waagerecht statt Spalten zusammenzuschieben; die Reiter bleiben stehen.

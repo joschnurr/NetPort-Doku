@@ -27,6 +27,7 @@ export const T = {
   rueckgaengig: 'Rückgängig (Strg+Z)', wiederholen: 'Wiederholen (Strg+Y)',
   thema: 'Hell/Dunkel', themaSystem: 'Wie das System', themaHell: 'Hell', themaDunkel: 'Dunkel',
   legende: 'Verwendungen',
+  zoom: 'Zoom', zoomKleiner: 'Verkleinern (auch mit dem Mausrad)', zoomGroesser: 'Vergrößern (auch mit dem Mausrad)', zoomNormal: 'Auf 100 % zurücksetzen',
   symbol: 'Symbol', keinSymbol: 'Kein Symbol', eigenesBild: 'Eigenes Bild',
   bildZuGross: 'Das Bild ist zu groß – bitte ein kleineres Bild (SVG unter 100 KB) wählen.', bildUngueltig: 'Die Datei ist kein unterstütztes Bild (PNG, JPG, GIF, WebP, SVG).',
   duplizieren: 'Duplizieren', geraetLoeschen: 'Gerät löschen (Strg+Z holt es zurück)', umbenennenTitel: 'Doppelklick = umbenennen',
