@@ -66,6 +66,8 @@ export function normalisiereGateway(eingabe) {
 // Höchstlänge des IP-Felds: reicht für IPv6 mit Präfix und Freitext wie „dhcp ?“ oder
 // „VPN Kunde“, verhindert aber, dass versehentlich eingefügter Seitentext den Plan sprengt.
 export const IP_MAX = 45;
+// Für Ausgaben (CSV, Druck): überlange IP aus älteren Dateien mit „…“ auf IP_MAX kürzen.
+export const ipKurz = (ip) => { const z = [...(ip ?? '')]; return z.length > IP_MAX ? `${z.slice(0, IP_MAX - 1).join('')}…` : z.join(''); };
 
 // IP mit Präfix zum Anzeigen („192.168.1.10/24“), sofern die IP nicht schon eins trägt.
 export const ipMitPraefix = (d) => (d.ip && Number.isInteger(d.maske) && !d.ip.includes('/') ? `${d.ip}/${d.maske}` : (d.ip ?? ''));

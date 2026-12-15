@@ -1,10 +1,10 @@
 // Druckansichten (Übersicht, Freigabeliste, Dokumentation) und das eigenständige Bild-SVG,
 // das auch der PNG-Export nutzt. „PDF“ = im Druckdialog „Als PDF speichern“.
 import { T, esc } from './texte.js';
-import { DRUCK_SPALTEN, druckZeilen } from '../core/exports.js';
+import { DRUCK_SPALTEN, druckZeilen, zuLangeIps } from '../core/exports.js';
 import { belegteRechtecke } from '../core/anordnung.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
-import { zeigeHinweis } from './dialogs.js';
+import { zeigeHinweis, zeigeFehler } from './dialogs.js';
 import { standKurz } from './stand.js';
 
 const RAND = 30;
@@ -15,6 +15,8 @@ text { font-family: "Segoe UI", system-ui, sans-serif; }
 .geraet text { font-size: 12px; fill: #57606a; }
 .geraet text.name { font-size: 13px; font-weight: 600; fill: #1d2125; }
 .geraet text.anschluss { font-size: 12px; font-weight: 600; fill: #1d2125; }
+.geraet line.trenner { stroke: #57606a; stroke-width: 0.8; stroke-dasharray: 3 2; }
+.geraet text tspan.port-farbig { font-weight: 600; }
 .geraet .symbol { stroke: #57606a; }
 .geraet circle, .vorschau, .treffer, .griff { display: none; }
 .kante .strich { stroke: var(--farbe, #57606a); stroke-width: var(--linien-breite, 1.6); fill: none; stroke-linejoin: round; }
@@ -28,14 +30,15 @@ text { font-family: "Segoe UI", system-ui, sans-serif; }
 
 // Legende der Zweck-Farben als Zeile(n) unter dem Bild – nur wenn es Zwecke gibt.
 const LEGENDE_ZEILE = 18;
+const LEGENDE_TITEL = 100; // Platz für „Verwendungen:“ vor dem ersten Eintrag
 function legendeSvg(project, x0, y0, breite) {
   const eintraege = zweckListe(project).map((z) => [z, zweckFarbe(project, z) ?? '#57606a']);
   if (!eintraege.length) return { svg: '', hoehe: 0 };
   const teile = [`<text class="titel" x="${x0}" y="${y0 + 12}">${esc(T.legende)}:</text>`];
-  let x = x0 + 60; let y = y0;
+  let x = x0 + LEGENDE_TITEL; let y = y0;
   for (const [z, f] of eintraege) {
     const w = 26 + z.length * 6.4;
-    if (x + w > x0 + breite && x > x0 + 60) { x = x0 + 60; y += LEGENDE_ZEILE; }
+    if (x + w > x0 + breite && x > x0 + LEGENDE_TITEL) { x = x0 + LEGENDE_TITEL; y += LEGENDE_ZEILE; }
     teile.push(`<line x1="${x}" y1="${y + 8}" x2="${x + 16}" y2="${y + 8}" stroke="${f}" stroke-width="3"/><text x="${x + 21}" y="${y + 12}">${esc(z)}</text>`);
     x += w + 12;
   }
@@ -107,6 +110,7 @@ export function druckansicht(store, art, svg) {
     window.removeEventListener('afterprint', aufraeumen);
   };
   window.addEventListener('afterprint', aufraeumen);
-  zeigeHinweis(T.pdfHinweis);
+  const zuLang = art === 'uebersicht' ? [] : zuLangeIps(project);
+  if (zuLang.length) zeigeFehler(T.ipGekuerzt(zuLang)); else zeigeHinweis(T.pdfHinweis);
   window.print();
 }

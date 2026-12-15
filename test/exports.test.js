@@ -81,3 +81,24 @@ test('Geräteliste: Spalte Anschluss, eine Zeile je Anschluss', () => {
   const zeilen = geraeteZeilen(mitAnschluessen()).map((z) => [z[0], z[2], z[3]]);
   assert.deepEqual(zeilen, [['IPC', 'X1', '192.168.241.70'], ['IPC', 'X2', '192.168.125.2'], ['Roboter', 'X1', '192.168.125.1']]);
 });
+
+test('Überlange IP wird in CSV und Druck gekürzt und gemeldet', async () => {
+  const { zuLangeIps } = await import('../src/core/exports.js');
+  const lang = `192.1${' 5900/TCP Verbindungen'.repeat(40)}68.1.X`;
+  let p = createProject();
+  const a = addDevice(p, { name: 'SPS', ip: '192.0.2.1', maske: 24 });
+  const b = addDevice(a.project, { name: 'Profinet', ip: lang, maske: 24 });
+  p = addConnection(b.project, { von: a.id, nach: b.id, port: 102 }).project;
+  const werte = [freigabeZeilen(p)[0][SPALTEN.indexOf('Ziel-IP')], druckZeilen(p)[0][DRUCK_SPALTEN.indexOf('Ziel-IP')],
+    geraeteZeilen(p)[0][GERAETE_SPALTEN.indexOf('IP')]];
+  for (const w of werte) { assert.equal(w.length, 45); assert.ok(w.startsWith('192.1 5900') && w.endsWith('…')); }
+  assert.equal(freigabeZeilen(p)[0][SPALTEN.indexOf('Quell-IP')], '192.0.2.1');
+  assert.deepEqual(zuLangeIps(p), ['Profinet (X1)']);
+});
+
+test('Bild für PNG/Druck bringt Stile für Trennlinien und farbige Ports mit', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../src/ui/print.js', import.meta.url), 'utf8').match(/BILD_CSS = `([^`]*)`/)[1];
+  assert.match(css, /line\.trenner \{ stroke: #/);
+  assert.match(css, /tspan\.port-farbig \{ font-weight/);
+});

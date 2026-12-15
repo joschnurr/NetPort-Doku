@@ -175,7 +175,7 @@ export function zeigeBericht(titel, bericht) {
   const zeilen = T.importBericht(bericht);
   const nichts = !bericht.geraeteNeu && !bericht.geraeteGeaendert && !bericht.verbindungenNeu;
   const fehler = bericht.fehler.length ? `<p class="fehler-titel">${esc(T.importFehlerTitel(bericht.fehler.length))}</p><ul class="import-fehler">${bericht.fehler
-    .map((f) => `<li><b>${esc(T.importZeile(f.zeile))}:</b> ${esc(f.text)}</li>`).join('')}</ul>` : '';
+    .map((f) => `<li><b>${esc(T.importZeile(f.zeile, f.blatt))}:</b> ${esc(f.text)}</li>`).join('')}</ul>` : '';
   const dlg = oeffne(titel, `<div class="import-bericht">${zeilen.map((z) => `<p>${esc(z)}</p>`).join('')}${nichts ? `<p>${T.importNichts}</p>` : ''}${fehler}</div>`, () => undefined);
   dlg.querySelector('[data-aktion="abbrechen"]').hidden = true;
 }

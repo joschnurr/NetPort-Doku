@@ -253,3 +253,16 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 1. Unten rechts auf dem Blatt: − / + zoomen um die Blattmitte, die Prozentzahl läuft mit (auch beim Mausrad und mit zwei Fingern), Klick darauf → 100 %, Rahmen-Symbol → alle Geräte sichtbar. Leiste erscheint nicht in PNG/Druck.
 2. Gerät mit vielen Ports bzw. mehreren Anschlüssen: Reiter „Geräte“ bricht die Ports um (je Anschluss eine Zeile), Name, IP usw. bleiben lesbar.
 3. Fenster schmal ziehen → Tabelle scrollt waagerecht statt Spalten zusammenzuschieben; die Reiter bleiben stehen.
+
+## Exporte wie auf dem Blatt
+
+1. Gerät mit mehreren Anschlüssen: PNG und Druckansicht zeigen die Trennlinien zwischen den Anschlüssen und die farbigen, fetten Ports wie das Blatt.
+2. Gerät mit überlanger IP (ältere Datei): CSV-Exporte und gedruckte Freigabeliste kürzen sie auf 45 Zeichen mit „…“; eine Meldung nennt Gerät und Anschluss.
+
+## Excel-Import und -Export (.xlsx)
+
+1. Export → Excel-Mappe: öffnet in Excel ohne Reparaturmeldung; Blätter „Regel-Freigaben“ und „Geräteliste“, Kopfzeile fett und fixiert, Filter aktiv; Ports sind Zahlen.
+2. Mappe in Excel ändern, speichern, importieren → Bericht nennt beide Listen; Strg+Z nimmt alles zurück.
+3. Import → Vorlage Excel-Mappe ausfüllen und importieren.
+4. Datei im alten .xls-Format oder mit Kennwort → verständliche Meldung, nichts geändert.
+5. Zeile mit überlanger IP oder „…“ am Ende → nicht übernommen, Bericht nennt Blatt und Zeile.

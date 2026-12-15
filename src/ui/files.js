@@ -6,8 +6,9 @@ import { T } from './texte.js';
 import { createProject } from '../core/model.js';
 import { serializeProject, parseProject, dateiname } from '../core/io.js';
 import { parsePool, serializePool, fuehreZusammen, bilderAusProjekt, standardTypenBehalteBilder } from '../core/pool.js';
-import { SPALTEN, freigabeZeilen, GERAETE_SPALTEN, geraeteZeilen, toCsv } from '../core/exports.js';
-import { importiereCsv } from '../core/csvimport.js';
+import { SPALTEN, freigabeZeilen, GERAETE_SPALTEN, geraeteZeilen, toCsv, zuLangeIps, mappe, mappeVorlage } from '../core/exports.js';
+import { importiereCsv, importiereMappe } from '../core/csvimport.js';
+import { schreibeXlsx, leseXlsx, istXlsx, istAltesExcel, FEHLER_XLSX } from '../core/xlsx.js';
 import { zeigeFehler, zeigeHinweis, zeigeBericht, speicherePool } from './dialogs.js';
 import { bildSvg } from './print.js';
 
@@ -184,10 +185,28 @@ export function standardTypen(store) {
   if (window.confirm(T.poolStandardFrage)) speicherePool(store, standardTypenBehalteBilder(store.get().pool));
 }
 
+// Gekürzte IPs nach dem Export melden, damit der Eingabefehler behoben wird.
+const meldeZuLangeIps = (project) => {
+  const liste = zuLangeIps(project);
+  if (liste.length) zeigeFehler(T.ipGekuerzt(liste));
+};
+
 export function exportGeraeteCsv(store) {
   const { project } = store.get();
   herunterladen(`${anlagenName(project)}-Geraeteliste.csv`, new Blob([toCsv(GERAETE_SPALTEN, geraeteZeilen(project))], { type: 'text/csv;charset=utf-8' }));
+  meldeZuLangeIps(project);
 }
+
+const xlsxBlob = (blaetter) => new Blob([schreibeXlsx(blaetter)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+// Beide Listen als eine Excel-Arbeitsmappe (zwei Blätter) – der Import liest sie genauso wieder.
+export function exportXlsx(store) {
+  const { project } = store.get();
+  herunterladen(`${anlagenName(project)}.xlsx`, xlsxBlob(mappe(project)));
+  meldeZuLangeIps(project);
+}
+
+export const vorlageXlsx = () => herunterladen('Vorlage-NetPort-Doku.xlsx', xlsxBlob(mappeVorlage()));
 
 export function vorlageCsv(art) {
   const [name, spalten] = art === 'geraete' ? ['Vorlage-Geraeteliste.csv', GERAETE_SPALTEN] : ['Vorlage-Regel-Freigaben.csv', SPALTEN.slice(1)];
@@ -204,16 +223,28 @@ export function csvText(bytes) {
   }
 }
 
+// Format am Inhalt erkennen, nicht an der Endung.
+async function leseImport(bytes, project, pool) {
+  if (istAltesExcel(bytes)) return { error: FEHLER_XLSX.ALT };
+  if (!istXlsx(bytes)) return importiereCsv(project, csvText(bytes), pool);
+  try {
+    return importiereMappe(project, await leseXlsx(bytes), pool);
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
 export function importiere(store) {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = '.csv,.txt,text/csv';
+  input.accept = '.xlsx,.xlsm,.csv,.txt,text/csv';
   input.addEventListener('change', () => {
     const datei = input.files?.[0];
     if (!datei) return;
     const leser = new FileReader();
-    leser.onload = () => {
-      const r = importiereCsv(store.get().project, csvText(new Uint8Array(leser.result)), store.get().pool);
+    leser.onload = async () => {
+      const { project, pool } = store.get();
+      const r = await leseImport(new Uint8Array(leser.result), project, pool);
       if (r.error) return void zeigeFehler(r.error);
       const { bericht } = r;
       if (bericht.geraeteNeu || bericht.geraeteGeaendert || bericht.verbindungenNeu) store.apply(() => r.project);
@@ -228,6 +259,7 @@ export function importiere(store) {
 export function exportCsv(store) {
   const { project } = store.get();
   herunterladen(`${anlagenName(project)}-Regel-Freigaben.csv`, new Blob([toCsv(SPALTEN, freigabeZeilen(project))], { type: 'text/csv;charset=utf-8' }));
+  meldeZuLangeIps(project);
 }
 
 // SVG als Bild laden, auf ein Canvas mit doppelter Auflösung malen, als PNG herunterladen.
