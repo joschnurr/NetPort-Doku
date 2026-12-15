@@ -378,7 +378,7 @@ test('Ausgabe: Geräteliste als CSV mit allen Geräten', async () => {
 test('Import-Menü: Vorlagen als leere CSV mit Spaltenköpfen, Hinweis zu Excel', async () => {
   const { s, log } = await beispiel();
   s.klick(s.$('.kopf [data-aktion="import"]'));
-  assert.match(s.$('.menue .menue-hinweis').textContent, /Speichern unter → CSV/);
+  assert.match(s.$('.menue .menue-hinweis').textContent, /an den Spaltenköpfen erkannt/);
   s.klick(s.$('.menue [data-menue="vorlage-freigabe"]'));
   menue(s, 'import', 'vorlage-geraete');
   assert.deepEqual(log.downloads.map((d) => d.name), ['Vorlage-Regel-Freigaben.csv', 'Vorlage-Geraeteliste.csv']);
@@ -400,7 +400,7 @@ test('Import aus Excel-CSV (Windows-1252, Semikolon): Geräte und Verbindungen, 
   const s = await ladeSeite({ vorher: a.vorher });
   const text = 'Quelle;Ziel;Ziel-IP;Port;Zweck;Bemerkung\r\nBüro-PC;Säge 1;192.168.10.5;5900;Wartung;nur Öffnungszeit\r\nBüro-PC;Säge 1;;abc;;\r\n';
   const bytes = Uint8Array.from([...text].map((z) => z.charCodeAt(0))); // ä, ö, ü als Windows-1252 (Latin-1)
-  menue(s, 'import', 'csv');
+  menue(s, 'import', 'datei');
   await waehleBytes(s, a.log, bytes, 'Freigaben.csv');
   const bericht = s.$('.dialog .import-bericht').textContent;
   assert.match(bericht, /Regel-Freigabeliste importiert/);
@@ -416,7 +416,7 @@ test('Import aus Excel-CSV (Windows-1252, Semikolon): Geräte und Verbindungen, 
 test('Import: unbekannte Spalten → Fehlermeldung, nichts geändert', async () => {
   const a = attrappen();
   const s = await ladeSeite({ vorher: a.vorher });
-  menue(s, 'import', 'csv');
+  menue(s, 'import', 'datei');
   await waehleBytes(s, a.log, new TextEncoder().encode('Spalte A;Spalte B\n1;2\n'), 'x.csv');
   assert.match(s.$('#meldung').textContent, /Spalten nicht erkannt/);
   assert.equal(s.$('.dialog'), null);
@@ -503,7 +503,7 @@ test('Menü heißt „Export“ und enthält CSV, PNG und die Druckansichten', a
   const knopf = s.$('.kopf [data-aktion="export"]');
   assert.equal(knopf.textContent, 'Export');
   s.klick(knopf);
-  assert.deepEqual(s.$$('.menue [data-menue]').map((b) => b.dataset.menue), ['csv', 'geraete-csv', 'png', 'uebersicht', 'freigabe', 'doku']);
+  assert.deepEqual(s.$$('.menue [data-menue]').map((b) => b.dataset.menue), ['xlsx', 'csv', 'geraete-csv', 'png', 'uebersicht', 'freigabe', 'doku']);
   assert.equal(s.$('.kopf [data-aktion="ausgabe"]'), null);
 });
 
@@ -615,4 +615,25 @@ test('Pfeil-Ziel ziehen: Griff am ausgewählten Pfeil, Ziehen auf ein anderes Ge
   zug(s, g2, [Number(g2.getAttribute('cx')), Number(g2.getAttribute('cy'))], mitte('d-robo'));
   assert.equal(ziel(), 'd-ipc', 'auf die Quelle: unverändert');
   assert.match(s.$('#meldung').textContent, /Quelle/);
+});
+
+test('Excel-Mappe: exportieren und in eine leere Anlage importieren; Vorlage; .xls wird abgelehnt', async () => {
+  const { s, log } = await beispiel();
+  menue(s, 'export', 'xlsx');
+  assert.equal(log.downloads[0].name, 'Säge_Halle 2.xlsx');
+  const bytes = await new Promise((r) => { const f = new s.w.FileReader(); f.onload = () => r(new Uint8Array(f.result)); f.readAsArrayBuffer(log.downloads[0].blob); });
+  menue(s, 'import', 'vorlage-xlsx');
+  assert.equal(log.downloads[1].name, 'Vorlage-NetPort-Doku.xlsx');
+  const a = attrappen();
+  const z = await ladeSeite({ vorher: a.vorher });
+  menue(z, 'import', 'datei');
+  await waehleBytes(z, a.log, bytes, 'a.xlsx');
+  assert.match(z.$('.dialog .import-bericht').textContent, /Geräteliste und Regel-Freigabeliste importiert.*2 neue Geräte, 0 geänderte Geräte, 1 neue Verbindungen/s);
+  z.klick(z.$('.dialog [data-aktion="ok"]'));
+  assert.equal(z.$('tr[data-connection] [name="zweck"]').value, 'Wartung; Fern');
+  z.taste('z', { ctrlKey: true });
+  assert.equal(z.$$('li[data-device]').length, 0, 'ein Rückgängig-Schritt');
+  menue(z, 'import', 'datei');
+  await waehleBytes(z, a.log, Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), 'alt.xls');
+  assert.match(z.$('#meldung').textContent, /Altes Excel-Format/);
 });

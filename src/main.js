@@ -6,7 +6,7 @@ import { mountPoolPanel } from './ui/pool-panel.js';
 import { mountTable } from './ui/table.js';
 import { mountGeraeteTabelle } from './ui/geraete-tabelle.js';
 import { mountCanvas } from './ui/canvas.js';
-import { speichere, speichereUnter, aktuelleDatei, importiere, exportGeraeteCsv, vorlageCsv, oeffne, neu, bibliothekSpeichern, bibliothekHinzuladen, bibliothekErsetzen, bilderAusAnlage, standardTypen, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
+import { speichere, speichereUnter, aktuelleDatei, importiere, exportGeraeteCsv, vorlageCsv, exportXlsx, vorlageXlsx, oeffne, neu, bibliothekSpeichern, bibliothekHinzuladen, bibliothekErsetzen, bilderAusAnlage, standardTypen, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
 import { mountLeiste } from './ui/leiste.js';
@@ -109,11 +109,11 @@ const AKTIONEN = {
     ['bilder-anlage', T.bilderAusAnlage, () => bilderAusAnlage(store)], ['bilder-verwalten', T.bilderVerwalten, () => verwalteBilder(store)], ['-'],
     ['standard', T.standardTypen, () => standardTypen(store)]]),
   import: (k) => {
-    zeigeMenue(k, [['csv', T.importCsv, () => importiere(store)], ['-'],
+    zeigeMenue(k, [['datei', T.importDatei, () => importiere(store)], ['-'], ['vorlage-xlsx', T.vorlageXlsx, () => vorlageXlsx()],
       ['vorlage-freigabe', T.vorlageFreigabe, () => vorlageCsv('freigabe')], ['vorlage-geraete', T.vorlageGeraete, () => vorlageCsv('geraete')]]);
     document.querySelector('.menue')?.insertAdjacentHTML('beforeend', `<p class="menue-hinweis">${esc(T.importHinweis)}</p>`);
   },
-  export: (k) => zeigeMenue(k, [['csv', T.csv, () => exportCsv(store)], ['geraete-csv', T.geraeteCsv, () => exportGeraeteCsv(store)], ['png', T.png, () => exportPng(store, svg())],
+  export: (k) => zeigeMenue(k, [['xlsx', T.xlsx, () => exportXlsx(store)], ['csv', T.csv, () => exportCsv(store)], ['geraete-csv', T.geraeteCsv, () => exportGeraeteCsv(store)], ['png', T.png, () => exportPng(store, svg())],
     ['uebersicht', T.druckUebersicht, () => druckansicht(store, 'uebersicht', svg())], ['freigabe', T.druckFreigabe, () => druckansicht(store, 'freigabe', svg())],
     ['doku', T.druckDoku, () => druckansicht(store, 'doku', svg())]]),
   anordnen: (k) => {

@@ -1,4 +1,4 @@
-// Import aus CSV (auch aus Excel über „Speichern unter → CSV“): Regel-Freigabeliste (eine
+// Import aus Excel (.xlsx, gelesen in xlsx.js) oder CSV: Regel-Freigabeliste (eine
 // Zeile je Verbindung) oder Geräteliste (eine Zeile je Gerät). Welche es ist, ergibt sich aus
 // den Spaltenköpfen – dieselben wie beim Export, dazu gängige Varianten (z. B. „Source“,
 // „Ziel IP“, „Netzmaske“). Trennzeichen ; , oder Tab werden erkannt.
@@ -11,7 +11,7 @@
 import { addDevice, updateDevice, addConnection, normalizePort, normalizeProtokoll, FEHLER } from './model.js';
 import { anschluesseFuerTyp, symbolFuerTyp, PORT_NAMEN } from './pool.js';
 import { rateSymbol } from './symbole.js';
-import { praefixAusEingabe, normalisiereGateway } from './netz.js';
+import { praefixAusEingabe, normalisiereGateway, IP_MAX } from './netz.js';
 import { geraetRechteck, GERAET_BREITE } from './geometry.js';
 import { anschluesseVon, neuerAnschluss, ALT_FELDER } from './anschluesse.js';
 
@@ -109,8 +109,9 @@ const FREIGABE_FELDER = ['von', 'vonTyp', 'vonAnschluss', 'vonIp', 'vonMaske', '
 const GERAETE_FELDER = ['name', 'typ', 'anschluss', 'ip', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports', 'bemerkung', 'symbol'];
 
 export const FEHLER_IMPORT = {
+  IP: `IP-Feld ist zu lang (höchstens ${IP_MAX} Zeichen) oder gekürzt – bitte in der Tabelle korrigieren.`,
   LEER: 'Die Datei enthält keine Zeilen.',
-  SPALTEN: 'Spalten nicht erkannt. Erwartet wird eine Regel-Freigabeliste (Spalten Quelle, Ziel, Port …) oder eine Geräteliste (Spalte Name …) – am einfachsten mit den Vorlagen bzw. dem CSV-Export von NetPort Doku.',
+  SPALTEN: 'Spalten nicht erkannt. Erwartet wird eine Regel-Freigabeliste (Spalten Quelle, Ziel, Port …) oder eine Geräteliste (Spalte Name …) – am einfachsten mit den Vorlagen bzw. dem Export von NetPort Doku.',
 };
 
 // ---- Werte lesen -----------------------------------------------------------------------
@@ -140,6 +141,8 @@ function portListe(text) {
 // Netzfelder eines Geräts aus der Zeile; Fehler mit Spaltenhinweis.
 function netzfelder(werte) {
   const aus = {};
+  // Zu lang = versehentlich eingefügter Text; „…“ am Ende = im Export gekürzt. Beides ist keine IP.
+  if (werte.ip && ([...werte.ip].length > IP_MAX || werte.ip.endsWith('…'))) return { error: FEHLER_IMPORT.IP };
   if (werte.maske) {
     const m = praefixAusEingabe(werte.maske);
     if (m.error) return { error: m.error };
@@ -157,13 +160,43 @@ function netzfelder(werte) {
 
 // project, text, pool → { project, bericht } oder { error }.
 // bericht: { art: 'freigabe' | 'geraete', geraeteNeu, geraeteGeaendert, verbindungenNeu, doppelt, fehler: [{ zeile, text }] }
-export function importiereCsv(project, text, pool) {
-  const zeilen = leseCsv(text);
+export const importiereCsv = (project, text, pool) => importiereZeilen(project, leseCsv(text), pool);
+
+// Arbeitsmappe (Blätter aus leseXlsx): alle Blätter mit erkannten Spalten übernehmen – Gerätelisten
+// zuerst, damit die Verbindungen ihre Geräte schon vorfinden. Andere Blätter werden ignoriert.
+// Wie importiereCsv; art ist 'beide', wenn beide Listen dabei waren, Fehler nennen ihr Blatt.
+export function importiereMappe(project, blaetter, pool) {
+  const voll = blaetter.filter((b) => b.zeilen.length);
+  if (!voll.length) return { error: FEHLER_IMPORT.LEER };
+  const listen = ['geraete', 'freigabe'].flatMap((art) => voll.filter((b) => artVon(b.zeilen[0].felder) === art));
+  if (!listen.length) return { error: FEHLER_IMPORT.SPALTEN };
+  let p = project;
+  let gesamt = null;
+  for (const b of listen) {
+    const r = importiereZeilen(p, b.zeilen, pool);
+    p = r.project;
+    const fehler = r.bericht.fehler.map((f) => (listen.length > 1 ? { ...f, blatt: b.name } : f));
+    if (!gesamt) { gesamt = { ...r.bericht, fehler }; continue; }
+    if (gesamt.art !== r.bericht.art) gesamt.art = 'beide';
+    for (const k of ['geraeteNeu', 'geraeteGeaendert', 'verbindungenNeu', 'doppelt']) gesamt[k] += r.bericht[k];
+    gesamt.fehler.push(...fehler);
+  }
+  return { project: p, bericht: gesamt };
+}
+
+// Welche Liste ist es? Nach den Spaltenköpfen: 'freigabe', 'geraete' oder null.
+function artVon(kopf) {
+  const fs = spaltenVon(kopf, FREIGABE_FELDER);
+  if (fs.von !== undefined && fs.nach !== undefined && fs.port !== undefined) return 'freigabe';
+  return spaltenVon(kopf, GERAETE_FELDER).name !== undefined ? 'geraete' : null;
+}
+
+function importiereZeilen(project, zeilen, pool) {
   if (!zeilen.length) return { error: FEHLER_IMPORT.LEER };
   const kopf = zeilen[0].felder;
   const fs = spaltenVon(kopf, FREIGABE_FELDER);
   const gs = spaltenVon(kopf, GERAETE_FELDER);
-  const art = fs.von !== undefined && fs.nach !== undefined && fs.port !== undefined ? 'freigabe' : (gs.name !== undefined ? 'geraete' : null);
+  const art = artVon(kopf);
   if (!art) return { error: FEHLER_IMPORT.SPALTEN };
 
   const bericht = { art, geraeteNeu: 0, geraeteGeaendert: 0, verbindungenNeu: 0, doppelt: 0, fehler: [] };
