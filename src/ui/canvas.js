@@ -20,6 +20,10 @@ const NS = 'http://www.w3.org/2000/svg';
 const RASTER = 10;
 const GEGENVERSATZ = 7;
 const SYMBOL_GROESSE = 22;
+const ZOOM_MIN = 0.2;
+const ZOOM_MAX = 4;
+const ZOOM_SCHRITT = 1.25; // je Klick auf − / +
+const begrenzt = (k) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, k));
 const raster = (v) => Math.round(v / RASTER) * RASTER;
 const spitzeId = (farbe) => `pfeil-${farbe.slice(1)}`;
 
@@ -28,7 +32,8 @@ export function mountCanvas(el, store) {
     <defs><marker id="pfeil" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path class="spitze" d="M0,0 L10,5 L0,10 z"/></marker></defs>
     <g class="welt"><g class="rahmen"></g><g class="kanten"></g><g class="geraete"></g><line class="vorschau" visibility="hidden" marker-end="url(#pfeil)"/></g></svg>
-    <div class="legende" hidden></div><div class="tipp" role="tooltip" hidden></div>`;
+    <div class="legende" hidden></div>
+    <div class="zoom" role="group" aria-label="${T.zoom}"><button data-zoom="kleiner" title="${T.zoomKleiner}">−</button><button data-zoom="normal" class="stufe" title="${T.zoomNormal}">100 %</button><button data-zoom="groesser" title="${T.zoomGroesser}">+</button><button data-zoom="einpassen" title="${T.einpassen}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9"/></svg></button></div><div class="tipp" role="tooltip" hidden></div>`;
   const svg = el.querySelector('svg');
   const welt = svg.querySelector('.welt');
   const vorschau = svg.querySelector('.vorschau');
@@ -40,7 +45,21 @@ export function mountCanvas(el, store) {
   let wege = { lage: '', karte: new Map() };
   let schilderCache = { schluessel: '', plaetze: [] };
 
-  const setzeAnsicht = () => welt.setAttribute('transform', `translate(${ansicht.x} ${ansicht.y}) scale(${ansicht.k})`);
+  const zoomLeiste = el.querySelector('.zoom');
+  const setzeAnsicht = () => {
+    welt.setAttribute('transform', `translate(${ansicht.x} ${ansicht.y}) scale(${ansicht.k})`);
+    zoomLeiste.querySelector('.stufe').textContent = `${Math.round(ansicht.k * 100)} %`;
+    zoomLeiste.querySelector('[data-zoom="kleiner"]').disabled = ansicht.k <= ZOOM_MIN;
+    zoomLeiste.querySelector('[data-zoom="groesser"]').disabled = ansicht.k >= ZOOM_MAX;
+  };
+  // Auf Stufe k zoomen; der Punkt (x, y) des Blatts (Bildschirmpixel) bleibt dabei stehen.
+  const zoomeAuf = (stufe, x, y) => {
+    const k = begrenzt(stufe);
+    ansicht.x = x - ((x - ansicht.x) / ansicht.k) * k;
+    ansicht.y = y - ((y - ansicht.y) / ansicht.k) * k;
+    ansicht.k = k;
+    setzeAnsicht();
+  };
   const inWelt = (e) => {
     const r = svg.getBoundingClientRect();
     return { x: (e.clientX - r.left - ansicht.x) / ansicht.k, y: (e.clientY - r.top - ansicht.y) / ansicht.k };
@@ -263,7 +282,7 @@ export function mountCanvas(el, store) {
     finger.set(e.pointerId, relativ(e));
     if (!zweiFinger || finger.size !== 2) return;
     const { abstand, mitte } = fingerLage();
-    const k = Math.min(4, Math.max(0.2, zweiFinger.k * (abstand / zweiFinger.abstand)));
+    const k = begrenzt(zweiFinger.k * (abstand / zweiFinger.abstand));
     ansicht.k = k;
     ansicht.x = mitte.x - zweiFinger.welt.x * k;
     ansicht.y = mitte.y - zweiFinger.welt.y * k;
@@ -383,12 +402,8 @@ export function mountCanvas(el, store) {
 
   svg.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const p = inWelt(e);
-    const k = Math.min(4, Math.max(0.2, ansicht.k * 1.1 ** (-e.deltaY / 100)));
-    ansicht.x += (ansicht.k - k) * p.x;
-    ansicht.y += (ansicht.k - k) * p.y;
-    ansicht.k = k;
-    setzeAnsicht();
+    const p = relativ(e);
+    zoomeAuf(ansicht.k * 1.1 ** (-e.deltaY / 100), p.x, p.y);
   }, { passive: false });
 
   svg.addEventListener('dragover', (e) => e.preventDefault());
@@ -407,12 +422,21 @@ export function mountCanvas(el, store) {
     if (!r.length || !breite || !hoehe) return;
     const x0 = Math.min(...r.map((q) => q.x)) - 30; const y0 = Math.min(...r.map((q) => q.y)) - 30;
     const x1 = Math.max(...r.map((q) => q.x + q.w)) + 30; const y1 = Math.max(...r.map((q) => q.y + q.h)) + 30;
-    const k = Math.max(0.2, Math.min(1, breite / (x1 - x0), hoehe / (y1 - y0)));
+    const k = Math.max(ZOOM_MIN, Math.min(1, breite / (x1 - x0), hoehe / (y1 - y0)));
     ansicht.k = k;
     ansicht.x = (breite - (x1 - x0) * k) / 2 - x0 * k;
     ansicht.y = (hoehe - (y1 - y0) * k) / 2 - y0 * k;
     setzeAnsicht();
   };
+
+  // Zoomleiste unten rechts: − / + um die Blattmitte, Klick auf die Prozentzahl = 100 %.
+  zoomLeiste.addEventListener('click', (e) => {
+    const art = e.target.closest('[data-zoom]')?.dataset.zoom;
+    if (!art) return;
+    if (art === 'einpassen') return void einpassen();
+    const stufe = { kleiner: ansicht.k / ZOOM_SCHRITT, normal: 1, groesser: ansicht.k * ZOOM_SCHRITT }[art];
+    zoomeAuf(stufe, svg.clientWidth / 2, svg.clientHeight / 2);
+  });
 
   // Tooltip über einem Port am Pfeil: Port/Dienst, Zweck und vor allem die Bemerkung der
   // Verbindung. Nur mit Maus/Stift (Finger haben kein „darüber“); weg bei Klick oder Zug.

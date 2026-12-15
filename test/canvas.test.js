@@ -213,3 +213,24 @@ test('Klick aufs Blatt nimmt den Fokus aus Tabellenfeldern – Entf löscht dann
   s.taste('Delete');
   assert.equal(s.$$('li[data-device]').length, 1);
 });
+
+test('Zoomleiste: −/+ um die Blattmitte, Prozentzahl läuft mit, Klick darauf setzt auf 100 %', async () => {
+  const s = await ladeSeite();
+  const svg = s.$('#blatt svg');
+  Object.defineProperty(svg, 'clientWidth', { value: 800 });
+  Object.defineProperty(svg, 'clientHeight', { value: 400 });
+  const knopf = (art) => s.$(`.zoom [data-zoom="${art}"]`);
+  const lage = () => s.$('.welt').getAttribute('transform').match(/-?[\d.]+/g).map(Number);
+  assert.equal(knopf('normal').textContent, '100 %');
+  s.klick(knopf('groesser'));
+  assert.deepEqual(lage(), [-100, -50, 1.25]); // Mitte (400, 200) bleibt stehen
+  assert.equal(knopf('normal').textContent, '125 %');
+  s.klick(knopf('normal'));
+  assert.deepEqual(lage(), [0, 0, 1]);
+  for (let i = 0; i < 12; i += 1) s.klick(knopf('kleiner'));
+  assert.equal(knopf('normal').textContent, '20 %');
+  assert.equal(knopf('kleiner').disabled, true);
+  svg.dispatchEvent(new s.w.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100 }));
+  assert.equal(knopf('normal').textContent, '22 %');
+  assert.equal(knopf('kleiner').disabled, false);
+});
