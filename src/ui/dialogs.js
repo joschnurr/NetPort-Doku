@@ -372,15 +372,16 @@ export function bearbeiteReihenfolge(store, danach) {
 }
 
 // Strichstärken der Anlage: Geräterahmen und Verbindungslinien je dünn/normal/kräftig.
-// Ein Schritt für Strg+Z; gilt auch für PNG und Druck (CSS-Variablen am Blatt).
+// Dazu, ob die Boxen die Bemerkung zeigen. Ein Schritt für Strg+Z; gilt auch für PNG und Druck (CSS-Variablen am Blatt).
 export function bearbeiteDarstellung(store) {
   const wahl = darstellungsWahl(store.get().project);
   const stufen = [['duenn', T.stufeDuenn], ['normal', T.stufeNormal], ['kraeftig', T.stufeKraeftig]];
   const auswahl = (name, titel) => `<label>${titel}<select name="${name}">${stufen
     .map(([k, l]) => `<option value="${k}"${wahl[name] === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
   oeffne(T.dlgDarstellung, `<div class="felder">${auswahl('rahmen', T.rahmenStaerke)}${auswahl('linie', T.linienStaerke)}</div>
+    <label class="haken"><input type="checkbox" name="bemerkung"${wahl.bemerkung ? ' checked' : ''}> ${T.bemerkungZeigen}</label>
     <p class="leer">${T.darstellungHinweis}</p>`, (d) => {
-    store.apply((p) => setzeDarstellung(p, { rahmen: wert(d, 'rahmen'), linie: wert(d, 'linie') }));
+    store.apply((p) => setzeDarstellung(p, { rahmen: wert(d, 'rahmen'), linie: wert(d, 'linie'), bemerkung: d.querySelector('[name="bemerkung"]').checked }));
     return undefined;
   });
 }

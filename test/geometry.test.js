@@ -317,3 +317,18 @@ test('Überlanger Text (z. B. versehentlich eingefügt) wird nach drei Zeilen mi
   assert.ok(viele.zeilen.filter((z) => z.ports).length > MAX_UMBRUCH);
   assert.ok(viele.zeilen.every((z) => !z.voll));
 });
+
+test('Bemerkung: nur auf Wunsch, unter dem Typ, an Leerzeichen umbrochen und nach drei Zeilen gekürzt', () => {
+  const d = { x: 0, y: 0, name: 'A', typ: 'SPS', ip: '192.0.2.1', ports: [], bemerkung: 'Tausch\ngeplant' };
+  assert.ok(!geraetLayout(d).zeilen.some((z) => z.art === 'bemerkung'));
+  const l = geraetLayout(d, true);
+  assert.deepEqual(l.zeilen.map((z) => z.art), ['name', 'zeile', 'bemerkung', 'zeile']);
+  assert.equal(l.zeilen[2].text, 'Tausch geplant');
+  assert.equal(geraetRechteck(d, true).h, geraetRechteck(d).h + 16);
+  assert.equal(geraetRechteck({ ...d, bemerkung: ' ' }, true).h, geraetRechteck(d).h);
+  const text = 'Dieses Gerät wird, sobald die Halle umgebaut ist, durch ein neues ersetzt; '.repeat(5).trim();
+  const lang = geraetLayout({ ...d, bemerkung: text }, true).zeilen.filter((z) => z.art === 'bemerkung');
+  assert.equal(lang.length, 3);
+  assert.ok(lang[2].text.endsWith('…') && lang[0].voll === text);
+  assert.ok(text.startsWith(`${lang[0].text} `), 'kein Trennen mitten im Wort');
+});

@@ -10,12 +10,14 @@ const RAND = 10;
 // Ports kurz: „102, 443“, nur Nicht-TCP mit Protokoll („161/UDP“).
 export const portKurz = (ports) => (ports ?? []).map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ');
 
-// Textzeilen eines Geräts mit Art und Anschluss: Name, Typ, dann je Anschluss IP (mit /Präfix),
+// Textzeilen eines Geräts mit Art und Anschluss: Name, Typ, auf Wunsch die Bemerkung, dann je Anschluss IP (mit /Präfix),
 // Gateway, Eingangsports (⇢), Ausgangsports (↗); leere entfallen. Bei mehreren Anschlüssen beginnt
 // jeder Block mit „X2 192.168.125.2/24“ (Art 'anschluss') – die Pfeile setzen dort an.
-function zeilenMitAnschluss(d) {
+function zeilenMitAnschluss(d, mitBemerkung) {
   const mehrere = hatMehrere(d);
-  const kopf = [{ text: d.name || '–', art: 'name' }, ...(d.typ ? [{ text: d.typ, art: 'zeile' }] : [])];
+  const bemerkung = mitBemerkung ? String(d.bemerkung ?? '').replace(/\s+/g, ' ').trim() : '';
+  const kopf = [{ text: d.name || '–', art: 'name' }, ...(d.typ ? [{ text: d.typ, art: 'zeile' }] : []),
+    ...(bemerkung ? [{ text: bemerkung, art: 'bemerkung' }] : [])];
   const bloecke = anschluesseVon(d).flatMap((a) => {
     const ip = ipMitPraefix(a);
     const zeilen = [
@@ -37,13 +39,13 @@ export const geraetZeilen = (d) => zeilenMitAnschluss(d).map((z) => z.text);
 export const GERAET_MAX = 260;
 export const SYMBOL_EINZUG = 38; // Symbol 22 px + Ränder; ohne Symbol 10 px
 const RECHTS = 14; // Platz für den Anschlusskreis am rechten Rand
-const ZEICHEN = { name: 8, zeile: 7, anschluss: 7.5 };
+const ZEICHEN = { name: 8, zeile: 7, anschluss: 7.5, bemerkung: 7 };
 const textBreite = (t, art) => [...t].length * ZEICHEN[art];
 const einzug = (d) => (d.symbol ? SYMBOL_EINZUG : 10);
 
 function umbrechen(text, art, platz) {
   if (textBreite(text, art) <= platz) return [text];
-  const teile = text.includes(', ') ? text.split(/(?<=, )/) : text.split(/(?<= )/);
+  const teile = art !== 'bemerkung' && text.includes(', ') ? text.split(/(?<=, )/) : text.split(/(?<= )/);
   const zeilen = [];
   let aktuell = '';
   for (let teil of teile) {
@@ -74,8 +76,10 @@ function kuerzen(stuecke, art, platz) {
   const letzte = [...stuecke[MAX_UMBRUCH - 1]].slice(0, n).join('').trimEnd();
   return [...stuecke.slice(0, MAX_UMBRUCH - 1), `${letzte}…`];
 }
-export function geraetLayout(d) {
-  const roh = zeilenMitAnschluss(d);
+// mitBemerkung: Wahl der Anlage (zeigtBemerkung in darstellung.js) – die Box wird dadurch höher, also
+// müssen alle, die mit Boxgrößen rechnen, denselben Wert mitgeben.
+export function geraetLayout(d, mitBemerkung = false) {
+  const roh = zeilenMitAnschluss(d, mitBemerkung);
   const rand = einzug(d) + RECHTS;
   const natuerlich = Math.max(...roh.map((z) => textBreite(z.text, z.art))) + rand;
   const w = Math.min(GERAET_MAX, Math.max(GERAET_BREITE, Math.ceil(natuerlich / 10) * 10));
@@ -95,17 +99,17 @@ export function geraetLayout(d) {
   return { w, h: y + RAND, zeilen, trenner, einzug: einzug(d) };
 }
 
-export function geraetRechteck(d) {
-  const { w, h } = geraetLayout(d);
+export function geraetRechteck(d, mitBemerkung = false) {
+  const { w, h } = geraetLayout(d, mitBemerkung);
   return { x: d.x, y: d.y, w, h };
 }
 
 // Streifen eines Anschlusses im Kasten (seine Zeilen über die ganze Breite) – Pfeile setzen dort
 // an. Ein Anschluss oder Anschluss ohne Zeilen: der ganze Kasten.
-export function anschlussRechteck(d, id) {
-  const ganz = geraetRechteck(d);
+export function anschlussRechteck(d, id, mitBemerkung = false) {
+  const ganz = geraetRechteck(d, mitBemerkung);
   if (!hatMehrere(d)) return ganz;
-  const zeilen = geraetLayout(d).zeilen.filter((z) => z.anschluss === id);
+  const zeilen = geraetLayout(d, mitBemerkung).zeilen.filter((z) => z.anschluss === id);
   if (!zeilen.length) return ganz;
   return { x: ganz.x, y: ganz.y + zeilen[0].y, w: ganz.w, h: zeilen.at(-1).y + ZEILE - zeilen[0].y };
 }
@@ -119,10 +123,10 @@ export function anschlussRechteck(d, id) {
 const ANDOCK_ABSTAND = 8;
 // gleich(g): Schlüssel für „identische“ Pfeile (z. B. Ports + Verwendung). Pfeile mit gleichem
 // Schlüssel am selben Anschluss teilen sich einen Andockplatz und laufen dort zusammen.
-export function andockPunkte(gruppen, geraete, gleich = (g) => g.label, { alle = true } = {}) {
+export function andockPunkte(gruppen, geraete, gleich = (g) => g.label, { alle = true, mitBemerkung = false } = {}) {
   const ergebnis = gruppen.map(() => ({ von: null, nach: null }));
   const stellen = new Map();
-  const mitte = (d) => { const r = geraetRechteck(d); return r.y + r.h / 2; };
+  const mitte = (d) => { const r = geraetRechteck(d, mitBemerkung); return r.y + r.h / 2; };
   gruppen.forEach((g, n) => {
     for (const [ende, id, anschluss, andere] of [['von', g.von, g.vonAnschluss, g.nach], ['nach', g.nach, g.nachAnschluss, g.von]]) {
       const d = geraete.get(id);
@@ -139,7 +143,7 @@ export function andockPunkte(gruppen, geraete, gleich = (g) => g.label, { alle =
     }
   });
   for (const { d, a, ende, plaetze } of stellen.values()) {
-    const s = anschlussRechteck(d, a);
+    const s = anschlussRechteck(d, a, mitBemerkung);
     const liste = [...plaetze.values()].map((p) => ({ ...p, gegen: p.gegen.reduce((x, y) => x + y, 0) / p.gegen.length }));
     const schritt = liste.length > 1 ? Math.min(ANDOCK_ABSTAND, (s.h - 6) / (liste.length - 1)) : 0;
     liste.sort((p, q) => p.gegen - q.gegen || p.n - q.n);

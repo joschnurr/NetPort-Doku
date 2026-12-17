@@ -10,7 +10,7 @@ import { geraetRechteck, geraetLayout, gruppiereVerbindungen, geradePunkte, ansc
 import { gruppenRahmen, belegteRechtecke, anordnungsWahl } from '../core/anordnung.js';
 import { umgehePunkte, faechereAuf, einfachePunkte } from '../core/linienfuehrung.js';
 import { platziereBeschriftungen } from '../core/beschriftung.js';
-import { darstellungsWerte } from '../core/darstellung.js';
+import { darstellungsWerte, zeigtBemerkung } from '../core/darstellung.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { dienstName } from '../core/pool.js';
 import { anschluesseVon, sicht, hatMehrere } from '../core/anschluesse.js';
@@ -71,12 +71,13 @@ export function mountCanvas(el, store) {
     // Strichstärken als CSS-Variablen am SVG – der Klon für PNG/Druck nimmt sie mit. Die Größe
     // der Pfeilspitzen zählt in Einheiten der Linienstärke (markerUnits strokeWidth).
     const dw = darstellungsWerte(project);
+    const mitBemerkung = zeigtBemerkung(project);
     svg.style.setProperty('--rahmen-breite', String(dw.rahmen));
     svg.style.setProperty('--linien-breite', String(dw.linie));
     const spitzeGroesse = String(Math.round((dw.spitze / dw.linie) * 100) / 100);
     for (const a of ['markerWidth', 'markerHeight']) svg.querySelector('#pfeil').setAttribute(a, spitzeGroesse);
     const devices = project.devices.map(mitZug);
-    const rechtecke = new Map(devices.map((d) => [d.id, geraetRechteck(d)]));
+    const rechtecke = new Map(devices.map((d) => [d.id, geraetRechteck(d, mitBemerkung)]));
     const gruppen = gruppiereVerbindungen(project);
     const paare = new Set(gruppen.map((g) => `${g.von}\u0000${g.nach}`));
     const verbindung = new Map(project.connections.map((c) => [c.id, c]));
@@ -85,7 +86,7 @@ export function mountCanvas(el, store) {
     const spitzen = new Set();
     const wahl = anordnungsWahl(project);
     const eckig = wahl.linien === 'eckig';
-    const lage = project.devices.map((d) => { const q = geraetRechteck(d); return `${q.x},${q.y},${q.w},${q.h}`; }).join(';');
+    const lage = project.devices.map((d) => { const q = geraetRechteck(d, mitBemerkung); return `${q.x},${q.y},${q.w},${q.h}`; }).join(';');
     if (eckig && !verschoben && wege.lage !== lage) wege = { lage, karte: new Map() };
     const hindernisse = eckig ? [...rechtecke.values()] : [];
     const linie = (a, b, versatz, g) => {
@@ -105,7 +106,7 @@ export function mountCanvas(el, store) {
     // Identische Pfeile (gleiche Ports und Verwendung) teilen sich den Andockplatz und laufen
     // als ein Strang hinein.
     const gleich = (g) => `${g.label}\u0000${[...new Set(g.ids.map((id) => verbindung.get(id)?.zweck ?? ''))].sort().join('\u0000')}`;
-    const andock = andockPunkte(sichtbar, geraetVon, gleich, { alle: wahl.seitlich });
+    const andock = andockPunkte(sichtbar, geraetVon, gleich, { alle: wahl.seitlich, mitBemerkung });
     const platz = (p) => (p ? `@${p.x},${p.y}` : '');
     const buendel = sichtbar.map((g, n) => (andock[n].von || andock[n].nach ? `${gleich(g)}${andock[n].nach ? `>${platz(andock[n].nach)}` : `<${platz(andock[n].von)}`}` : undefined));
     const ende = (id, punkt) => (punkt ? { ...rechtecke.get(id), andock: punkt } : rechtecke.get(id));
@@ -160,7 +161,7 @@ export function mountCanvas(el, store) {
       const aus = auswahl?.art === 'device' && auswahl.id === d.id;
       // Mit Symbol links oben rücken die Textzeilen ein.
       const symbol = symbolSvg(d.symbol, r.x + 8, r.y + 8, SYMBOL_GROESSE);
-      const layout = geraetLayout(d);
+      const layout = geraetLayout(d, mitBemerkung);
       const tx = r.x + (symbol ? layout.einzug : 10);
       // Ports in der Farbe der Verwendung ihrer Verbindung – wie am Pfeil.
       const farben = portFarben(project, d);
@@ -168,11 +169,11 @@ export function mountCanvas(el, store) {
         const f = st.port && farben.get(`${z.anschluss}|${z.ports}|${st.port}`);
         return f ? `<tspan class="port-farbig" fill="${f}">${esc(st.text)}</tspan>` : esc(st.text);
       }).join('') : esc(z.text));
-      const zeilen = layout.zeilen.map((z) => `<text class="${z.art}" x="${tx}" y="${r.y + z.y + 12}">${z.voll ? `<title>${esc(z.voll)}</title>` : ''}${text(z)}</text>`).join('');
+      const zeilen = layout.zeilen.map((z) => `<text class="${z.art}${z.voll ? ' gekuerzt' : ''}" x="${tx}" y="${r.y + z.y + 12}">${z.voll ? `<title>${esc(z.voll)}</title>` : ''}${text(z)}</text>`).join('');
       const trenner = layout.trenner.map((y) => `<line class="trenner" x1="${r.x}" x2="${r.x + r.w}" y1="${r.y + y}" y2="${r.y + y}"/>`).join('');
       // Ziehkreise rechts: je Anschluss einer (Verbindung von genau diesem Anschluss), sonst einer mittig.
       const kreise = hatMehrere(d)
-        ? anschluesseVon(d).map((a) => { const s = anschlussRechteck(d, a.id); return `<circle data-anschluss="${esc(a.id)}" cx="${r.x + r.w}" cy="${s.y + s.h / 2}" r="5"><title>${esc(T.verbindungVon(a.name))}</title></circle>`; }).join('')
+        ? anschluesseVon(d).map((a) => { const s = anschlussRechteck(d, a.id, mitBemerkung); return `<circle data-anschluss="${esc(a.id)}" cx="${r.x + r.w}" cy="${s.y + s.h / 2}" r="5"><title>${esc(T.verbindungVon(a.name))}</title></circle>`; }).join('')
         : `<circle data-anschluss="" cx="${r.x + r.w}" cy="${r.y + r.h / 2}" r="6"><title>${T.verbindungZiehen}</title></circle>`;
       return `<g class="geraet${aus ? ' ausgewaehlt' : ''}" data-device="${esc(d.id)}">
         <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="5"/>${trenner}${symbol}${zeilen}${kreise}</g>`;
@@ -231,13 +232,13 @@ export function mountCanvas(el, store) {
 
   // Anschluss-Streifen eines Geräts unter dem Punkt (bei einem Anschluss: undefined → Vorschlag).
   const anschlussUnter = (d, punkt) => (anschluesseVon(d).length < 2 ? undefined : anschluesseVon(d).find((a) => {
-    const r = anschlussRechteck(d, a.id);
+    const r = anschlussRechteck(d, a.id, zeigtBemerkung(store.get().project));
     return punkt.y >= r.y - TRENN / 2 && punkt.y <= r.y + r.h + TRENN / 2;
   })?.id);
 
   const treffer = (punkt, ausser) => store.get().project.devices.find((d) => {
     if (d.id === ausser) return false;
-    const r = geraetRechteck(d);
+    const r = geraetRechteck(d, zeigtBemerkung(store.get().project));
     return punkt.x >= r.x && punkt.x <= r.x + r.w && punkt.y >= r.y && punkt.y <= r.y + r.h;
   });
 

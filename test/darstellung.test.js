@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STUFEN, leseDarstellung, darstellungsWahl, setzeDarstellung, darstellungsWerte } from '../src/core/darstellung.js';
+import { STUFEN, leseDarstellung, darstellungsWahl, setzeDarstellung, darstellungsWerte, zeigtBemerkung } from '../src/core/darstellung.js';
 import { createProject } from '../src/core/model.js';
 import { parseProject, serializeProject } from '../src/core/io.js';
 
@@ -42,4 +42,14 @@ test('Anlage-Datei: Darstellung reist mit, alte Dateien sind normal', () => {
   assert.deepEqual(darstellungsWahl(zurueck), { rahmen: 'kraeftig', linie: 'duenn' });
   const alt = parseProject(JSON.stringify({ ...createProject({ name: 'B' }), darstellung: 42 })).project;
   assert.deepEqual(darstellungsWahl(alt), { rahmen: 'normal', linie: 'normal' });
+});
+
+test('Bemerkung anzeigen: aus als Vorgabe, reist mit der Datei, abgeschaltet fehlt das Feld', () => {
+  const p = createProject({ name: 'A' });
+  assert.equal(zeigtBemerkung(p), false);
+  assert.equal(setzeDarstellung(p, { bemerkung: false }), p);
+  const an = setzeDarstellung(p, { bemerkung: true });
+  assert.equal(zeigtBemerkung(parseProject(serializeProject(an)).project), true);
+  assert.equal(zeigtBemerkung(setzeDarstellung(an, { linie: 'duenn' })), true);
+  assert.deepEqual(setzeDarstellung(an, { bemerkung: false }).darstellung, { rahmen: 'normal', linie: 'normal' });
 });

@@ -24,19 +24,56 @@ export function herunterladen(name, blob) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-function waehleDatei(accept, beiText) {
+// Datei wählen: mit bekannter Projektdatei öffnet der Dialog in deren Ordner, sonst die normale
+// Dateiauswahl des Browsers. typen: wie bei der File System Access API.
+async function waehleDatei(accept, typen, beiDatei) {
+  if (dateiHandle && typeof window.showOpenFilePicker === 'function') {
+    try {
+      const [handle] = await window.showOpenFilePicker({ types: typen, multiple: false, startIn: dateiHandle });
+      beiDatei(await handle.getFile());
+    } catch (e) {
+      if (!abgebrochen(e)) zeigeFehler(T.dateiNichtLesbar);
+    }
+    return;
+  }
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = accept;
-  input.addEventListener('change', () => {
-    const datei = input.files?.[0];
-    if (!datei) return;
-    const leser = new FileReader();
-    leser.onload = () => beiText(String(leser.result), datei);
-    leser.onerror = () => zeigeFehler(T.dateiNichtLesbar);
-    leser.readAsText(datei);
-  });
+  input.addEventListener('change', () => { if (input.files?.[0]) beiDatei(input.files[0]); });
   input.click();
+}
+
+const waehleText = (accept, typen, beiText) => waehleDatei(accept, typen, async (datei) => {
+  let inhalt;
+  try { inhalt = await alsText(datei); } catch { return void zeigeFehler(T.dateiNichtLesbar); }
+  beiText(inhalt, datei);
+});
+
+// Export ablegen: mit bekannter Projektdatei über „Speichern unter“ in deren Ordner, sonst als
+// Download. Ergebnis false = abgebrochen oder fehlgeschlagen.
+async function legeAb(name, blob, typen) {
+  if (!dateiHandle || typeof window.showSaveFilePicker !== 'function') {
+    herunterladen(name, blob);
+    return true;
+  }
+  let ziel;
+  try {
+    ziel = await window.showSaveFilePicker({ suggestedName: name, types: typen, startIn: dateiHandle });
+  } catch (e) {
+    if (abgebrochen(e)) return false;
+    herunterladen(name, blob); // Dialog nicht erlaubt: lieber als Download als gar nicht
+    return true;
+  }
+  try {
+    const schreiber = await ziel.createWritable();
+    await schreiber.write(blob);
+    await schreiber.close();
+  } catch (e) {
+    zeigeFehler(T.exportFehler(ziel.name, e?.message ?? ''));
+    return false;
+  }
+  zeigeHinweis(T.gespeichertIn(ziel.name));
+  return true;
 }
 
 const alsText = (datei) => new Promise((ok, fehler) => {
@@ -62,6 +99,14 @@ const setzeDatei = (handle, name) => {
 };
 export const aktuelleDatei = () => dateiName;
 const JSON_TYPEN = [{ description: 'NetPort-Doku-Anlage', accept: { 'application/json': ['.json'] } }];
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const CSV_TYPEN = [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }];
+const XLSX_TYPEN = [{ description: 'Excel-Mappe', accept: { [XLSX_MIME]: ['.xlsx'] } }];
+const PNG_TYPEN = [{ description: 'PNG', accept: { 'image/png': ['.png'] } }];
+const BIBLIOTHEK_TYPEN = [{ description: 'NetPort-Doku-Bibliothek', accept: { 'application/json': ['.json'] } }];
+const IMPORT_TYPEN = [{ description: 'Excel oder CSV', accept: { [XLSX_MIME]: ['.xlsx', '.xlsm'], 'text/csv': ['.csv', '.txt'] } }];
+// Startordner der Dialoge = Ordner der Projektdatei, sobald sie bekannt ist.
+const imProjektordner = () => (dateiHandle ? { startIn: dateiHandle } : {});
 const abgebrochen = (e) => e?.name === 'AbortError';
 
 function alsDownload(store, name) {
@@ -113,7 +158,7 @@ export async function speichereUnter(store) {
     return;
   }
   try {
-    await schreibeIn(store, await window.showSaveFilePicker({ suggestedName: vorschlag, types: JSON_TYPEN }));
+    await schreibeIn(store, await window.showSaveFilePicker({ suggestedName: vorschlag, types: JSON_TYPEN, ...imProjektordner() }));
   } catch (e) {
     if (!abgebrochen(e)) zeigeFehler(T.speichernFehler(e?.message ?? ''));
   }
@@ -136,11 +181,11 @@ function uebernehme(store, text, handle, name) {
 export async function oeffne(store) {
   if (!verwerfenOk(store)) return;
   if (typeof window.showOpenFilePicker !== 'function') {
-    waehleDatei('.json,application/json', (text, datei) => uebernehme(store, text, null, datei.name));
+    waehleText('.json,application/json', JSON_TYPEN, (text, datei) => uebernehme(store, text, null, datei.name));
     return;
   }
   try {
-    const [handle] = await window.showOpenFilePicker({ types: JSON_TYPEN, multiple: false });
+    const [handle] = await window.showOpenFilePicker({ types: JSON_TYPEN, multiple: false, ...imProjektordner() });
     const datei = await handle.getFile();
     uebernehme(store, await alsText(datei), handle, handle.name);
   } catch (e) {
@@ -150,7 +195,7 @@ export async function oeffne(store) {
 
 // Bibliothek = Gerätetypen + eigene Bilder in einer Datei (seit 0.7, vorher „Pool“). Zum
 // Weitergeben an Kollegen und für den anderen Rechner; Hinzuladen führt zusammen.
-const leseBibliothek = (beiPool) => waehleDatei('.json,application/json', (text) => {
+const leseBibliothek = (beiPool) => waehleText('.json,application/json', BIBLIOTHEK_TYPEN, (text) => {
   let pool;
   try {
     pool = parsePool(text);
@@ -161,7 +206,7 @@ const leseBibliothek = (beiPool) => waehleDatei('.json,application/json', (text)
 });
 
 export function bibliothekSpeichern(store) {
-  herunterladen('Bibliothek.netport-bibliothek.json', new Blob([serializePool(store.get().pool)], { type: 'application/json' }));
+  return legeAb('Bibliothek.netport-bibliothek.json', new Blob([serializePool(store.get().pool)], { type: 'application/json' }), BIBLIOTHEK_TYPEN);
 }
 
 export function bibliothekHinzuladen(store) {
@@ -191,26 +236,25 @@ const meldeZuLangeIps = (project) => {
   if (liste.length) zeigeFehler(T.ipGekuerzt(liste));
 };
 
-export function exportGeraeteCsv(store) {
+export async function exportGeraeteCsv(store) {
   const { project } = store.get();
-  herunterladen(`${anlagenName(project)}-Geraeteliste.csv`, new Blob([toCsv(GERAETE_SPALTEN, geraeteZeilen(project))], { type: 'text/csv;charset=utf-8' }));
-  meldeZuLangeIps(project);
+  if (await legeAb(`${anlagenName(project)}-Geraeteliste.csv`, csvBlob(GERAETE_SPALTEN, geraeteZeilen(project)), CSV_TYPEN)) meldeZuLangeIps(project);
 }
 
-const xlsxBlob = (blaetter) => new Blob([schreibeXlsx(blaetter)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+const csvBlob = (spalten, zeilen) => new Blob([toCsv(spalten, zeilen)], { type: 'text/csv;charset=utf-8' });
+const xlsxBlob = (blaetter) => new Blob([schreibeXlsx(blaetter)], { type: XLSX_MIME });
 
 // Beide Listen als eine Excel-Arbeitsmappe (zwei Blätter) – der Import liest sie genauso wieder.
-export function exportXlsx(store) {
+export async function exportXlsx(store) {
   const { project } = store.get();
-  herunterladen(`${anlagenName(project)}.xlsx`, xlsxBlob(mappe(project)));
-  meldeZuLangeIps(project);
+  if (await legeAb(`${anlagenName(project)}.xlsx`, xlsxBlob(mappe(project)), XLSX_TYPEN)) meldeZuLangeIps(project);
 }
 
-export const vorlageXlsx = () => herunterladen('Vorlage-NetPort-Doku.xlsx', xlsxBlob(mappeVorlage()));
+export const vorlageXlsx = () => legeAb('Vorlage-NetPort-Doku.xlsx', xlsxBlob(mappeVorlage()), XLSX_TYPEN);
 
 export function vorlageCsv(art) {
   const [name, spalten] = art === 'geraete' ? ['Vorlage-Geraeteliste.csv', GERAETE_SPALTEN] : ['Vorlage-Regel-Freigaben.csv', SPALTEN.slice(1)];
-  herunterladen(name, new Blob([toCsv(spalten, [])], { type: 'text/csv;charset=utf-8' }));
+  return legeAb(name, csvBlob(spalten, []), CSV_TYPEN);
 }
 
 // Text einer CSV: UTF-8 (auch „CSV UTF-8“ aus Excel); ist das ungültig, Windows-1252 – so
@@ -235,12 +279,7 @@ async function leseImport(bytes, project, pool) {
 }
 
 export function importiere(store) {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = '.xlsx,.xlsm,.csv,.txt,text/csv';
-  input.addEventListener('change', () => {
-    const datei = input.files?.[0];
-    if (!datei) return;
+  waehleDatei('.xlsx,.xlsm,.csv,.txt,text/csv', IMPORT_TYPEN, (datei) => {
     const leser = new FileReader();
     leser.onload = async () => {
       const { project, pool } = store.get();
@@ -253,16 +292,14 @@ export function importiere(store) {
     leser.onerror = () => zeigeFehler(T.dateiNichtLesbar);
     leser.readAsArrayBuffer(datei);
   });
-  input.click();
 }
 
-export function exportCsv(store) {
+export async function exportCsv(store) {
   const { project } = store.get();
-  herunterladen(`${anlagenName(project)}-Regel-Freigaben.csv`, new Blob([toCsv(SPALTEN, freigabeZeilen(project))], { type: 'text/csv;charset=utf-8' }));
-  meldeZuLangeIps(project);
+  if (await legeAb(`${anlagenName(project)}-Regel-Freigaben.csv`, csvBlob(SPALTEN, freigabeZeilen(project)), CSV_TYPEN)) meldeZuLangeIps(project);
 }
 
-// SVG als Bild laden, auf ein Canvas mit doppelter Auflösung malen, als PNG herunterladen.
+// SVG als Bild laden, auf ein Canvas mit doppelter Auflösung malen, als PNG ablegen.
 export function exportPng(store, svg) {
   const { project } = store.get();
   const { text, breite, hoehe } = bildSvg(project, svg);
@@ -275,7 +312,7 @@ export function exportPng(store, svg) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(bild, 0, 0, c.width, c.height);
-    c.toBlob((blob) => (blob ? herunterladen(`${anlagenName(project)}.png`, blob) : zeigeFehler(T.pngFehler)), 'image/png');
+    c.toBlob((blob) => (blob ? legeAb(`${anlagenName(project)}.png`, blob, PNG_TYPEN) : zeigeFehler(T.pngFehler)), 'image/png');
   };
   bild.onerror = () => zeigeFehler(T.pngFehler);
   bild.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;

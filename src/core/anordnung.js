@@ -9,6 +9,7 @@
 import dagre from '@dagrejs/dagre';
 import { geraetRechteck, gruppiereVerbindungen, GERAET_BREITE } from './geometry.js';
 import { zweckListe, zweckFarbe } from './zwecke.js';
+import { zeigtBemerkung } from './darstellung.js';
 
 export const ANORDNUNGEN = [
   ['fluss-lr', 'Datenfluss links → rechts'],
@@ -37,8 +38,10 @@ export const RAHMEN_TITEL = 20;
 const luecke = (wahl) => Math.max(wahl.gruppenAbstand, wahl.rahmen ? 2 * wahl.rahmenRand + RAHMEN_TITEL + 20 : 0);
 const abstand = (v, k) => (Number.isInteger(v) && v >= ABSTAENDE[k].min && v <= ABSTAENDE[k].max ? v : ABSTAENDE[k].standard);
 const raster = (v) => Math.round(v / RASTER) * RASTER;
+// Box eines Geräts, wie sie auf dem Blatt steht (mit Bemerkung, wenn die Anlage sie zeigt).
+const box = (project) => (d) => geraetRechteck(d, zeigtBemerkung(project));
 // Breiteste Box (Boxen wachsen mit langem Text) – Raster, Spalten und Kreis rechnen damit.
-const breiteste = (project) => Math.max(GERAET_BREITE, ...project.devices.map((d) => geraetRechteck(d).w));
+const breiteste = (project) => Math.max(GERAET_BREITE, ...project.devices.map((d) => box(project)(d).w));
 const vergleich = (a, b) => String(a).localeCompare(String(b), 'de', { sensitivity: 'base', numeric: true });
 const nachTypUndName = (a, b) => vergleich(a.typ, b.typ) || vergleich(a.name, b.name);
 const textListe = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string').map((x) => x.trim()))] : []);
@@ -104,7 +107,7 @@ function flussRoh(project, rankdir) {
   g.setGraph({ rankdir, nodesep: rankdir === 'LR' ? 30 : 50, ranksep: rankdir === 'LR' ? 90 : 70, edgesep: 20, marginx: RAND, marginy: RAND });
   g.setDefaultEdgeLabel(() => ({}));
   for (const d of [...project.devices].sort(nachTypUndName)) {
-    const r = geraetRechteck(d);
+    const r = box(project)(d);
     g.setNode(d.id, { width: r.w, height: r.h });
   }
   for (const k of gruppiereVerbindungen(project)) {
@@ -161,7 +164,7 @@ function spalten(project, gr, wahl) {
     let y = RAND;
     for (const d of project.devices.filter((x) => g.gruppeVon.get(x.id) === gruppe).sort(nachTypUndName)) {
       pos[d.id] = { x: RAND + i * (breiteste(project) + luecke(wahl) + 40), y };
-      y += geraetRechteck(d).h + 40;
+      y += box(project)(d).h + 40;
     }
   });
   return pos;
@@ -177,7 +180,7 @@ function rasterAnordnung(project, gr, wahl) {
     for (let i = 0; i < devices.length; i += spaltenZahl) {
       const zeile = devices.slice(i, i + spaltenZahl);
       zeile.forEach((d, j) => { pos[d.id] = { x: RAND + j * (breiteste(project) + 80), y }; });
-      y += Math.max(...zeile.map((d) => geraetRechteck(d).h)) + 70;
+      y += Math.max(...zeile.map((d) => box(project)(d).h)) + 70;
     }
     y += luecke(wahl) - 50;
   }
@@ -197,7 +200,7 @@ function kreis(project, gr) {
   const pos = {};
   devices.forEach((d, i) => {
     const w = (2 * Math.PI * i) / n - Math.PI / 2;
-    const r = geraetRechteck(d);
+    const r = box(project)(d);
     pos[d.id] = { x: radius * 1.3 * Math.cos(w) - r.w / 2, y: radius * Math.sin(w) - r.h / 2 };
   });
   return pos;
@@ -251,7 +254,7 @@ export function gruppenRahmen(project) {
   if (!wahl.rahmen || wahl.gruppe === 'keine' || !project.devices.length) return [];
   const gr = gruppen(project, wahl.gruppe, wahl);
   return gr.gruppen.filter(Boolean).map((gruppe) => {
-    const r = project.devices.filter((d) => gr.gruppeVon.get(d.id) === gruppe).map(geraetRechteck);
+    const r = project.devices.filter((d) => gr.gruppeVon.get(d.id) === gruppe).map(box(project));
     const x = Math.min(...r.map((q) => q.x)) - wahl.rahmenRand;
     const y = Math.min(...r.map((q) => q.y)) - wahl.rahmenRand - RAHMEN_TITEL;
     return {
@@ -264,7 +267,7 @@ export function gruppenRahmen(project) {
 }
 
 // Alles, was auf dem Blatt Platz braucht (Geräte und Rahmen) – für „einpassen“ und das Bild.
-export const belegteRechtecke = (project) => [...project.devices.map(geraetRechteck), ...gruppenRahmen(project)];
+export const belegteRechtecke = (project) => [...project.devices.map(box(project)), ...gruppenRahmen(project)];
 
 // Rahmen ein-/ausschalten, ohne neu anzuordnen.
 export function setzeGruppenRahmen(project, an) {

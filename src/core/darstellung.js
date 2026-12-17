@@ -1,6 +1,7 @@
 // Darstellung: Strichstärken von Geräterahmen und Verbindungslinien je Anlage, in drei Stufen.
 // Gespeichert als project.darstellung = { rahmen, linie } (Stufennamen); fehlt es, gilt „normal“
-// – das sind die Werte von vor 0.7. Rein und ohne DOM.
+// – das sind die Werte von vor 0.7. Dazu bemerkung: true, wenn die Geräteboxen ihre Bemerkung
+// zeigen (sonst fehlt das Feld). Rein und ohne DOM.
 
 export const STUFEN = Object.freeze({
   rahmen: Object.freeze({ duenn: 0.8, normal: 1.2, kraeftig: 2.2 }),
@@ -11,8 +12,10 @@ const stufe = (art, wert) => (Object.hasOwn(STUFEN[art], wert) ? wert : 'normal'
 
 export function leseDarstellung(daten) {
   if (!daten || typeof daten !== 'object' || Array.isArray(daten)) return undefined;
-  return { rahmen: stufe('rahmen', daten.rahmen), linie: stufe('linie', daten.linie) };
+  return { rahmen: stufe('rahmen', daten.rahmen), linie: stufe('linie', daten.linie), ...(daten.bemerkung === true ? { bemerkung: true } : {}) };
 }
+
+export const zeigtBemerkung = (project) => project?.darstellung?.bemerkung === true;
 
 export function darstellungsWahl(project) {
   return leseDarstellung(project?.darstellung) ?? { rahmen: 'normal', linie: 'normal' };
@@ -21,7 +24,7 @@ export function darstellungsWahl(project) {
 export function setzeDarstellung(project, aenderung) {
   const alt = darstellungsWahl(project);
   const neu = leseDarstellung({ ...alt, ...aenderung });
-  if (neu.rahmen === alt.rahmen && neu.linie === alt.linie) return project;
+  if (neu.rahmen === alt.rahmen && neu.linie === alt.linie && neu.bemerkung === alt.bemerkung) return project;
   return { ...project, darstellung: neu };
 }
 
