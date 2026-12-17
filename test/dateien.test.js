@@ -637,3 +637,66 @@ test('Excel-Mappe: exportieren und in eine leere Anlage importieren; Vorlage; .x
   await waehleBytes(z, a.log, Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), 'alt.xls');
   assert.match(z.$('#meldung').textContent, /Altes Excel-Format/);
 });
+
+test('Darstellung: Häkchen zeigt die Bemerkung auf Blatt und im Druckbild, Strg+Z nimmt sie zurück', async () => {
+  const { s } = await beispiel();
+  s.setze(s.$('#tab-geraete input[name="bemerkung"]'), 'Tausch geplant');
+  const zeilen = (wurzel) => s.$$(`${wurzel} .geraet text.bemerkung`).map((t) => t.textContent);
+  assert.deepEqual(zeilen('#blatt'), []);
+  menue(s, 'anordnen', 'darstellung');
+  s.$('.dialog [name="bemerkung"]').checked = true;
+  s.klick(s.$('.dialog [data-aktion="ok"]'));
+  assert.deepEqual(zeilen('#blatt'), ['Tausch geplant']);
+  menue(s, 'export', 'uebersicht');
+  assert.deepEqual(zeilen('#druck'), ['Tausch geplant']);
+  s.taste('z', { ctrlKey: true });
+  assert.deepEqual(zeilen('#blatt'), []);
+});
+
+test('Export und Import: Dialog im Ordner der Projektdatei, sobald sie bekannt ist; sonst Download', async () => {
+  const { s, log } = await beispiel();
+  const fs = dateisystem(s.w);
+  menue(s, 'export', 'csv');
+  await warte(20);
+  assert.equal(log.downloads.length, 1, 'unbekannt: Download');
+  assert.equal(fs.log.speichernDialoge.length, 0);
+  menue(s, 'import', 'datei');
+  assert.equal(log.eingaben.length, 1, 'unbekannt: normale Dateiauswahl');
+
+  s.klick(s.$('.kopf [data-aktion="speichernUnter"]'));
+  await warte(20);
+  const geschrieben = [];
+  let fehler = null;
+  s.w.showSaveFilePicker = async (o) => {
+    if (fehler?.name === 'AbortError') throw fehler;
+    fs.log.speichernDialoge.push(o);
+    return { name: o.suggestedName, async createWritable() { if (fehler) throw fehler; return { async write(b) { geschrieben.push(b); }, async close() {} }; } };
+  };
+  for (const [k, e] of [['export', 'csv'], ['export', 'geraete-csv'], ['export', 'xlsx'], ['import', 'vorlage-xlsx'], ['import', 'vorlage-geraete'], ['bibliothek', 'speichern']]) {
+    menue(s, k, e);
+    await warte(20);
+  }
+  const dialoge = fs.log.speichernDialoge.slice(1);
+  assert.equal(dialoge.length, 6);
+  assert.ok(dialoge.every((o) => o.startIn?.name === 'gewaehlt.netport.json'));
+  assert.equal(geschrieben.length, 6);
+  assert.match(await lies(s.w, geschrieben[0]), /Wartung; Fern/);
+  assert.equal(log.downloads.length, 1, 'kein weiterer Download');
+
+  fehler = Object.assign(new Error('x'), { name: 'AbortError' });
+  menue(s, 'export', 'csv');
+  await warte(20);
+  assert.equal(log.downloads.length, 1, 'Abbrechen legt nichts ab');
+  fehler = new Error('gesperrt');
+  menue(s, 'export', 'xlsx');
+  await warte(20);
+  assert.match(s.$('#meldung').textContent, /Excel.*geöffnet.*gesperrt/);
+
+  let opts;
+  s.w.showOpenFilePicker = async (o) => { opts = o; return [{ getFile: async () => new s.w.File(['Name;Typ\nNeu1;SPS\n'], 'l.csv') }]; };
+  menue(s, 'import', 'datei');
+  await warte(150);
+  assert.equal(opts.startIn.name, 'gewaehlt.netport.json');
+  assert.equal(log.eingaben.length, 1);
+  assert.ok(s.$$('li[data-device] .name').some((n) => n.textContent === 'Neu1'));
+});

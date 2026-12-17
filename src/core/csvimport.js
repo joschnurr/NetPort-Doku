@@ -13,6 +13,7 @@ import { anschluesseFuerTyp, symbolFuerTyp, PORT_NAMEN } from './pool.js';
 import { rateSymbol } from './symbole.js';
 import { praefixAusEingabe, normalisiereGateway, IP_MAX } from './netz.js';
 import { geraetRechteck, GERAET_BREITE } from './geometry.js';
+import { zeigtBemerkung } from './darstellung.js';
 import { anschluesseVon, neuerAnschluss, ALT_FELDER } from './anschluesse.js';
 
 // ---- CSV lesen -------------------------------------------------------------------------
@@ -318,14 +319,15 @@ function importiereZeilen(project, zeilen, pool) {
 // Neue Geräte in einem Raster unter den vorhandenen aufreihen (danach hilft „Anordnen“).
 function reiheNeueAuf(p, vorher, neueIds) {
   if (!neueIds.length) return p;
-  const alte = vorher.devices.map(geraetRechteck);
+  const box = (d) => geraetRechteck(d, zeigtBemerkung(p));
+  const alte = vorher.devices.map(box);
   const y0 = alte.length ? Math.max(...alte.map((r) => r.y + r.h)) + 80 : 40;
   const spalten = Math.max(1, Math.ceil(Math.sqrt(neueIds.length * 1.5)));
   const pos = new Map();
   let y = y0;
   for (let i = 0; i < neueIds.length; i += spalten) {
     const ids = neueIds.slice(i, i + spalten);
-    const hoehe = Math.max(...ids.map((id) => geraetRechteck(p.devices.find((d) => d.id === id)).h));
+    const hoehe = Math.max(...ids.map((id) => box(p.devices.find((d) => d.id === id)).h));
     ids.forEach((id, j) => pos.set(id, { x: 40 + j * (GERAET_BREITE + 120), y }));
     y += hoehe + 70;
   }

@@ -15,6 +15,7 @@ text { font-family: "Segoe UI", system-ui, sans-serif; }
 .geraet text { font-size: 12px; fill: #57606a; }
 .geraet text.name { font-size: 13px; font-weight: 600; fill: #1d2125; }
 .geraet text.anschluss { font-size: 12px; font-weight: 600; fill: #1d2125; }
+.geraet text.bemerkung { font-style: italic; }
 .geraet line.trenner { stroke: #57606a; stroke-width: 0.8; stroke-dasharray: 3 2; }
 .geraet text tspan.port-farbig { font-weight: 600; }
 .geraet .symbol { stroke: #57606a; }

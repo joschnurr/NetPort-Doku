@@ -266,3 +266,15 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 3. Import → Vorlage Excel-Mappe ausfüllen und importieren.
 4. Datei im alten .xls-Format oder mit Kennwort → verständliche Meldung, nichts geändert.
 5. Zeile mit überlanger IP oder „…“ am Ende → nicht übernommen, Bericht nennt Blatt und Zeile.
+
+## Bemerkung in der Gerätebox
+
+1. Anordnen → Darstellung → „Bemerkung der Geräte anzeigen“ → Bemerkung steht kursiv unter dem Typ; Strg+Z nimmt sie wieder weg. PNG und Druck zeigen sie ebenso.
+2. Lange Bemerkung → nach drei Zeilen „…“, Tooltip mit vollem Text; das Gerät lässt sich auch an dieser Zeile ziehen.
+3. Speichern und wieder öffnen → Wahl bleibt.
+
+## Dateidialoge im Projektordner (Chrome/Edge, lokal oder https)
+
+1. Anlage über „Öffnen“ laden → Export (Excel, CSV, PNG), Vorlage, Bibliothek: Speichern-Dialog startet im Ordner der Anlage; Import ebenso.
+2. Dialog abbrechen → nichts geschrieben, keine Meldung. Zieldatei in Excel geöffnet → verständliche Meldung.
+3. Nach „Neu“ oder in Firefox → Export landet im Download-Ordner.
