@@ -332,3 +332,10 @@ test('Bemerkung: nur auf Wunsch, unter dem Typ, an Leerzeichen umbrochen und nac
   assert.ok(lang[2].text.endsWith('…') && lang[0].voll === text);
   assert.ok(text.startsWith(`${lang[0].text} `), 'kein Trennen mitten im Wort');
 });
+
+test('geradePunkte: Stummel am Andockpunkt einstellbar (Knickabstand)', () => {
+  const a = { x: 0, y: 0, w: 100, h: 60, andock: { x: 100, y: 30, richtung: 0 } };
+  const b = { x: 400, y: 200, w: 100, h: 60 };
+  assert.deepEqual(geradePunkte(a, b).punkte[1], [114, 30], 'Standard 14');
+  assert.deepEqual(geradePunkte(a, b, 0, 30).punkte[1], [130, 30]);
+});

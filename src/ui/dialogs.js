@@ -7,7 +7,7 @@ import { anschluesseVon, hatMehrere, schlageAnschluesseVor } from '../core/ansch
 import { ipMitPraefix, IP_MAX } from '../core/netz.js';
 import { symbolIcon } from '../core/symbole.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
-import { anordnungsWahl, gruppen, waehleAnordnung, ABSTAENDE } from '../core/anordnung.js';
+import { anordnungsWahl, gruppen, waehleAnordnung, setzeGruppenRahmen, setzeLinienWahl, ABSTAENDE, LINIEN_ARTEN, LINIEN_WERTE } from '../core/anordnung.js';
 import { praefixAusEingabe, normalisiereGateway, maskeText, netzInfo } from '../core/netz.js';
 import { symbolWahl, leseSymbol, verdrahteSymbolWahl } from './symbolwahl.js';
 import { darstellungsWahl, setzeDarstellung } from '../core/darstellung.js';
@@ -134,14 +134,15 @@ function verdrahteAnschlussEditor(dlg, { mitNetz, belegt = new Set() }) {
 }
 
 // Öffnet einen Dialog; beiOk(dlg) liefert {error} (bleibt offen) oder nichts (schließt).
-function oeffne(titel, inhalt, beiOk, extraKnoepfe = '') {
+// beimSchliessen läuft bei jedem Schließen (OK, Abbrechen, Esc).
+function oeffne(titel, inhalt, beiOk, extraKnoepfe = '', beimSchliessen = () => {}) {
   const hinter = document.createElement('div');
   hinter.className = 'dialog-hintergrund';
   hinter.innerHTML = `<form class="dialog" role="dialog" aria-modal="true"><h2>${esc(titel)}</h2>${inhalt}
     <p class="fehler" role="alert"></p>
     <div class="knoepfe">${extraKnoepfe}<span class="luecke"></span><button type="submit" data-aktion="ok">${T.ok}</button><button type="button" data-aktion="abbrechen">${T.abbrechen}</button></div></form>`;
   const dlg = hinter.querySelector('.dialog');
-  const schliessen = () => hinter.remove();
+  const schliessen = () => { hinter.remove(); beimSchliessen(); };
   const bestaetigen = (e) => {
     e?.preventDefault();
     const r = beiOk(dlg);
@@ -334,31 +335,41 @@ export function verbindeGeraete(store, von, nach, vorwahl = {}) {
 
 // Reihenfolge der Gruppen (Zonen bzw. Zwecke) für das Anordnen festlegen; OK übernimmt sie
 // und ordnet sofort neu an (ein Rückgängig-Schritt).
-export function bearbeiteReihenfolge(store, danach) {
+export function bearbeiteGruppen(store, danach) {
   const project = store.get().project;
   const wahl = anordnungsWahl(project);
-  if (wahl.gruppe === 'keine') return void zeigeHinweis(T.ersteGruppenWaehlen);
-  const nach = wahl.gruppe;
+  const nach = wahl.gruppe === 'keine' ? null : wahl.gruppe;
   const ohne = nach === 'zone' ? T.ohneZone : T.ohneZweck;
   const eintrag = (g) => {
     const farbe = nach === 'zweck' && g ? zweckFarbe(project, g) : null;
     return `<li data-gruppe="${esc(g)}">${farbe ? `<span class="farbe" style="background:${esc(farbe)}"></span>` : ''}<span class="name">${esc(g || ohne)}</span>
       <button type="button" data-schiebe="-1" title="${T.hoch}">↑</button><button type="button" data-schiebe="1" title="${T.runter}">↓</button></li>`;
   };
-  const dlg = oeffne(T.dlgReihenfolge, `<p class="leer">${T.reihenfolgeHinweis}${nach === 'zweck' ? ` ${T.reihenfolgeZweckHinweis}` : ''}</p>
-    <ol class="reihenfolge">${gruppen(project, nach, wahl).gruppen.map(eintrag).join('')}</ol>
+  const liste = nach ? `<p class="leer">${T.reihenfolgeHinweis}${nach === 'zweck' ? ` ${T.reihenfolgeZweckHinweis}` : ''}</p>
+    <ol class="reihenfolge">${gruppen(project, nach, wahl).gruppen.map(eintrag).join('')}</ol>` : `<p class="leer">${T.keineGruppenHinweis}</p>`;
+  const dlg = oeffne(T.dlgGruppen, `${liste}
     <div class="felder abstaende">${Object.entries(ABSTAENDE).map(([k, b]) => `<label>${T[k]}<input name="${k}" type="number" min="${b.min}" max="${b.max}" step="10" value="${wahl[k]}"></label>`).join('')}</div>
+    <label class="haken"><input type="checkbox" name="rahmen"${wahl.rahmen ? ' checked' : ''}> ${T.gruppenRahmen}</label>
     <p class="leer">${T.abstaendeHinweis}</p>`, (d) => {
-    const reihenfolge = [...d.querySelectorAll('.reihenfolge li')].map((li) => li.dataset.gruppe);
     const zahlen = {};
     for (const [k, b] of Object.entries(ABSTAENDE)) {
       const v = Number(wert(d, k));
       if (!Number.isInteger(v) || v < b.min || v > b.max) return { error: T.abstandFehler(T[k], b.min, b.max) };
       zahlen[k] = v;
     }
-    if (!store.get().project.devices.length) return undefined;
-    store.apply((p) => waehleAnordnung(p, { reihenfolge: { [nach]: reihenfolge }, ...zahlen }));
-    danach?.();
+    const rahmen = d.querySelector('[name="rahmen"]').checked;
+    const reihenfolge = nach ? { reihenfolge: { [nach]: [...d.querySelectorAll('.reihenfolge li')].map((li) => li.dataset.gruppe) } } : {};
+    // Mit Gruppen und Geräten neu anordnen (Rahmen zuerst: er vergrößert den Gruppenabstand);
+    // sonst nur die Wahl merken. Ein Schritt für Strg+Z.
+    const anordnen = nach && store.get().project.devices.length;
+    store.apply((p) => {
+      const mitRahmen = setzeGruppenRahmen(p, rahmen);
+      if (anordnen) return waehleAnordnung(mitRahmen, { ...reihenfolge, ...zahlen });
+      const w = anordnungsWahl(mitRahmen);
+      return Object.entries(zahlen).every(([k, v]) => w[k] === v) ? mitRahmen : { ...mitRahmen, anordnung: { ...w, ...zahlen } };
+    });
+    if (anordnen) danach?.();
+    else if (rahmen && !wahl.rahmen) zeigeHinweis(T.rahmenOhneGruppen);
     return undefined;
   });
   dlg.addEventListener('click', (e) => {
@@ -371,17 +382,60 @@ export function bearbeiteReihenfolge(store, danach) {
   });
 }
 
-// Strichstärken der Anlage: Geräterahmen und Verbindungslinien je dünn/normal/kräftig.
-// Dazu, ob die Boxen die Bemerkung zeigen. Ein Schritt für Strg+Z; gilt auch für PNG und Druck (CSS-Variablen am Blatt).
+// Alles zu den Pfeilen an einer Stelle: Linienart, Knickabstand, Eckenradius, Auffächern, Seiten,
+// Linienstärke. Das Blatt zeigt die Wahl sofort (Vorschau); OK = ein Schritt, Abbrechen = wie vorher.
+const STUFEN_WAHL = [['duenn', 'stufeDuenn'], ['normal', 'stufeNormal'], ['kraeftig', 'stufeKraeftig']];
+export function bearbeiteLinien(store, blatt) {
+  const project = store.get().project;
+  const wahl = anordnungsWahl(project);
+  const linie = darstellungsWahl(project).linie;
+  const option = (k, l, an) => `<option value="${k}"${an ? ' selected' : ''}>${esc(l)}</option>`;
+  const zahl = (k) => `<label>${T[k]}<input name="${k}" type="number" min="${LINIEN_WERTE[k].min}" max="${LINIEN_WERTE[k].max}" step="2" value="${wahl[k]}"></label>`;
+  const haken = (k) => `<label class="haken"><input type="checkbox" name="${k}"${wahl[k] ? ' checked' : ''}> ${T[k]}</label>`;
+  // Werte aus dem Dialog; ungültige Zahlen fehlen (streng: mit Fehler).
+  const lies = (d, streng) => {
+    const w = { linien: wert(d, 'linien'), auffaechern: d.querySelector('[name="auffaechern"]').checked, seitlich: d.querySelector('[name="seitlich"]').checked };
+    for (const [k, b] of Object.entries(LINIEN_WERTE)) {
+      const v = Number(wert(d, k));
+      if (Number.isInteger(v) && v >= b.min && v <= b.max) w[k] = v;
+      else if (streng && !d.querySelector(`[name="${k}"]`).disabled) return { error: T.abstandFehler(T[k], b.min, b.max) };
+    }
+    return { w, linie: wert(d, 'linie') };
+  };
+  const mit = ({ w, linie: l }) => (p) => setzeDarstellung(setzeLinienWahl(p, w), { linie: l });
+  const dlg = oeffne(T.dlgLinien, `<div class="felder">
+      <label>${T.linienArt}<select name="linien">${LINIEN_ARTEN.map(([k, l]) => option(k, l, wahl.linien === k)).join('')}</select></label>
+      ${zahl('knick')}${zahl('radius')}
+      <label>${T.linienStaerke}<select name="linie">${STUFEN_WAHL.map(([k, t]) => option(k, T[t], linie === k)).join('')}</select></label></div>
+    ${haken('auffaechern')}${haken('seitlich')}
+    <p class="leer">${T.linienHinweis}</p>`, (d) => {
+    const r = lies(d, true);
+    if (r.error) return r;
+    store.apply(mit(r));
+    return undefined;
+  }, '', () => blatt.vorschau(null));
+  const zeige = () => {
+    const art = wert(dlg, 'linien');
+    dlg.querySelector('[name="radius"]').disabled = art !== 'rund';
+    dlg.querySelector('[name="auffaechern"]').disabled = art !== 'eckig' && art !== 'rund';
+    blatt.vorschau(mit(lies(dlg, false)));
+  };
+  dlg.addEventListener('input', zeige);
+  dlg.addEventListener('change', zeige);
+  zeige();
+}
+
+// Strichstärke der Geräterahmen (dünn/normal/kräftig) und ob die Boxen die Bemerkung zeigen
+// (die Linienstärke steht im Dialog „Verbindungslinien“). Ein Schritt für Strg+Z; gilt auch für PNG und Druck (CSS-Variablen am Blatt).
 export function bearbeiteDarstellung(store) {
   const wahl = darstellungsWahl(store.get().project);
   const stufen = [['duenn', T.stufeDuenn], ['normal', T.stufeNormal], ['kraeftig', T.stufeKraeftig]];
   const auswahl = (name, titel) => `<label>${titel}<select name="${name}">${stufen
     .map(([k, l]) => `<option value="${k}"${wahl[name] === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
-  oeffne(T.dlgDarstellung, `<div class="felder">${auswahl('rahmen', T.rahmenStaerke)}${auswahl('linie', T.linienStaerke)}</div>
+  oeffne(T.dlgDarstellung, `<div class="felder">${auswahl('rahmen', T.rahmenStaerke)}</div>
     <label class="haken"><input type="checkbox" name="bemerkung"${wahl.bemerkung ? ' checked' : ''}> ${T.bemerkungZeigen}</label>
     <p class="leer">${T.darstellungHinweis}</p>`, (d) => {
-    store.apply((p) => setzeDarstellung(p, { rahmen: wert(d, 'rahmen'), linie: wert(d, 'linie'), bemerkung: d.querySelector('[name="bemerkung"]').checked }));
+    store.apply((p) => setzeDarstellung(p, { rahmen: wert(d, 'rahmen'), bemerkung: d.querySelector('[name="bemerkung"]').checked }));
     return undefined;
   });
 }

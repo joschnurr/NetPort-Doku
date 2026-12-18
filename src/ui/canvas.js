@@ -7,7 +7,8 @@ import { updateDevice, verschiebeZiel } from '../core/model.js';
 import { zweckFarbe, zweckListe, setzeZweckFarbe } from '../core/zwecke.js';
 import { symbolSvg } from '../core/symbole.js';
 import { geraetRechteck, geraetLayout, gruppiereVerbindungen, geradePunkte, anschlussRechteck, andockPunkte, portFarben, portStuecke, GERAET_BREITE, TRENN } from '../core/geometry.js';
-import { gruppenRahmen, belegteRechtecke, anordnungsWahl } from '../core/anordnung.js';
+import { gruppenRahmen, belegteRechtecke, anordnungsWahl, faechertAuf } from '../core/anordnung.js';
+import { rundPfad, schwungVerlauf } from '../core/linienform.js';
 import { umgehePunkte, faechereAuf, einfachePunkte } from '../core/linienfuehrung.js';
 import { platziereBeschriftungen } from '../core/beschriftung.js';
 import { darstellungsWerte, zeigtBemerkung } from '../core/darstellung.js';
@@ -47,6 +48,8 @@ export function mountCanvas(el, store) {
   // behalten ihren Weg, bis das Gerät losgelassen ist.
   let wege = { lage: '', karte: new Map() };
   let schilderCache = { schluessel: '', plaetze: [] };
+  // Vorschau (Dialog „Verbindungslinien“): fn(project) → vorläufiges Projekt, nur zum Zeichnen.
+  let vorschauFn = null;
 
   const zoomLeiste = el.querySelector('.zoom');
   const setzeAnsicht = () => {
@@ -70,7 +73,8 @@ export function mountCanvas(el, store) {
   const mitZug = (d) => (verschoben?.ids.has(d.id) ? { ...d, x: d.x + verschoben.dx, y: d.y + verschoben.dy } : d);
 
   const zeichne = () => {
-    const { project, auswahl } = store.get();
+    const { project: gespeichert, auswahl } = store.get();
+    const project = vorschauFn ? vorschauFn(gespeichert) : gespeichert;
     // Strichstärken als CSS-Variablen am SVG – der Klon für PNG/Druck nimmt sie mit. Die Größe
     // der Pfeilspitzen zählt in Einheiten der Linienstärke (markerUnits strokeWidth).
     const dw = darstellungsWerte(project);
@@ -88,18 +92,21 @@ export function mountCanvas(el, store) {
     // Pfeilspitzen erben die Linienfarbe nicht – je verwendeter Farbe ein eigener Marker.
     const spitzen = new Set();
     const wahl = anordnungsWahl(project);
-    const eckig = wahl.linien === 'eckig';
-    const lage = project.devices.map((d) => { const q = geraetRechteck(d, mitBemerkung); return `${q.x},${q.y},${q.w},${q.h}`; }).join(';');
+    // Rechtwinkliger, ausweichender Weg auch für abgerundete Ecken; der Knickabstand gehört zur Lage.
+    const eckig = wahl.linien === 'eckig' || wahl.linien === 'rund';
+    const { knick } = wahl;
+    const lage = `${knick}|${project.devices.map((d) => { const q = geraetRechteck(d, mitBemerkung); return `${q.x},${q.y},${q.w},${q.h}`; }).join(';')}`;
     if (eckig && !verschoben && wege.lage !== lage) wege = { lage, karte: new Map() };
     const hindernisse = eckig ? [...rechtecke.values()] : [];
     const linie = (a, b, versatz, g) => {
+      if (wahl.linien === 'schwung') return schwungVerlauf(a, b, versatz, knick);
       if (eckig) {
-        if (verschoben && (verschoben.ids.has(g.von) || verschoben.ids.has(g.nach))) return einfachePunkte(a, b, versatz);
+        if (verschoben && (verschoben.ids.has(g.von) || verschoben.ids.has(g.nach))) return einfachePunkte(a, b, versatz, knick);
         const schluessel = `${g.von}:${g.vonAnschluss}>${g.nach}:${g.nachAnschluss}>${versatz}>${a.andock?.y ?? ''}>${b.andock?.y ?? ''}`;
-        if (!wege.karte.has(schluessel) || (!verschoben && wege.lage !== lage)) wege.karte.set(schluessel, umgehePunkte(a, b, hindernisse, versatz));
+        if (!wege.karte.has(schluessel) || (!verschoben && wege.lage !== lage)) wege.karte.set(schluessel, umgehePunkte(a, b, hindernisse, versatz, knick));
         return wege.karte.get(schluessel);
       }
-      return geradePunkte(a, b, versatz);
+      return geradePunkte(a, b, versatz, knick);
     };
 
     const sichtbar = gruppen.filter((g) => rechtecke.has(g.von) && rechtecke.has(g.nach));
@@ -114,7 +121,8 @@ export function mountCanvas(el, store) {
     const buendel = sichtbar.map((g, n) => (andock[n].von || andock[n].nach ? `${gleich(g)}${andock[n].nach ? `>${platz(andock[n].nach)}` : `<${platz(andock[n].von)}`}` : undefined));
     const ende = (id, punkt) => (punkt ? { ...rechtecke.get(id), andock: punkt } : rechtecke.get(id));
     let verlaeufe = sichtbar.map((g, n) => linie(ende(g.von, andock[n].von), ende(g.nach, andock[n].nach), paare.has(`${g.nach}\u0000${g.von}`) ? GEGENVERSATZ : 0, g));
-    if (eckig && wahl.auffaechern) verlaeufe = faechereAuf(verlaeufe, buendel);
+    if (faechertAuf(wahl)) verlaeufe = faechereAuf(verlaeufe, buendel);
+    if (wahl.linien === 'rund') verlaeufe = verlaeufe.map((v) => ({ ...v, pfad: rundPfad(v.punkte, wahl.radius) }));
     // Beschriftungen gemeinsam platzieren: keine Überlappung untereinander und mit Geräten.
     const breiteVon = (g) => g.label.length * 6.6 + 8;
     // Während eines Zugs bleiben die Schilder an ihrer einfachen Stelle (flüssiges Ziehen);
@@ -132,7 +140,8 @@ export function mountCanvas(el, store) {
     const griff = (punkte, ids) => `<circle class="griff" data-griff="${esc(ids.join(' '))}" cx="${punkte.at(-1)[0]}" cy="${punkte.at(-1)[1]}" r="7"><title>${T.zielZiehen}</title></circle>`;
     const kanten = sichtbar.map((g, nr) => {
       const k = { ...verlaeufe[nr], ...plaetze[nr] };
-      const punkte = k.punkte.map((p) => p.join(',')).join(' ');
+      // Abgerundet/geschwungen: <path>, sonst <polyline> (Punkte bleiben im Attribut lesbar).
+      const form = k.pfad ? `path d="${k.pfad}"` : `polyline points="${k.punkte.map((p) => p.join(',')).join(' ')}"`;
       const breite = g.label.length * 6.6 + 8;
       const aus = auswahl?.art === 'connection' && g.ids.includes(auswahl.id);
       // Jeder Port ist ein eigenes tspan mit der Verbindungs-ID: Klick wählt genau diese
@@ -147,8 +156,8 @@ export function mountCanvas(el, store) {
         return `<tspan class="teil${aus && auswahl.id === t.id ? ' ausgewaehlt' : ''}" data-connection="${esc(t.id)}"${f ? ` fill="${f}"` : ''}>${esc(t.text)}</tspan>`;
       }).join(', ');
       return `<g class="kante${aus ? ' ausgewaehlt' : ''}" data-gruppe="${esc(g.ids[0])}" data-ids="${esc(g.ids.join(' '))}"${farbe ? ` style="--farbe:${farbe}"` : ''}>
-        <polyline class="treffer" points="${punkte}"/>
-        <polyline class="strich" points="${punkte}" marker-end="url(#${farbe ? spitzeId(farbe) : 'pfeil'})"/>
+        <${form} class="treffer"/>
+        <${form} class="strich" marker-end="url(#${farbe ? spitzeId(farbe) : 'pfeil'})"/>
         <rect class="label-hg" x="${k.lx - breite / 2}" y="${k.ly - 9}" width="${breite}" height="18" rx="3"/>
         <text class="label" x="${k.lx}" y="${k.ly + 4}" text-anchor="middle">${teile}${esc(g.suffix)}</text>${aus && !verschoben ? griff(k.punkte, g.ids) : ''}</g>`;
     }).join('');
@@ -500,5 +509,6 @@ export function mountCanvas(el, store) {
   setzeAnsicht();
   store.subscribe(zeichne);
   zeichne();
-  return { svgElement: () => svg, einpassen };
+  const setzeVorschau = (fn) => { vorschauFn = fn; zeichne(); };
+  return { svgElement: () => svg, einpassen, vorschau: setzeVorschau };
 }

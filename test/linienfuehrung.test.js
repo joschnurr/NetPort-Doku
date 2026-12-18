@@ -117,3 +117,41 @@ test('Auffächern mit echter Führung: kein Stück liegt mehr auf einem anderen'
     }
   }
 });
+
+const laenge = (p, q) => Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]);
+
+const aus = (q) => ({ ...q, andock: { x: q.x + q.w, y: q.y + q.h / 2, richtung: 0 } });
+const ein = (q) => ({ ...q, andock: { x: q.x, y: q.y + q.h / 2, richtung: 2 } });
+
+test('Knickabstand: erstes und letztes Stück laufen mindestens so weit gerade aus dem Gerät', () => {
+  // Ziel links unterhalb: die Linie geht rechts heraus und kommt links an – heute je 12 px Stummel.
+  const a = kasten(300, 0); const b = kasten(0, 200);
+  for (const knick of [12, 40, 70]) {
+    const { punkte } = umgehePunkte(aus(a), ein(b), [a, b], 0, knick);
+    assert.ok(rechtwinklig(punkte), JSON.stringify(punkte));
+    assert.ok(laenge(punkte[0], punkte[1]) >= knick, `${knick}: ${JSON.stringify(punkte)}`);
+    assert.ok(laenge(punkte.at(-2), punkte.at(-1)) >= knick, `${knick}: ${JSON.stringify(punkte)}`);
+  }
+  // Ohne Angabe wie bisher (12 px).
+  assert.deepEqual(umgehePunkte(aus(a), ein(b), [a, b]).punkte, umgehePunkte(aus(a), ein(b), [a, b], 0, ABSTAND).punkte);
+});
+
+test('Knickabstand: nah gegenüberstehende Geräte – Knick höchstens in der Mitte der Lücke, kein Haken', () => {
+  const a = kasten(0, 0); const b = kasten(160, 120);
+  const { punkte } = umgehePunkte(aus(a), ein(b), [a, b], 0, 60);
+  assert.equal(punkte.length, 4, JSON.stringify(punkte));
+  assert.ok(punkte.slice(1).every((p, i) => p[0] >= punkte[i][0]), `nur vorwärts: ${JSON.stringify(punkte)}`);
+});
+
+test('Knickabstand: steht ein Gerät im Weg, knickt die Linie früher – sie wird trotzdem gefunden', () => {
+  const a = kasten(0, 0); const eng = kasten(130, -40, 60, 40); const b = kasten(400, 200);
+  // „eng“ liegt 30 px rechts oben neben a; geht a oben heraus, wäre bei 60 px Knick das Gerät im Weg.
+  const { punkte } = umgehePunkte(a, b, [a, eng, b], 0, 60);
+  assert.ok(rechtwinklig(punkte), JSON.stringify(punkte));
+  for (const q of [a, eng, b]) assert.ok(!trifft(punkte, q), JSON.stringify(punkte));
+  assert.ok(laenge(punkte[0], punkte[1]) >= ABSTAND);
+  // Zwischen a und c ist nur 30 px Platz: rechts heraus kann die Linie höchstens bis vor die Hülle von c.
+  const c = kasten(130, 0); const z = kasten(130, 300);
+  const k = umgehePunkte(a, z, [a, c, z], 0, 60);
+  for (const q of [a, c, z]) assert.ok(!trifft(k.punkte, q), JSON.stringify(k.punkte));
+});
