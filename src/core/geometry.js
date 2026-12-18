@@ -236,27 +236,27 @@ export function kantenPunkte(a, b, versatz = 0) {
 // kantenPunkte.
 export const STUMMEL = 14;
 const mittelpunkt = (q) => (q.andock ? [q.andock.x, q.andock.y] : [q.x + q.w / 2, q.y + q.h / 2]);
-function wegAus(q, gegen) {
+function wegAus(q, gegen, stummel = STUMMEL) {
   const { x, y, richtung } = q.andock;
   const rechts = richtung === 0;
-  const sx = x + (rechts ? STUMMEL : -STUMMEL);
+  const sx = x + (rechts ? stummel : -stummel);
   const weg = [[x, y], [sx, y]];
   const hinten = rechts ? gegen[0] < q.x + q.w : gegen[0] > q.x;
   if (hinten) {
-    const yAus = gegen[1] >= q.y + q.h / 2 ? q.y + q.h + STUMMEL : q.y - STUMMEL;
+    const yAus = gegen[1] >= q.y + q.h / 2 ? q.y + q.h + stummel : q.y - stummel;
     weg.push([sx, yAus]);
     const ganzDrueben = rechts ? gegen[0] < q.x : gegen[0] > q.x + q.w;
-    if (ganzDrueben) weg.push([rechts ? q.x - STUMMEL : q.x + q.w + STUMMEL, yAus]);
+    if (ganzDrueben) weg.push([rechts ? q.x - stummel : q.x + q.w + stummel, yAus]);
   }
   return weg;
 }
-export function geradePunkte(a, b, versatz = 0) {
+export function geradePunkte(a, b, versatz = 0, stummel = STUMMEL) {
   if (!a.andock && !b.andock) {
     const k = kantenPunkte(a, b, versatz);
     return { punkte: [[k.x1, k.y1], [k.x2, k.y2]], lx: k.lx, ly: k.ly };
   }
-  const wa = a.andock ? wegAus(a, mittelpunkt(b)) : null;
-  const wb = b.andock ? wegAus(b, mittelpunkt(a)).reverse() : null;
+  const wa = a.andock ? wegAus(a, mittelpunkt(b), stummel) : null;
+  const wb = b.andock ? wegAus(b, mittelpunkt(a), stummel).reverse() : null;
   const punkt = (p) => ({ x: p[0], y: p[1], w: 0, h: 0 });
   const k = kantenPunkte(wa ? punkt(wa.at(-1)) : a, wb ? punkt(wb[0]) : b);
   const mitte = Number.isFinite(k.x1) ? [[k.x1, k.y1], [k.x2, k.y2]] : [];

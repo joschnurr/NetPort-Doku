@@ -9,33 +9,53 @@
 //
 // Anschlüsse: Mitte jeder Seite von Quelle und Ziel (die Quelle um +versatz, das Ziel um
 // -versatz entlang der Seite verschoben, so laufen A→B und B→A getrennt). Die Linie verlässt
-// die Quelle senkrecht zur Seite und läuft senkrecht in das Ziel.
-import { eckigePunkte, geradePunkte } from './geometry.js';
+// die Quelle senkrecht zur Seite und läuft senkrecht in das Ziel – mindestens knick weit gerade
+// (siehe stummel), erst dann darf sie abbiegen.
+import { eckigePunkte, geradePunkte, STUMMEL } from './geometry.js';
 
 // Einfache Linie ohne Ausweichen: rechtwinklig, mit festem Andockpunkt gerade mit Stummel.
-export const einfachePunkte = (a, b, versatz = 0) => (a.andock || b.andock ? geradePunkte(a, b, versatz) : eckigePunkte(a, b, versatz));
+export const einfachePunkte = (a, b, versatz = 0, knick = STUMMEL) => (a.andock || b.andock ? geradePunkte(a, b, versatz, knick) : eckigePunkte(a, b, versatz));
 
 export const ABSTAND = 12;
 const ECKE = 40;
 const RICHTUNGEN = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // rechts, unten, links, oben
 const r2 = (z) => Math.round(z * 100) / 100;
 
-function anschluesse(q, versatz) {
+// Wie weit läuft die Linie gerade aus dem Gerät, bevor sie abbiegen darf? Wunsch: knick. Kürzer,
+// wenn davor eine fremde Hülle beginnt (sonst wäre der Knickpunkt gesperrt) oder das Gegenüber
+// nah gegenübersteht (dann höchstens die halbe Lücke – beide Enden knicken in der Mitte, kein
+// Haken). Nie kürzer als ABSTAND: so weit reicht die eigene Hülle.
+function stummel([rx, ry], richtung, knick, huellen, gegen) {
+  const [dx, dy] = RICHTUNGEN[richtung];
+  let l = knick;
+  for (const h of huellen) {
+    if (rx >= h.x0 && rx <= h.x1 && ry >= h.y0 && ry <= h.y1) continue; // eigene Hülle
+    const t = dx ? (ry > h.y0 && ry < h.y1 ? (dx > 0 ? h.x0 - rx : rx - h.x1) : -1)
+      : (rx > h.x0 && rx < h.x1 ? (dy > 0 ? h.y0 - ry : ry - h.y1) : -1);
+    if (t > 0) l = Math.min(l, t);
+  }
+  if (gegen) {
+    const luecke = dx > 0 ? gegen.x - rx : dx < 0 ? rx - (gegen.x + gegen.w) : dy > 0 ? gegen.y - ry : ry - (gegen.y + gegen.h);
+    if (luecke > 0) l = Math.min(l, luecke / 2);
+  }
+  return Math.max(ABSTAND, r2(l));
+}
+
+function anschluesse(q, versatz, knick = ABSTAND, huellen = [], gegen = null) {
+  const mit = (rand, richtung) => {
+    const l = knick > ABSTAND ? stummel(rand, richtung, knick, huellen, gegen) : ABSTAND;
+    return { rand, punkt: [rand[0] + RICHTUNGEN[richtung][0] * l, rand[1] + RICHTUNGEN[richtung][1] * l], richtung };
+  };
   // Fester Andockpunkt an einem Geräte-Anschluss (siehe andockPunkte in geometry.js): nur diese Seite.
   if (q.andock) {
     const { x, y, richtung } = q.andock;
-    return [{ rand: [x, y], punkt: [x + (richtung === 0 ? ABSTAND : -ABSTAND), y], richtung }];
+    return [mit([x, y], richtung)];
   }
   const cx = q.x + q.w / 2; const cy = q.y + q.h / 2;
   // Versatz höchstens bis kurz vor die Ecke.
   const ox = Math.max(-q.w / 2 + 4, Math.min(q.w / 2 - 4, versatz));
   const oy = Math.max(-q.h / 2 + 4, Math.min(q.h / 2 - 4, versatz));
-  return [
-    { rand: [q.x + q.w, cy + oy], punkt: [q.x + q.w + ABSTAND, cy + oy], richtung: 0 },
-    { rand: [cx + ox, q.y + q.h], punkt: [cx + ox, q.y + q.h + ABSTAND], richtung: 1 },
-    { rand: [q.x, cy + oy], punkt: [q.x - ABSTAND, cy + oy], richtung: 2 },
-    { rand: [cx + ox, q.y], punkt: [cx + ox, q.y - ABSTAND], richtung: 3 },
-  ];
+  return [mit([q.x + q.w, cy + oy], 0), mit([cx + ox, q.y + q.h], 1), mit([q.x, cy + oy], 2), mit([cx + ox, q.y], 3)];
 }
 
 // Kleiner Binärheap nach f.
@@ -99,10 +119,10 @@ function beschriftung(punkte) {
 // a, b: Rechtecke von Quelle und Ziel; hindernisse: alle Geräte-Rechtecke (Quelle und Ziel
 // dürfen dabei sein – die Linie geht dann auch nicht quer durch sie hindurch).
 // Ergebnis wie eckigePunkte: {punkte, lx, ly}. Ohne Weg (z. B. überlappende Kästen) → eckigePunkte.
-export function umgehePunkte(a, b, hindernisse, versatz = 0) {
-  const quellen = anschluesse(a, versatz);
-  const ziele = anschluesse(b, -versatz);
+export function umgehePunkte(a, b, hindernisse, versatz = 0, knick = ABSTAND) {
   const huellen = hindernisse.map((q) => ({ x0: r2(q.x - ABSTAND), y0: r2(q.y - ABSTAND), x1: r2(q.x + q.w + ABSTAND), y1: r2(q.y + q.h + ABSTAND) }));
+  const quellen = anschluesse(a, versatz, knick, huellen, b);
+  const ziele = anschluesse(b, -versatz, knick, huellen, a);
   const alle = [...huellen, ...[a, b].map((q) => ({ x0: q.x - ABSTAND, y0: q.y - ABSTAND, x1: q.x + q.w + ABSTAND, y1: q.y + q.h + ABSTAND }))];
   const minX = Math.min(...alle.map((h) => h.x0)) - 3 * ABSTAND; const maxX = Math.max(...alle.map((h) => h.x1)) + 3 * ABSTAND;
   const minY = Math.min(...alle.map((h) => h.y0)) - 3 * ABSTAND; const maxY = Math.max(...alle.map((h) => h.y1)) + 3 * ABSTAND;
@@ -137,7 +157,7 @@ export function umgehePunkte(a, b, hindernisse, versatz = 0) {
     const n = knoten(ix.get(r2(z.punkt[0])), iy.get(r2(z.punkt[1])));
     if (!zu[n]) zielVon.set(n, k);
   });
-  if (!zielVon.size) return einfachePunkte(a, b, versatz);
+  if (!zielVon.size) return einfachePunkte(a, b, versatz, knick);
   const schaetzung = (i, j) => Math.min(...ziele.map((z) => Math.abs(xs[i] - z.punkt[0]) + Math.abs(ys[j] - z.punkt[1])));
 
   const kosten = new Float64Array(nx * ny * 4).fill(Infinity);
@@ -161,8 +181,10 @@ export function umgehePunkte(a, b, hindernisse, versatz = 0) {
     const i = Math.floor(n / ny); const j = n % ny;
     if (zielVon.has(n)) {
       const k = zielVon.get(n);
-      const hinein = (ziele[k].richtung + 2) % 4; // Ankunft entgegen der Seitennormalen
-      if (d === hinein || g === 0) haufen.rein({ f: g + (d === hinein ? 0 : ECKE), g, s, ziel: k });
+      // Ankunft entgegen der Seitennormalen oder quer dazu (dann ist hier der Knick) – nur nicht
+      // vom Gerät weg, das wäre eine Kehrtwende.
+      const hinein = (ziele[k].richtung + 2) % 4;
+      if (d !== ziele[k].richtung || g === 0) haufen.rein({ f: g + (d === hinein ? 0 : ECKE), g, s, ziel: k });
     }
     for (let nd = 0; nd < 4; nd += 1) {
       if (nd === (d + 2) % 4 || !frei(i, j, nd)) continue;
@@ -177,7 +199,7 @@ export function umgehePunkte(a, b, hindernisse, versatz = 0) {
       }
     }
   }
-  if (!ende) return einfachePunkte(a, b, versatz);
+  if (!ende) return einfachePunkte(a, b, versatz, knick);
 
   const weg = [];
   for (let s = ende.s; s !== -1; s = vorher[s]) {
