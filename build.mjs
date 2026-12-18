@@ -34,6 +34,8 @@ export async function build(outFile = join(wurzel, 'dist', 'netport-doku.html'))
     minify: false,
     write: false,
     charset: 'utf8',
+    // Das Handbuch (docs/handbuch.md) wird als Text eingebunden – siehe src/ui/hilfe.js.
+    loader: { '.md': 'text' },
   });
   // "</script" im Code würde den Script-Block vorzeitig beenden.
   const js = ergebnis.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');

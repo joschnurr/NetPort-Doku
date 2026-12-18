@@ -15,6 +15,7 @@ import { zeigeHinweis, bearbeiteGruppen, bearbeiteLinien, bearbeiteDarstellung, 
 import { STAND, standKurz } from './ui/stand.js';
 import { gewaehlteGeraete } from './core/store.js';
 import { mountKopieren, dupliziereAuswahl, loescheGeraete, waehleGeraete } from './ui/kopieren.js';
+import { zeigeHilfe } from './ui/hilfe.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
 const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete]];
@@ -25,7 +26,7 @@ document.getElementById('app').innerHTML = `
     <div class="meta">${META.map(([k, l]) => `<label>${l}<input data-meta="${k}"${k === 'datum' ? ' type="date"' : ''}></label>`).join('')}</div>
     <div class="aktionen">${KNOEPFE.map(([k, l]) => `<button data-aktion="${k}">${esc(l)}</button>`).join('')}
       <button data-aktion="undo" title="${T.rueckgaengig}">↶</button><button data-aktion="redo" title="${T.wiederholen}">↷</button>
-      <button data-aktion="thema" title="${T.thema}"></button>
+      <button data-aktion="thema" title="${T.thema}"></button><button data-aktion="hilfe" title="${T.hilfeTitel}">?</button>
       <span class="stand"><span class="datei" title="${T.datei}"></span><span class="version" title="${esc(T.standTitel(STAND))}">${esc(standKurz)}</span></span></div>
   </header>
   <div class="leiste">
@@ -128,6 +129,7 @@ const AKTIONEN = {
       ['darstellung', T.darstellung, () => bearbeiteDarstellung(store)],
       ['einpassen', T.einpassen, () => blatt.einpassen()]]);
   },
+  hilfe: () => zeigeHilfe(),
   thema: (k) => zeigeMenue(k, THEMA_MENUE.map(([w, l]) => [w, l, () => thema.setze(w), thema.wahl() === w])),
 };
 kopf.addEventListener('click', (e) => {
@@ -159,6 +161,8 @@ const loescheAuswahl = () => {
 };
 
 document.addEventListener('keydown', (e) => {
+  // F1 = Handbuch (sonst öffnete der Browser seine eigene Hilfe).
+  if (e.key === 'F1') { e.preventDefault(); if (!document.querySelector('.dialog')) zeigeHilfe(); return; }
   if (document.querySelector('.dialog')) return;
   const imFeld = e.target.closest?.('input, select, textarea, [contenteditable="true"]');
   const strg = e.ctrlKey || e.metaKey;
