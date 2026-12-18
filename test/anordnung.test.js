@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createProject, addDevice, addConnection } from '../src/core/model.js';
 import { geraetRechteck } from '../src/core/geometry.js';
-import { ANORDNUNGEN, berechneAnordnung, ordneAn, waehleAnordnung, hauptzwecke, gruppen, anordnungsWahl, gruppenRahmen, setzeGruppenRahmen, belegteRechtecke, setzeAuffaechern, setzeSeitlich } from '../src/core/anordnung.js';
+import { ANORDNUNGEN, berechneAnordnung, ordneAn, waehleAnordnung, hauptzwecke, gruppen, anordnungsWahl, gruppenRahmen, setzeGruppenRahmen, belegteRechtecke, setzeAuffaechern, setzeSeitlich, setzeLinienWahl, faechertAuf, LINIEN_ARTEN } from '../src/core/anordnung.js';
 import { parseProject, serializeProject } from '../src/core/io.js';
 import { zonenListe } from '../src/core/model.js';
 import { mitZweckFarben } from '../src/core/zwecke.js';
@@ -107,7 +107,7 @@ for (const [art] of ANORDNUNGEN) {
       const neu = waehleAnordnung(p, { art, gruppe });
       const r = neu.devices.map(geraetRechteck);
       for (let i = 0; i < r.length; i += 1) for (let j = i + 1; j < r.length; j += 1) assert.ok(!ueberlappen(r[i], r[j]), `${neu.devices[i].name} / ${neu.devices[j].name}`);
-      assert.deepEqual(neu.anordnung, { art, gruppe, reihenfolge: { zone: [], zweck: [] }, rahmen: false, linien: 'gerade', auffaechern: false, seitlich: true, gruppenAbstand: 80, rahmenRand: 14 });
+      assert.deepEqual(neu.anordnung, { art, gruppe, reihenfolge: { zone: [], zweck: [] }, rahmen: false, linien: 'gerade', knick: 24, radius: 10, auffaechern: false, seitlich: true, gruppenAbstand: 80, rahmenRand: 14 });
       assert.equal(waehleAnordnung(neu, {}), neu);
     });
   }
@@ -134,10 +134,10 @@ test('Spalten nach Zone mit eigener Reihenfolge; Wahl wird gespeichert und wiede
   const x = (n) => neu.devices.find((d) => d.id === id[n]).x;
   assert.ok(x('Router') < x('Server') && x('Server') < x('SPS 1') && x('SPS 1') < x('Internet'));
   const gelesen = parseProject(serializeProject(neu)).project;
-  assert.deepEqual(anordnungsWahl(gelesen), { art: 'spalten', gruppe: 'zone', reihenfolge: { zone: ['DMZ', 'Büro'], zweck: [] }, rahmen: false, linien: 'gerade', auffaechern: false, seitlich: true, gruppenAbstand: 80, rahmenRand: 14 });
+  assert.deepEqual(anordnungsWahl(gelesen), { art: 'spalten', gruppe: 'zone', reihenfolge: { zone: ['DMZ', 'Büro'], zweck: [] }, rahmen: false, linien: 'gerade', knick: 24, radius: 10, auffaechern: false, seitlich: true, gruppenAbstand: 80, rahmenRand: 14 });
   const kaputt = JSON.parse(serializeProject(neu));
   kaputt.anordnung = { art: 'quer', gruppe: 7, reihenfolge: { zone: 'x', zweck: [1, 'A', 'A'] } };
-  assert.deepEqual(parseProject(JSON.stringify(kaputt)).project.anordnung, { art: 'fluss-lr', gruppe: 'keine', reihenfolge: { zone: [], zweck: ['A'] }, rahmen: false, linien: 'gerade', auffaechern: false, seitlich: true, gruppenAbstand: 80, rahmenRand: 14 });
+  assert.deepEqual(parseProject(JSON.stringify(kaputt)).project.anordnung, { art: 'fluss-lr', gruppe: 'keine', reihenfolge: { zone: [], zweck: ['A'] }, rahmen: false, linien: 'gerade', knick: 24, radius: 10, auffaechern: false, seitlich: true, gruppenAbstand: 80, rahmenRand: 14 });
   delete kaputt.anordnung;
   assert.equal('anordnung' in parseProject(JSON.stringify(kaputt)).project, false);
 });
@@ -343,4 +343,28 @@ test('Schalter „Pfeile links ein, rechts aus“: Standard an, aus und zurück,
   assert.equal(anordnungsWahl(p).seitlich, false);
   assert.equal(parseProject(serializeProject(p)).project.anordnung.seitlich, false, 'mit der Anlage gespeichert');
   assert.equal(setzeSeitlich(p, false), p, 'unverändert → dasselbe Objekt');
+});
+
+test('Linienwahl: vier Arten, Knickabstand und Eckenradius mit Grenzen, gespeichert', () => {
+  const wahl = (anordnung) => anordnungsWahl({ anordnung });
+  assert.deepEqual(LINIEN_ARTEN.map(([k]) => k), ['gerade', 'eckig', 'rund', 'schwung']);
+  assert.deepEqual([wahl({}).linien, wahl({}).knick, wahl({}).radius], ['gerade', 24, 10], 'Standard');
+  const r = wahl({ linien: 'rund', knick: 40, radius: 6 });
+  assert.deepEqual([r.linien, r.knick, r.radius], ['rund', 40, 6]);
+  assert.equal(wahl({ linien: 'wellig' }).linien, 'gerade');
+  for (const knick of [5, 81, 'x', 12.5]) assert.equal(wahl({ knick }).knick, 24, String(knick));
+  assert.equal(wahl({ radius: 99 }).radius, 10);
+  assert.equal(wahl({ linien: 'eckig' }).knick, 24, 'ältere Datei: knick fehlt → Standard');
+  let p = setzeLinienWahl(createProject(), { linien: 'schwung', knick: 30 });
+  assert.deepEqual([anordnungsWahl(p).linien, anordnungsWahl(p).knick], ['schwung', 30]);
+  assert.equal(setzeLinienWahl(p, { linien: 'schwung', knick: 30 }), p, 'unverändert → dasselbe Objekt');
+  p = parseProject(serializeProject(p)).project;
+  assert.deepEqual([p.anordnung.linien, p.anordnung.knick, p.anordnung.radius], ['schwung', 30, 10]);
+});
+
+test('Auffächern wirkt nur bei rechtwinkligen und abgerundeten Linien', () => {
+  for (const [linien, soll] of [['gerade', false], ['eckig', true], ['rund', true], ['schwung', false]]) {
+    assert.equal(faechertAuf(anordnungsWahl({ anordnung: { linien, auffaechern: true } })), soll, linien);
+  }
+  assert.equal(faechertAuf(anordnungsWahl({ anordnung: { linien: 'eckig' } })), false);
 });

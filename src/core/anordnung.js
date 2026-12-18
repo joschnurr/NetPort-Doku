@@ -25,6 +25,21 @@ export const GRUPPIERUNGEN = [
   ['zweck', 'Gruppen nach Verwendung'],
 ];
 
+// Linienarten der Pfeile; Unbekanntes gilt als 'gerade'.
+export const LINIEN_ARTEN = [
+  ['gerade', 'Gerade'],
+  ['eckig', 'Rechtwinklig'],
+  ['rund', 'Rechtwinklig, Ecken abgerundet'],
+  ['schwung', 'Geschwungen'],
+];
+// Knickabstand: so weit läuft eine Linie gerade aus dem Gerät, bevor sie abbiegt. Unter 12 läge
+// der Knick im Ausweichrand des eigenen Geräts (linienfuehrung.js ABSTAND). Radius: abgerundete Ecken.
+export const LINIEN_WERTE = {
+  knick: { standard: 24, min: 12, max: 80 },
+  radius: { standard: 10, min: 2, max: 40 },
+};
+const linienWert = (v, k) => (Number.isInteger(v) && v >= LINIEN_WERTE[k].min && v <= LINIEN_WERTE[k].max ? v : LINIEN_WERTE[k].standard);
+
 const RAND = 40;
 const RASTER = 10;
 // Einstellbare Abstände (Pixel auf dem Blatt) mit Standard und erlaubtem Bereich.
@@ -54,7 +69,9 @@ export function anordnungsWahl(project) {
     gruppe: GRUPPIERUNGEN.some(([k]) => k === a.gruppe) ? a.gruppe : 'keine',
     reihenfolge: { zone: textListe(a.reihenfolge?.zone), zweck: textListe(a.reihenfolge?.zweck) },
     rahmen: a.rahmen === true,
-    linien: a.linien === 'eckig' ? 'eckig' : 'gerade',
+    linien: LINIEN_ARTEN.some(([k]) => k === a.linien) ? a.linien : 'gerade',
+    knick: linienWert(a.knick, 'knick'),
+    radius: linienWert(a.radius, 'radius'),
     auffaechern: a.auffaechern === true,
     seitlich: a.seitlich !== false, // Pfeile links ein, rechts aus – auch bei Geräten mit einem Anschluss (seit 0.8.2)
     gruppenAbstand: abstand(a.gruppenAbstand, 'gruppenAbstand'),
@@ -297,3 +314,16 @@ export function setzeLinien(project, linien) {
   if (wahl.linien === linien && project.anordnung) return project;
   return { ...project, anordnung: { ...wahl, linien } };
 }
+
+// Alles, was die Pfeile betrifft, auf einmal (Dialog „Verbindungslinien“): linien, knick, radius,
+// auffaechern, seitlich. Unverändert → dasselbe Objekt.
+export function setzeLinienWahl(project, aenderung) {
+  const wahl = anordnungsWahl(project);
+  const neu = anordnungsWahl({ anordnung: { ...wahl, ...aenderung } });
+  const gleich = ['linien', 'knick', 'radius', 'auffaechern', 'seitlich'].every((k) => neu[k] === wahl[k]);
+  if (gleich && project.anordnung) return project;
+  return { ...project, anordnung: neu };
+}
+
+// Auffächern wirkt nur, wo die Linien in Gängen laufen: rechtwinklig, auch mit runden Ecken.
+export const faechertAuf = (wahl) => wahl.auffaechern && (wahl.linien === 'eckig' || wahl.linien === 'rund');
