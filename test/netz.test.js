@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { praefixAusEingabe, maskeAusPraefix, maskeText, normalisiereGateway, netzInfo, ipMitPraefix } from '../src/core/netz.js';
-import { createProject, addDevice, dupliziereGeraet } from '../src/core/model.js';
+import { createProject, addDevice } from '../src/core/model.js';
 import { parseProject, serializeProject } from '../src/core/io.js';
 import { geraetZeilen } from '../src/core/geometry.js';
+import { dupliziere } from '../src/core/zwischenablage.js';
+// Ein Gerät duplizieren (seit 0.9 über Kopieren/Einfügen, mit Verbindungen).
+const dupliziereGeraet = (p, id) => { const r = dupliziere(p, [id]); return r.error ? r : { project: r.project, id: r.ids[0] }; };
 
 test('Subnetzmaske: /24, 24 und 255.255.255.0 ergeben dasselbe; Anzeige in beiden Schreibweisen', () => {
   for (const e of ['/24', '24', ' / 24 ', '255.255.255.0', '255.255.255.0 /24', '255.255.255.0/24']) assert.deepEqual(praefixAusEingabe(e), { praefix: 24 }, e);

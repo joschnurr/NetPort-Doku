@@ -14,6 +14,8 @@ import { darstellungsWerte, zeigtBemerkung } from '../core/darstellung.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { dienstName } from '../core/pool.js';
 import { anschluesseVon, sicht, hatMehrere } from '../core/anschluesse.js';
+import { gewaehlteGeraete } from '../core/store.js';
+import { waehleGeraete, umschalten } from './kopieren.js';
 import { bearbeiteGeraet, bearbeiteVerbindung, verbindeGeraete, zeigeFehler, zeigeHinweis } from './dialogs.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -31,14 +33,15 @@ export function mountCanvas(el, store) {
   el.innerHTML = `<svg xmlns="${NS}" class="blatt" tabindex="-1">
     <defs><marker id="pfeil" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path class="spitze" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-    <g class="welt"><g class="rahmen"></g><g class="kanten"></g><g class="geraete"></g><line class="vorschau" visibility="hidden" marker-end="url(#pfeil)"/></g></svg>
+    <g class="welt"><g class="rahmen"></g><g class="kanten"></g><g class="geraete"></g><line class="vorschau" visibility="hidden" marker-end="url(#pfeil)"/><rect class="lasso" visibility="hidden"/></g></svg>
     <div class="legende" hidden></div>
     <div class="zoom" role="group" aria-label="${T.zoom}"><button data-zoom="kleiner" title="${T.zoomKleiner}">−</button><button data-zoom="normal" class="stufe" title="${T.zoomNormal}">100 %</button><button data-zoom="groesser" title="${T.zoomGroesser}">+</button><button data-zoom="einpassen" title="${T.einpassen}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9"/></svg></button></div><div class="tipp" role="tooltip" hidden></div>`;
   const svg = el.querySelector('svg');
   const welt = svg.querySelector('.welt');
   const vorschau = svg.querySelector('.vorschau');
+  const lasso = svg.querySelector('.lasso');
   const ansicht = { x: 0, y: 0, k: 1 };
-  let verschoben = null; // { id, x, y } während eines Zugs – erst beim Loslassen in den Store
+  let verschoben = null; // { ids: Set, dx, dy } während eines Zugs – erst beim Loslassen in den Store
   // Ausweichende Linien sind teurer: Wege je Lage aller Geräte zwischenspeichern. Während
   // eines Zugs laufen die Pfeile des gezogenen Geräts einfach rechtwinklig; die übrigen
   // behalten ihren Weg, bis das Gerät losgelassen ist.
@@ -64,7 +67,7 @@ export function mountCanvas(el, store) {
     const r = svg.getBoundingClientRect();
     return { x: (e.clientX - r.left - ansicht.x) / ansicht.k, y: (e.clientY - r.top - ansicht.y) / ansicht.k };
   };
-  const mitZug = (d) => (verschoben?.id === d.id ? { ...d, x: verschoben.x, y: verschoben.y } : d);
+  const mitZug = (d) => (verschoben?.ids.has(d.id) ? { ...d, x: d.x + verschoben.dx, y: d.y + verschoben.dy } : d);
 
   const zeichne = () => {
     const { project, auswahl } = store.get();
@@ -91,7 +94,7 @@ export function mountCanvas(el, store) {
     const hindernisse = eckig ? [...rechtecke.values()] : [];
     const linie = (a, b, versatz, g) => {
       if (eckig) {
-        if (verschoben && (g.von === verschoben.id || g.nach === verschoben.id)) return einfachePunkte(a, b, versatz);
+        if (verschoben && (verschoben.ids.has(g.von) || verschoben.ids.has(g.nach))) return einfachePunkte(a, b, versatz);
         const schluessel = `${g.von}:${g.vonAnschluss}>${g.nach}:${g.nachAnschluss}>${versatz}>${a.andock?.y ?? ''}>${b.andock?.y ?? ''}`;
         if (!wege.karte.has(schluessel) || (!verschoben && wege.lage !== lage)) wege.karte.set(schluessel, umgehePunkte(a, b, hindernisse, versatz));
         return wege.karte.get(schluessel);
@@ -156,9 +159,10 @@ export function mountCanvas(el, store) {
     svg.querySelector('.rahmen').innerHTML = gruppenRahmen({ ...project, devices }).map((r) => `<g class="gruppe-rahmen"${r.farbe ? ` style="--farbe:${r.farbe}"` : ''}>
       <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="8"/><text x="${r.x + 10}" y="${r.y + 15}">${esc(r.gruppe)}</text></g>`).join('');
 
+    const gewaehlt = new Set(gewaehlteGeraete(auswahl));
     svg.querySelector('.geraete').innerHTML = devices.map((d) => {
       const r = rechtecke.get(d.id);
-      const aus = auswahl?.art === 'device' && auswahl.id === d.id;
+      const aus = gewaehlt.has(d.id);
       // Mit Symbol links oben rücken die Textzeilen ein.
       const symbol = symbolSvg(d.symbol, r.x + 8, r.y + 8, SYMBOL_GROESSE);
       const layout = geraetLayout(d, mitBemerkung);
@@ -332,6 +336,8 @@ export function mountCanvas(el, store) {
     // fokussiert und Entf würde dort Text löschen statt das ausgewählte Gerät.
     document.activeElement?.blur?.();
     svg.focus?.({ preventScroll: true });
+    // Eine Textmarkierung auf der Seite aufheben: Strg+C kopiert danach die gewählten Geräte.
+    window.getSelection?.()?.removeAllRanges?.();
     const start = { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType };
     const griffEl = e.target.closest('[data-griff]');
     if (griffEl) return void zieheZiel(e, start, griffEl);
@@ -357,17 +363,44 @@ export function mountCanvas(el, store) {
       e.preventDefault();
       const id = g.dataset.device;
       const d = store.get().project.devices.find((x) => x.id === id);
+      const strg = e.ctrlKey || e.metaKey;
+      // Gehört das Gerät zur Mehrfachauswahl, wandern alle gewählten mit.
+      const gewaehlt = gewaehlteGeraete(store.get().auswahl);
+      const ids = new Set(gewaehlt.includes(id) ? gewaehlt : [id]);
       zug(start, (ev) => {
         const p = inWelt(ev);
-        verschoben = { id, x: raster(d.x + p.x - p0.x), y: raster(d.y + p.y - p0.y) };
+        verschoben = { ids, dx: raster(d.x + p.x - p0.x) - d.x, dy: raster(d.y + p.y - p0.y) - d.y };
         zeichne();
       }, (bewegt) => {
         const ziel = verschoben;
         verschoben = null;
-        if (bewegt && ziel && (ziel.x !== d.x || ziel.y !== d.y)) store.apply((p) => updateDevice(p, id, { x: ziel.x, y: ziel.y }));
-        else zeichne();
-        store.setAuswahl({ art: 'device', id });
+        if (bewegt && ziel && (ziel.dx || ziel.dy)) {
+          store.apply((p) => p.devices.filter((x) => ids.has(x.id)).reduce((q, x) => updateDevice(q, x.id, { x: x.x + ziel.dx, y: x.y + ziel.dy }), p));
+        } else zeichne();
+        if (strg && !bewegt) umschalten(store, id);
+        else if (ids.size > 1) waehleGeraete(store, [...ids], id);
+        else store.setAuswahl({ art: 'device', id });
       }, () => { verschoben = null; zeichne(); });
+    } else if (e.shiftKey && !e.target.closest('[data-gruppe]')) {
+      // Umschalt+Ziehen auf leerer Fläche: Rahmen aufziehen, die berührten Geräte werden gewählt.
+      e.preventDefault(); // sonst markiert Umschalt+Ziehen Text der Seite
+      const rahmen = (ev) => { const p = inWelt(ev); return { x: Math.min(p.x, p0.x), y: Math.min(p.y, p0.y), w: Math.abs(p.x - p0.x), h: Math.abs(p.y - p0.y) }; };
+      const weg = () => lasso.setAttribute('visibility', 'hidden');
+      zug(start, (ev) => {
+        const r = rahmen(ev);
+        for (const [k, v] of Object.entries({ x: r.x, y: r.y, width: r.w, height: r.h })) lasso.setAttribute(k, v);
+        lasso.setAttribute('visibility', 'visible');
+      }, (bewegt, ev) => {
+        weg();
+        if (!bewegt) return void store.setAuswahl(null);
+        const r = rahmen(ev);
+        const mit = zeigtBemerkung(store.get().project);
+        const ids = store.get().project.devices.filter((x) => {
+          const q = geraetRechteck(x, mit);
+          return q.x < r.x + r.w && q.x + q.w > r.x && q.y < r.y + r.h && q.y + q.h > r.y;
+        }).map((x) => x.id);
+        waehleGeraete(store, ids);
+      }, weg);
     } else if (!e.target.closest('[data-gruppe]')) {
       const a0 = { x: ansicht.x, y: ansicht.y };
       zug(start, (ev) => {

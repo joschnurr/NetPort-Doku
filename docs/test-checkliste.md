@@ -278,3 +278,11 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 1. Anlage über „Öffnen“ laden → Export (Excel, CSV, PNG), Vorlage, Bibliothek: Speichern-Dialog startet im Ordner der Anlage; Import ebenso.
 2. Dialog abbrechen → nichts geschrieben, keine Meldung. Zieldatei in Excel geöffnet → verständliche Meldung.
 3. Nach „Neu“ oder in Firefox → Export landet im Download-Ordner.
+
+## Mehrfachauswahl, Kopieren, Einfügen, Duplizieren
+
+1. Strg+Klick auf zwei Geräte (Blatt und Liste links) → beide markiert; Umschalt+Ziehen auf leerer Fläche zieht einen Rahmen; Strg+A wählt alle.
+2. Gewählte Geräte gemeinsam ziehen → alle wandern, ein Strg+Z; Entf löscht alle.
+3. Roboter wählen, Strg+D → „Roboter 2“ mit denselben Verbindungen, IPs leer.
+4. Zelle wählen, Strg+C, zweites Fenster (auch anderer Browser) mit anderer Anlage, Strg+V → Geräte mit IPs und Verbindungen; Verbindung zu einem Gerät, das dort nicht existiert → Hinweis „weggelassen“.
+5. Strg+C/Strg+V in Eingabefeldern kopiert weiter Text; Kopie in Excel eingefügt → Tabelle.

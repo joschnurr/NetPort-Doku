@@ -1,7 +1,7 @@
 // Einstieg: Gerüst aufbauen, Store anlegen, Ansichten einhängen, Tastatur.
 import { T, esc } from './ui/texte.js';
 import { createStore } from './core/store.js';
-import { removeDevice, removeConnection } from './core/model.js';
+import { removeConnection } from './core/model.js';
 import { mountPoolPanel } from './ui/pool-panel.js';
 import { mountTable } from './ui/table.js';
 import { mountGeraeteTabelle } from './ui/geraete-tabelle.js';
@@ -13,6 +13,8 @@ import { mountLeiste } from './ui/leiste.js';
 import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung, setzeGruppenRahmen, setzeLinien, setzeAuffaechern, setzeSeitlich } from './core/anordnung.js';
 import { zeigeHinweis, bearbeiteReihenfolge, bearbeiteDarstellung, verwalteBilder } from './ui/dialogs.js';
 import { STAND, standKurz } from './ui/stand.js';
+import { gewaehlteGeraete } from './core/store.js';
+import { mountKopieren, dupliziereAuswahl, loescheGeraete, waehleGeraete } from './ui/kopieren.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
 const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete]];
@@ -161,7 +163,8 @@ zeigeThema();
 const loescheAuswahl = () => {
   const a = store.get().auswahl;
   if (!a) return;
-  store.apply((p) => (a.art === 'device' ? removeDevice(p, a.id) : removeConnection(p, a.id)));
+  if (a.art === 'device') loescheGeraete(store, gewaehlteGeraete(a));
+  else store.apply((p) => removeConnection(p, a.id));
 };
 
 document.addEventListener('keydown', (e) => {
@@ -180,6 +183,10 @@ document.addEventListener('keydown', (e) => {
   if (strg && !imFeld && taste === 'z' && !e.shiftKey) { e.preventDefault(); store.undo(); }
   else if (strg && !imFeld && (taste === 'y' || (taste === 'z' && e.shiftKey))) { e.preventDefault(); store.redo(); }
   else if (e.key === 'Delete' && !imFeld) { e.preventDefault(); loescheAuswahl(); }
+  // Strg+A wählt alle Geräte, Strg+D dupliziert die Auswahl (mit Verbindungen). Strg+C/Strg+V
+  // laufen über die copy/paste-Ereignisse (ui/kopieren.js).
+  else if (strg && !imFeld && taste === 'a') { e.preventDefault(); waehleGeraete(store, store.get().project.devices.map((d) => d.id)); }
+  else if (strg && !imFeld && taste === 'd') { e.preventDefault(); if (gewaehlteGeraete(store.get().auswahl).length) dupliziereAuswahl(store); }
 });
 
 window.addEventListener('beforeunload', (e) => {
@@ -188,6 +195,7 @@ window.addEventListener('beforeunload', (e) => {
   e.returnValue = '';
 });
 
+mountKopieren(store);
 notfallkopieAnbieten(store);
 
 export { store, blatt };

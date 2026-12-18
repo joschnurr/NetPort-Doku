@@ -2,8 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SYMBOLE, istSymbol, normalisiereSymbol, rateSymbol, symbolSvg, BILD_MAX } from '../src/core/symbole.js';
 import { STANDARD_POOL, parsePool, serializePool, setzeTyp, dupliziereTyp, symbolFuerTyp } from '../src/core/pool.js';
-import { createProject, addDevice, addConnection, dupliziereGeraet, freierName } from '../src/core/model.js';
+import { createProject, addDevice, addConnection, freierName } from '../src/core/model.js';
 import { parseProject, serializeProject } from '../src/core/io.js';
+import { dupliziere } from '../src/core/zwischenablage.js';
+// Ein Gerät duplizieren (seit 0.9 über Kopieren/Einfügen, mit Verbindungen).
+const dupliziereGeraet = (p, id) => { const r = dupliziere(p, [id]); return r.error ? r : { project: r.project, id: r.ids[0] }; };
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 
@@ -83,7 +86,7 @@ test('dupliziereTyp: Kopie mit freiem Namen direkt dahinter', () => {
   assert.equal(dupliziereTyp(STANDARD_POOL, 'gibtsnicht'), STANDARD_POOL);
 });
 
-test('dupliziereGeraet: Kopie mit Ports und Symbol, ohne IP und Verbindungen, Name nummeriert', () => {
+test('Duplizieren: Kopie mit Ports, Symbol und Verbindungen, ohne vergebene IP, Name nummeriert', () => {
   const a = addDevice(createProject(), { name: 'SPS', typ: 'SPS', ip: '10.0.0.5', symbol: 'sps', x: 100, y: 50, ports: [{ port: 102, protokoll: 'TCP', bezeichnung: 'S7' }] });
   const b = addDevice(a.project, { name: 'Server' });
   const p = addConnection(b.project, { von: b.id, nach: a.id, port: 102 }).project;
@@ -91,7 +94,7 @@ test('dupliziereGeraet: Kopie mit Ports und Symbol, ohne IP und Verbindungen, Na
   const kopie = r.project.devices.find((d) => d.id === r.id);
   assert.deepEqual({ ...kopie, id: undefined, anschluesse: undefined }, { id: undefined, anschluesse: undefined, name: 'SPS 2', typ: 'SPS', ip: '', maske: null, gateway: '', zone: '', bemerkung: '', x: 130, y: 80, ports: [{ port: 102, protokoll: 'TCP', bezeichnung: 'S7' }], ausgangsports: [], symbol: 'sps' });
   assert.deepEqual(kopie.anschluesse.map((x) => [x.name, x.ip]), [['X1', '']]);
-  assert.equal(r.project.connections.length, 1);
+  assert.deepEqual(r.project.connections.map((c) => [c.von, c.nach]), [[b.id, a.id], [b.id, r.id]]);
   assert.equal(dupliziereGeraet(r.project, r.id).project.devices.at(-1).name, 'SPS 3');
   assert.ok(dupliziereGeraet(p, 'weg').error);
   assert.equal(freierName([{ name: 'A' }], 'B'), 'B');

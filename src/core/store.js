@@ -18,6 +18,15 @@ function standardStorage() {
   return sicher(() => globalThis.localStorage ?? null);
 }
 
+// Gewählte Geräte (seit 0.9 auch mehrere): auswahl = { art: 'device', id, ids? } – id ist das zuletzt
+// angeklickte, ids (ab zwei Geräten) alle. Ergebnis: Liste der IDs, leer ohne Geräteauswahl.
+export const gewaehlteGeraete = (auswahl) => (auswahl?.art === 'device' ? (auswahl.ids?.length ? auswahl.ids : [auswahl.id]) : []);
+export const geraeteAuswahl = (ids, id = ids.at(-1)) => {
+  const liste = [...new Set(ids)];
+  if (!liste.length) return null;
+  return liste.length === 1 ? { art: 'device', id: liste[0] } : { art: 'device', id: liste.includes(id) ? id : liste.at(-1), ids: liste };
+};
+
 export function createStore({ storage = standardStorage(), project, pool } = {}) {
   const gemerkterPool = sicher(() => {
     const t = storage?.getItem(KEY_POOL);
@@ -33,6 +42,12 @@ export function createStore({ storage = standardStorage(), project, pool } = {})
 
   const auswahlNochGueltig = (auswahl, p) => {
     if (!auswahl) return null;
+    if (auswahl.art === 'device' && auswahl.ids) {
+      const da = new Set(p.devices.map((d) => d.id));
+      const ids = auswahl.ids.filter((id) => da.has(id));
+      if (!ids.length) return null;
+      return ids.length === 1 ? { art: 'device', id: ids[0] } : { art: 'device', id: da.has(auswahl.id) ? auswahl.id : ids[0], ids };
+    }
     const liste = auswahl.art === 'device' ? p.devices : p.connections;
     return liste.some((x) => x.id === auswahl.id) ? auswahl : null;
   };
