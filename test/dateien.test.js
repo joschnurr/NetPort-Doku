@@ -161,8 +161,13 @@ test('Darstellung kräftig: Blatt, Pfeilspitzen und Druckbild übernehmen die St
   s.klick(s.$('.menue [data-menue="darstellung"]'));
   const dlg = s.$('.dialog');
   s.setze(dlg.querySelector('[name="rahmen"]'), 'kraeftig');
-  s.setze(dlg.querySelector('[name="linie"]'), 'kraeftig');
   s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  // Die Linienstärke steht seit 0.10 im Dialog „Verbindungslinien“.
+  s.klick(s.$('.kopf [data-aktion="anordnen"]'));
+  s.klick(s.$('.menue [data-menue="linien"]'));
+  const linien = s.$('.dialog');
+  s.setze(linien.querySelector('[name="linie"]'), 'kraeftig');
+  s.klick(linien.querySelector('[data-aktion="ok"]'));
   assert.deepEqual(breiten(blatt), ['2.2', '2.6']);
   // Spitze 12.8·√(2.6/1.6) ≈ 16.3 px, in Einheiten der Linienstärke 2.6
   const marker = blatt.querySelector('marker');
@@ -173,7 +178,9 @@ test('Darstellung kräftig: Blatt, Pfeilspitzen und Druckbild übernehmen die St
   assert.deepEqual(breiten(bild), ['2.2', '2.6']);
   assert.match(bild.querySelector('style').textContent, /var\(--rahmen-breite[\s\S]*var\(--linien-breite/);
 
-  s.taste('z', { ctrlKey: true });
+  s.taste('z', { ctrlKey: true }); // Linienstärke (Dialog Verbindungslinien)
+  assert.deepEqual(breiten(blatt), ['2.2', '1.6']);
+  s.taste('z', { ctrlKey: true }); // Rahmen (Dialog Darstellung)
   assert.deepEqual(breiten(blatt), ['1.2', '1.6']);
 });
 

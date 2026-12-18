@@ -107,22 +107,22 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 4. „Gruppen nach Zone“ mit „Datenfluss oben → unten“: je Zone ein Band nebeneinander; mit „Spalten je Gruppe“ eine Spalte je Zone in der gewählten Reihenfolge; Raster: jede Zone beginnt eine neue Zeile; Kreis: jede Zone ein zusammenhängender Bogen.
 5. Speichern und neu öffnen → Gruppierung und Reihenfolge sind noch eingestellt (Häkchen im Menü, Reihenfolge im Dialog).
 6. „Reihenfolge der Gruppen …“ bei „Ohne Gruppen“ → Hinweis, erst Gruppen zu wählen.
-7. „Rahmen um Gruppen anzeigen“ (Häkchen): gestrichelter Rahmen mit Namen um jede Zone bzw. jede Verwendung (bei Verwendung in deren Farbe), Geräte ohne Zone/Verwendung ohne Rahmen; Gerät ziehen → Rahmen wächst mit; hell und dunkel lesbar.
+7. Gruppen einstellen … → „Rahmen um Gruppen anzeigen“: gestrichelter Rahmen mit Namen um jede Zone bzw. jede Verwendung (bei Verwendung in deren Farbe), Geräte ohne Zone/Verwendung ohne Rahmen; Gerät ziehen → Rahmen wächst mit; hell und dunkel lesbar.
 8. Rahmen in PNG und Druckansicht Übersicht sichtbar und nicht abgeschnitten; „Ansicht einpassen“ zeigt die Rahmen ganz.
 9. Ausschalten → Rahmen weg, Geräte bleiben stehen; Strg+Z schaltet wieder ein. Speichern/Öffnen behält die Einstellung.
-10. „Gruppen: Reihenfolge und Abstände …“: „Abstand zwischen Gruppen“ auf 200 → Gruppen rücken weiter auseinander; „Abstand Gerät – Rahmen“ auf 40 → Rahmen weiter um die Geräte; 5 oder 999 eingeben → Fehlermeldung im Dialog. Speichern/Öffnen behält die Werte.
+10. „Gruppen einstellen …“: „Abstand zwischen Gruppen“ auf 200 → Gruppen rücken weiter auseinander; „Abstand Gerät – Rahmen“ auf 40 → Rahmen weiter um die Geräte; 5 oder 999 eingeben → Fehlermeldung im Dialog. Speichern/Öffnen behält die Werte.
 11. Pool → „Standardpool“: 18 Typen, u. a. KASTO Genucenter, Oracel DB (Symbol Datenbank), KASTO Dialog WPF (nur Ausgangsports), Operator; Server mit 3389, 445, 6001, 6201, 8081.
 
 ## Rechtwinklige Linien
 
-1. Anordnen → „Rechtwinklige Linien (mit Ecken)“ (Häkchen): Pfeile laufen nur waagerecht/senkrecht mit möglichst wenigen Ecken; ohne Hindernis auf gleicher Höhe bleibt die Linie gerade.
+1. Anordnen → Verbindungslinien … → Linienart „Rechtwinklig“: Pfeile laufen nur waagerecht/senkrecht mit möglichst wenigen Ecken; ohne Hindernis auf gleicher Höhe bleibt die Linie gerade.
 2. A→B und B→A: beide Linien laufen getrennt nebeneinander, auch durch die Ecken.
 3. Pfeilspitze zeigt ins Ziel, Beschriftung sitzt auf dem längsten Stück; Klick auf Linie/Port wählt wie gewohnt.
 4. Gerät ziehen → seine Pfeile laufen währenddessen einfach rechtwinklig; nach dem Loslassen werden alle Pfeile neu geführt und weichen dem Gerät aus.
 5. PNG und Druckansicht zeigen die eckigen Linien; Ausschalten → wieder gerade; Speichern/Öffnen behält die Einstellung.
 6. Ausweichen: drei Geräte in einer Reihe, Pfeil vom linken zum rechten → die Linie läuft mit etwas Abstand um das mittlere Gerät herum, nie hindurch; eine Wand aus Geräten wird außen umgangen.
 7. Größere Anlage (ca. 30 Geräte) mit eckigen Linien: Loslassen nach dem Ziehen reagiert ohne spürbare Verzögerung.
-8. „Pfeile im selben Gang auffächern“ (nur zusammen mit rechtwinkligen Linien; sonst Hinweis): mehrere Pfeile von links in dasselbe Ziel → die gemeinsamen Stücke liegen nebeneinander statt übereinander, jeweils wenige Pixel Abstand, kein Pfeil rutscht in ein Gerät; Ausschalten → wieder übereinander.
+8. „Pfeile im selben Gang auffächern“ (im Dialog Verbindungslinien; nur bei rechtwinklig/abgerundet wählbar): mehrere Pfeile von links in dasselbe Ziel → die gemeinsamen Stücke liegen nebeneinander statt übereinander, jeweils wenige Pixel Abstand, kein Pfeil rutscht in ein Gerät; Ausschalten → wieder übereinander.
 
 ## Lange Texte in Geräte-Boxen
 
@@ -189,7 +189,7 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 
 ## Darstellung (0.7)
 
-1. Anordnen → „Darstellung (Strichstärken) …“: Rahmen und Linien je dünn/normal/kräftig → Blatt ändert sich sofort; Strg+Z nimmt es zurück.
+1. Anordnen → „Darstellung …“: Geräterahmen dünn/normal/kräftig; Linienstärke unter „Verbindungslinien …“ → Blatt ändert sich sofort; Strg+Z nimmt es zurück.
 2. „Kräftig“ für Linien: Pfeilspitzen größer, aber nicht klobig; ausgewählter Pfeil/Gerät bleibt sichtbar kräftiger.
 3. Export → PNG und Druckansichten zeigen dieselben Stärken wie das Blatt.
 4. Anlage speichern, neu öffnen → Strichstärken sind wieder da; alte Anlage ohne Einstellung → normal.
@@ -228,7 +228,7 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 ## Links ein, rechts aus für alle Geräte; Leiste ausblenden (0.8.2)
 
 1. Gerät mit einem Anschluss: eingehende Pfeile kommen links an, ausgehende gehen rechts ab (gerade und rechtwinklig); Ziel links vom Quellgerät → Linie läuft außen herum.
-2. Anordnen → „Pfeile links ein, rechts aus (alle Geräte)“ ausschalten → Geräte mit einem Anschluss nehmen wieder die günstigste Seite; Geräte mit mehreren Anschlüssen docken weiter am Anschluss an. Einstellung wird mit der Anlage gespeichert, Strg+Z nimmt sie zurück.
+2. Anordnen → Verbindungslinien … → „Pfeile links ein, rechts aus (alle Geräte)“ ausschalten → Geräte mit einem Anschluss nehmen wieder die günstigste Seite; Geräte mit mehreren Anschlüssen docken weiter am Anschluss an. Einstellung wird mit der Anlage gespeichert, Strg+Z nimmt sie zurück.
 3. Leiste: Knopf ⇤ oben rechts im Gerätepool → Leiste verschwindet, links bleibt ein schmaler Streifen „Gerätepool“, das Blatt wird breiter.
 4. Maus auf den Streifen (oder antippen) → Leiste klappt über dem Blatt auf; Typ anklicken oder aufs Blatt ziehen funktioniert; Maus weg bzw. aufs Blatt tippen → klappt wieder zu.
 5. In der aufgeklappten Leiste 📌 → wieder angepinnt. Nach Neuladen bleibt die Wahl erhalten.
@@ -286,3 +286,13 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 3. Roboter wählen, Strg+D → „Roboter 2“ mit denselben Verbindungen, IPs leer.
 4. Zelle wählen, Strg+C, zweites Fenster (auch anderer Browser) mit anderer Anlage, Strg+V → Geräte mit IPs und Verbindungen; Verbindung zu einem Gerät, das dort nicht existiert → Hinweis „weggelassen“.
 5. Strg+C/Strg+V in Eingabefeldern kopiert weiter Text; Kopie in Excel eingefügt → Tabelle.
+
+## Verbindungslinien (0.10)
+
+1. Menü Anordnen: Anordnungen, Gruppen (Häkchen), „Gruppen einstellen …“, „Verbindungslinien …“, „Darstellung …“, „Ansicht einpassen“ – sonst nichts.
+2. Verbindungslinien …: Linienart wechseln → Blatt zeigt sie sofort; Abbrechen oder Esc → wie vorher, kein Strg+Z-Schritt; OK → ein Strg+Z-Schritt.
+3. Knickabstand 12 → 60: Pfeile laufen weiter gerade aus dem Gerät, bevor sie abbiegen (ankommend und abgehend); zwei nah gegenüberstehende Geräte → Knick in der Mitte der Lücke, kein Haken; Gerät direkt daneben → Linie knickt früher und wird trotzdem gefunden.
+4. „Abgerundet“: Ecken als Bögen; Eckenradius 2 → 40 sichtbar; Auffächern wirkt weiter.
+5. „Geschwungen“: weiche Kurven, Pfeilspitze zeigt ins Ziel; Beschriftung auf der Kurve; Gerät ziehen → Kurven folgen.
+6. PNG und Druck zeigen dieselbe Linienart; Speichern und wieder öffnen → Wahl bleibt.
+7. Gruppen einstellen … ohne Gruppen: Hinweis statt Reihenfolge, Abstände und Rahmen trotzdem einstellbar.

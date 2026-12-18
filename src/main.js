@@ -10,8 +10,8 @@ import { speichere, speichereUnter, aktuelleDatei, importiere, exportGeraeteCsv,
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
 import { mountLeiste } from './ui/leiste.js';
-import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung, setzeGruppenRahmen, setzeLinien, setzeAuffaechern, setzeSeitlich } from './core/anordnung.js';
-import { zeigeHinweis, bearbeiteReihenfolge, bearbeiteDarstellung, verwalteBilder } from './ui/dialogs.js';
+import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung } from './core/anordnung.js';
+import { zeigeHinweis, bearbeiteGruppen, bearbeiteLinien, bearbeiteDarstellung, verwalteBilder } from './ui/dialogs.js';
 import { STAND, standKurz } from './ui/stand.js';
 import { gewaehlteGeraete } from './core/store.js';
 import { mountKopieren, dupliziereAuswahl, loescheGeraete, waehleGeraete } from './ui/kopieren.js';
@@ -118,22 +118,13 @@ const AKTIONEN = {
   export: (k) => zeigeMenue(k, [['xlsx', T.xlsx, () => exportXlsx(store)], ['csv', T.csv, () => exportCsv(store)], ['geraete-csv', T.geraeteCsv, () => exportGeraeteCsv(store)], ['png', T.png, () => exportPng(store, svg())],
     ['uebersicht', T.druckUebersicht, () => druckansicht(store, 'uebersicht', svg())], ['freigabe', T.druckFreigabe, () => druckansicht(store, 'freigabe', svg())],
     ['doku', T.druckDoku, () => druckansicht(store, 'doku', svg())]]),
+  // Kurz: Anordnungen, Gruppierungen, dann die Einstellungen in Dialogen.
   anordnen: (k) => {
     const wahl = anordnungsWahl(store.get().project);
     zeigeMenue(k, [...ANORDNUNGEN.map(([art, l]) => [art, l, () => ordne({ art })]), ['-'],
       ...GRUPPIERUNGEN.map(([g, l]) => [`gruppe-${g}`, l, () => ordne({ gruppe: g }), wahl.gruppe === g]),
-      ['reihenfolge', T.gruppenReihenfolge, () => bearbeiteReihenfolge(store, () => { blatt.einpassen(); zeigeHinweis(T.angeordnet); })],
-      ['rahmen', T.gruppenRahmen, () => {
-        store.apply((p) => setzeGruppenRahmen(p, !wahl.rahmen));
-        if (!wahl.rahmen && wahl.gruppe === 'keine') zeigeHinweis(T.rahmenOhneGruppen);
-        else blatt.einpassen();
-      }, wahl.rahmen],
-      ['linien', T.linienEckig, () => store.apply((p) => setzeLinien(p, wahl.linien === 'eckig' ? 'gerade' : 'eckig')), wahl.linien === 'eckig'],
-      ['auffaechern', T.auffaechern, () => {
-        store.apply((p) => setzeAuffaechern(p, !wahl.auffaechern));
-        if (!wahl.auffaechern && wahl.linien !== 'eckig') zeigeHinweis(T.auffaechernNurEckig);
-      }, wahl.auffaechern],
-      ['seitlich', T.seitlich, () => store.apply((p) => setzeSeitlich(p, !wahl.seitlich)), wahl.seitlich], ['-'],
+      ['gruppen', T.gruppenEinstellen, () => bearbeiteGruppen(store, () => { blatt.einpassen(); zeigeHinweis(T.angeordnet); })], ['-'],
+      ['linien', T.verbindungslinien, () => bearbeiteLinien(store, blatt)],
       ['darstellung', T.darstellung, () => bearbeiteDarstellung(store)],
       ['einpassen', T.einpassen, () => blatt.einpassen()]]);
   },

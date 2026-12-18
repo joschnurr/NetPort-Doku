@@ -67,7 +67,7 @@ test('Oberfläche: Anordnen-Menü ordnet an, Strg+Z stellt die vorige Anordnung 
   const lage = () => [...s.w.document.querySelectorAll('#blatt .geraet rect')].map((r) => `${r.getAttribute('x')},${r.getAttribute('y')}`).join(' ');
   const vorher = lage();
   s.klick(s.$('.kopf [data-aktion="anordnen"]'));
-  assert.equal(s.w.document.querySelectorAll('.menue [data-menue]').length, 15); // seit 0.8.2 mit „Pfeile links ein, rechts aus“
+  assert.deepEqual(s.$$('.menue [data-menue]').map((b) => b.dataset.menue), ['fluss-lr', 'fluss-ob', 'spalten', 'raster', 'kreis', 'gruppe-keine', 'gruppe-zone', 'gruppe-zweck', 'gruppen', 'linien', 'darstellung', 'einpassen']); // seit 0.10 kurz, Einstellungen in Dialogen
   assert.ok(s.$('.menue [data-menue="gruppe-keine"]').classList.contains('aktiv'));
   s.klick(s.$('.menue [data-menue="fluss-ob"]'));
   assert.notEqual(lage(), vorher);
@@ -156,7 +156,7 @@ test('Oberfläche: Gruppen nach Zone wählen, Reihenfolge im Dialog ändern, Str
   const x = () => [...s.w.document.querySelectorAll('#blatt .geraet > rect')].map((r) => Number(r.getAttribute('x')));
   let lage = x();
   assert.ok(lage[0] > lage[1] && lage[1] === lage[2], 'A links, B rechts');
-  menue('reihenfolge');
+  menue('gruppen');
   const dlg = s.$('.dialog');
   assert.equal(dlg.querySelector('[name="gruppenAbstand"]').value, '80');
   const liste = () => [...dlg.querySelectorAll('.reihenfolge li')].map((li) => li.dataset.gruppe);
@@ -215,14 +215,26 @@ test('Oberfläche: Rahmen um Gruppen ein- und ausschalten', async () => {
   s.setze(zeilen[0].querySelector('[name="zone"]'), 'DMZ');
   s.setze(zeilen[1].querySelector('[name="zone"]'), 'Anlage');
   const menue = (k) => { s.klick(s.$('.kopf [data-aktion="anordnen"]')); s.klick(s.$(`.menue [data-menue="${k}"]`)); };
-  menue('rahmen');
+  // Rahmen schalten im Dialog „Gruppen einstellen“ – auch ohne Gruppen (dann mit Hinweis).
+  const rahmen = (an) => {
+    menue('gruppen');
+    const dlg = s.$('.dialog');
+    dlg.querySelector('[name="rahmen"]').checked = an;
+    s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  };
+  menue('gruppen');
+  assert.match(s.$('.dialog').textContent, /Gruppen nach Zone oder Verwendung wählen/);
+  assert.equal(s.$('.dialog .reihenfolge'), null, 'ohne Gruppen keine Reihenfolge');
+  s.klick(s.$('.dialog [data-aktion="abbrechen"]'));
+  rahmen(true);
   assert.equal(s.$$('#blatt .gruppe-rahmen').length, 0, 'ohne Gruppen keine Rahmen');
   assert.match(s.$('#meldung').textContent, /sobald/);
   menue('gruppe-zone');
   assert.deepEqual(s.$$('#blatt .gruppe-rahmen text').map((t) => t.textContent), ['Anlage', 'DMZ']);
-  s.klick(s.$('.kopf [data-aktion="anordnen"]'));
-  assert.ok(s.$('.menue [data-menue="rahmen"]').classList.contains('aktiv'));
-  s.klick(s.$('.menue [data-menue="rahmen"]'));
+  menue('gruppen');
+  assert.ok(s.$('.dialog [name="rahmen"]').checked);
+  s.klick(s.$('.dialog [data-aktion="abbrechen"]'));
+  rahmen(false);
   assert.equal(s.$$('#blatt .gruppe-rahmen').length, 0);
   s.taste('z', { ctrlKey: true });
   assert.equal(s.$$('#blatt .gruppe-rahmen').length, 2);
@@ -263,7 +275,7 @@ test('Oberfläche: Abstände im Gruppen-Dialog setzen, ungültige Eingabe bleibt
   menue('gruppe-zone');
   const x = () => [...s.w.document.querySelectorAll('#blatt .geraet > rect')].map((r) => Number(r.getAttribute('x')));
   const vorher = x()[1] - x()[0];
-  menue('reihenfolge');
+  menue('gruppen');
   let dlg = s.$('.dialog');
   s.setze(dlg.querySelector('[name="gruppenAbstand"]'), '5');
   s.klick(dlg.querySelector('[data-aktion="ok"]'));
@@ -272,13 +284,13 @@ test('Oberfläche: Abstände im Gruppen-Dialog setzen, ungültige Eingabe bleibt
   s.klick(dlg.querySelector('[data-aktion="ok"]'));
   assert.equal(s.$('.dialog'), null);
   assert.equal(x()[1] - x()[0], vorher + 100);
-  menue('reihenfolge');
+  menue('gruppen');
   dlg = s.$('.dialog');
   assert.equal(dlg.querySelector('[name="gruppenAbstand"]').value, '180');
   assert.equal(dlg.querySelector('[name="rahmenRand"]').value, '14');
 });
 
-test('Oberfläche: rechtwinklige Linien ein- und ausschalten, gespeichert in der Anlage', async () => {
+async function zweiVerbunden() {
   const s = await ladeSeite();
   for (const t of ['Router', 'Server']) s.klick(s.$(`[data-typ="${t}"]`));
   const ids = s.$$('li[data-device]').map((li) => li.dataset.device);
@@ -288,31 +300,94 @@ test('Oberfläche: rechtwinklige Linien ein- und ausschalten, gespeichert in der
   s.setze(zeile.querySelector('[name="port"]'), '443');
   s.klick(zeile.querySelector('[data-aktion="verbindung-hinzufuegen"]'));
   const menue = (k) => { s.klick(s.$('.kopf [data-aktion="anordnen"]')); s.klick(s.$(`.menue [data-menue="${k}"]`)); };
+  // Dialog „Verbindungslinien“ öffnen, Felder setzen (Vorschau), optional OK.
+  const linien = (werte, ok = true) => {
+    menue('linien');
+    const dlg = s.$('.dialog');
+    for (const [k, v] of Object.entries(werte)) {
+      const el = dlg.querySelector(`[name="${k}"]`);
+      if (el.type === 'checkbox') { el.checked = v; el.dispatchEvent(new s.w.Event('change', { bubbles: true })); } else s.setze(el, String(v));
+    }
+    if (ok) s.klick(dlg.querySelector('[data-aktion="ok"]'));
+    return dlg;
+  };
+  const punkte = () => s.$('#blatt .kante polyline.strich').getAttribute('points').split(' ').map((p) => p.split(',').map(Number));
+  const pfad = () => s.$('#blatt .kante path.strich')?.getAttribute('d') ?? null;
+  return { s, menue, linien, punkte, pfad };
+}
+const rechtwinklig = (p) => p.slice(1).every(([x, y], i) => x === p[i][0] || y === p[i][1]);
+
+test('Oberfläche: Linienart im Dialog „Verbindungslinien“ – rechtwinklig, Strg+Z', async () => {
+  const { s, menue, linien, punkte } = await zweiVerbunden();
   menue('fluss-ob'); // übereinander, seitlich etwas versetzt ist hier egal – die Linie hat 2 oder 4 Punkte
-  menue('seitlich'); // ohne festes Andocken links/rechts: gerade Linie von Rand zu Rand
-  const punkte = () => s.$('#blatt .kante .strich').getAttribute('points').split(' ').map((p) => p.split(',').map(Number));
+  linien({ seitlich: false }); // ohne festes Andocken links/rechts: gerade Linie von Rand zu Rand
   assert.equal(punkte().length, 2);
+  linien({ linien: 'eckig' });
+  assert.ok(rechtwinklig(punkte()), JSON.stringify(punkte()));
   menue('linien');
-  const eckig = punkte();
-  assert.ok(eckig.slice(1).every(([x, y], i) => x === eckig[i][0] || y === eckig[i][1]), JSON.stringify(eckig));
-  s.klick(s.$('.kopf [data-aktion="anordnen"]'));
-  assert.ok(s.$('.menue [data-menue="linien"]').classList.contains('aktiv'));
-  s.klick(s.$('.menue [data-menue="linien"]'));
+  assert.equal(s.$('.dialog [name="linien"]').value, 'eckig');
+  assert.ok(s.$('.dialog [name="radius"]').disabled, 'Radius nur bei abgerundeten Linien');
+  assert.ok(!s.$('.dialog [name="auffaechern"]').disabled);
+  s.klick(s.$('.dialog [data-aktion="abbrechen"]'));
+  linien({ linien: 'gerade' });
+  assert.equal(s.$('.dialog'), null);
   s.taste('z', { ctrlKey: true });
-  assert.ok(punkte().slice(1).every(([x, y], i) => x === punkte()[i][0] || y === punkte()[i][1]), 'Strg+Z → wieder rechtwinklig');
+  assert.ok(rechtwinklig(punkte()), 'Strg+Z → wieder rechtwinklig');
 });
 
-test('Oberfläche: Auffächern schalten – Hinweis ohne rechtwinklige Linien, Häkchen, gespeichert', async () => {
-  const s = await ladeSeite();
-  s.klick(s.$('[data-typ="Router"]'));
-  const menue = (k) => { s.klick(s.$('.kopf [data-aktion="anordnen"]')); s.klick(s.$(`.menue [data-menue="${k}"]`)); };
-  menue('auffaechern');
-  assert.match(s.$('#meldung').textContent, /rechtwinklig/);
-  s.klick(s.$('.kopf [data-aktion="anordnen"]'));
-  assert.ok(s.$('.menue [data-menue="auffaechern"]').classList.contains('aktiv'));
-  s.klick(s.$('.menue [data-menue="auffaechern"]'));
-  s.klick(s.$('.kopf [data-aktion="anordnen"]'));
-  assert.ok(!s.$('.menue [data-menue="auffaechern"]').classList.contains('aktiv'));
+test('Oberfläche: abgerundet und geschwungen zeichnen Pfade; Vorschau, Abbrechen ohne Änderung', async () => {
+  const { s, menue, linien, punkte, pfad } = await zweiVerbunden();
+  menue('fluss-ob');
+  linien({ linien: 'eckig' });
+  const eckig = punkte();
+  // Vorschau: sofort sichtbar, Abbrechen stellt alles wieder her.
+  const dlg = linien({ linien: 'rund', radius: 8 }, false);
+  assert.match(pfad(), / Q/, 'abgerundete Ecken');
+  assert.ok(!dlg.querySelector('[name="radius"]').disabled);
+  s.setze(dlg.querySelector('[name="linien"]'), 'schwung');
+  assert.match(pfad(), /^M[\d.,-]+ C/, 'geschwungen');
+  assert.ok(dlg.querySelector('[name="auffaechern"]').disabled, 'kein Auffächern bei geschwungen');
+  s.klick(dlg.querySelector('[data-aktion="abbrechen"]'));
+  assert.equal(pfad(), null);
+  assert.deepEqual(punkte(), eckig);
+  // Esc schließt ebenso ohne Änderung.
+  const dlg2 = linien({ linien: 'schwung' }, false);
+  dlg2.dispatchEvent(new s.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(pfad(), null);
+  // OK = ein Schritt; Strg+Z → wieder rechtwinklig ohne Pfad.
+  linien({ linien: 'rund' });
+  assert.match(pfad(), / Q/);
+  s.taste('z', { ctrlKey: true });
+  assert.equal(pfad(), null);
+  assert.deepEqual(punkte(), eckig);
+});
+
+test('Oberfläche: Knickabstand – ungültige Zahl meldet Fehler, gültige wird übernommen', async () => {
+  const { s, menue, linien } = await zweiVerbunden();
+  linien({ linien: 'eckig' });
+  const dlg = linien({ knick: 5 });
+  assert.match(dlg.querySelector('.fehler').textContent, /12 bis 80/);
+  s.setze(dlg.querySelector('[name="knick"]'), '60');
+  s.klick(dlg.querySelector('[data-aktion="ok"]'));
+  assert.equal(s.$('.dialog'), null);
+  menue('linien');
+  assert.equal(s.$('.dialog [name="knick"]').value, '60');
+});
+
+test('Oberfläche: Linienstärke im Dialog „Verbindungslinien“, nicht mehr in „Darstellung“', async () => {
+  const { s, menue, linien } = await zweiVerbunden();
+  menue('darstellung');
+  assert.equal(s.$('.dialog [name="linie"]'), null);
+  s.klick(s.$('.dialog [data-aktion="abbrechen"]'));
+  linien({ linie: 'kraeftig' });
+  assert.equal(s.$('#blatt svg').style.getPropertyValue('--linien-breite'), '2.6');
+});
+
+test('Oberfläche: Auffächern im Dialog – Haken bleibt gespeichert', async () => {
+  const { s, menue, linien } = await zweiVerbunden();
+  linien({ linien: 'eckig', auffaechern: true });
+  menue('linien');
+  assert.ok(s.$('.dialog [name="auffaechern"]').checked);
 });
 
 test('Auffächern wird in der Anlage-Datei gespeichert', () => {
