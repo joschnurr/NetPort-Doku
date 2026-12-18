@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ladeSeite } from './helfer-ui.js';
+import { STANDARD_POOL } from '../src/core/pool.js';
 
 // Browser-Schnittstellen, die jsdom nicht hat oder die einen Dialog öffnen würden, abfangen.
 function attrappen({ antwort = true, notfall } = {}) {
@@ -125,7 +126,7 @@ test('Projektdatei als Bibliothek laden → Meldung, Bibliothek unverändert', a
   menue(s, 'bibliothek', 'ersetzen');
   await waehleDatei(s, a.log, '{"formatVersion":1,"meta":{},"devices":[],"connections":[]}');
   assert.match(s.$('#meldung').textContent, /Gerätepool/);
-  assert.equal(s.$$('[data-typ]').length, 18);
+  assert.equal(s.$$('[data-typ]').length, STANDARD_POOL.typen.length);
 });
 
 test('CSV-Regel-Freigabeliste: Dateiname, BOM, Semikolon im Zweck gequotet', async () => {
@@ -448,7 +449,7 @@ test('Bibliothek hinzuladen: Datei eines Kollegen wird zusammengeführt und geme
   await waehleDatei(s, a.log, kollege);
   assert.match(s.$('#meldung').textContent, /1 Gerätetyp.*1 Bild/);
   assert.ok(s.$('[data-typ="Fremdtyp"]'));
-  assert.equal(s.$$('[data-typ]').length, 19, 'die 18 eigenen bleiben');
+  assert.equal(s.$$('[data-typ]').length, STANDARD_POOL.typen.length + 1, 'die bisherigen Typen bleiben');
   menue(s, 'bibliothek', 'speichern');
   const d = a.log.downloads.at(-1);
   assert.equal(d.name, 'Bibliothek.netport-bibliothek.json');

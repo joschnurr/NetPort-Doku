@@ -399,7 +399,7 @@ test('Auffächern wird in der Anlage-Datei gespeichert', () => {
 
 test('Breite Boxen (langer Text) überlappen bei keiner Anordnung', () => {
   let { p } = anlage();
-  const lang = [445, 6001, 6201, 8081, 1521, 3389, 5900].map((port) => ({ port, protokoll: 'TCP', bezeichnung: '' }));
+  const lang = [445, 1433, 5432, 8080, 1521, 3389, 5900].map((port) => ({ port, protokoll: 'TCP', bezeichnung: '' }));
   p = { ...p, devices: p.devices.map((d, i) => (i % 2 ? { ...d, name: `${d.name} mit sehr langem Namen`, ausgangsports: lang } : d)) };
   for (const [art] of ANORDNUNGEN) {
     for (const gruppe of ['keine', 'zone']) {

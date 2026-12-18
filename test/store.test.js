@@ -149,9 +149,9 @@ test('eigener Pool wird im Browser gemerkt und beim nächsten Start geladen', as
   const { setzeTyp } = await import('../src/core/pool.js');
   const storage = fakeStorage();
   const s = createStore({ storage });
-  s.setPool(setzeTyp(STANDARD_POOL, { name: 'ProControl', ports: [{ port: 5900 }, { port: 102 }] }));
+  s.setPool(setzeTyp(STANDARD_POOL, { name: 'Testpanel', ports: [{ port: 5900 }, { port: 102 }] }));
   const s2 = createStore({ storage });
-  assert.ok(s2.get().pool.typen.some((t) => t.name === 'ProControl'));
+  assert.ok(s2.get().pool.typen.some((t) => t.name === 'Testpanel'));
   storage.setItem('netzplan.pool', 'kaputt');
   assert.equal(createStore({ storage }).get().pool, STANDARD_POOL);
 });

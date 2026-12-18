@@ -49,7 +49,7 @@ test('Dienst: Bezeichnung am Ziel vor Ausgang der Quelle vor Standardname', () =
 test('Oberfläche: Ausgangsports im Gerätedialog und als Vorschlag beim Verbinden', async () => {
   const s = await ladeSeite();
   const alle = (sel) => [...s.w.document.querySelectorAll(sel)];
-  s.klick(s.$('[data-typ="Terminal"]'));
+  s.klick(s.$('[data-typ="Bedienpanel"]'));
   s.klick(s.$('[data-typ="Extern/Internet"]'));
   const ids = alle('li[data-device]').map((li) => li.dataset.device);
   s.$('li[data-device]').dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
@@ -66,7 +66,7 @@ test('Oberfläche: Ausgangsports im Gerätedialog und als Vorschlag beim Verbind
   s.setze(zeile.querySelector('[name="von"]'), ids[0]);
   s.setze(zeile.querySelector('[name="nach"]'), ids[1]);
   const liste = s.w.document.getElementById(zeile.querySelector('[name="port"]').getAttribute('list'));
-  assert.deepEqual([...liste.options].map((o) => o.value), ['22', '1022', '443'], 'erst Eingänge des Ziels, dann Ausgang der Quelle');
+  assert.deepEqual([...liste.options].map((o) => o.value), ['22', '443'], 'erst Eingänge des Ziels, dann Ausgang der Quelle');
 
   s.klick(s.$('[data-reiter="geraete"]'));
   assert.equal(s.$('#tab-geraete tr[data-device] .ports.aus').textContent, '443');

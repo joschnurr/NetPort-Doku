@@ -22,9 +22,9 @@ test('istSymbol: eingebaut, leer, data:image-URL; sonst nicht', () => {
 test('rateSymbol erkennt typische Namen', () => {
   assert.equal(rateSymbol('Extern/Internet'), 'cloud');
   assert.equal(rateSymbol('Webcam'), 'kamera');
-  assert.equal(rateSymbol('Terminal'), 'panel');
-  assert.equal(rateSymbol('SPS-Tia'), 'sps');
-  assert.equal(rateSymbol('Genubox'), 'fernwartung');
+  assert.equal(rateSymbol('Bedienpanel'), 'panel');
+  assert.equal(rateSymbol('SPS Halle 2'), 'sps');
+  assert.equal(rateSymbol('Fernwartungsbox'), 'fernwartung');
   assert.equal(rateSymbol('OPC-Gerät'), 'sonstiges');
   assert.equal(rateSymbol('Büro-PC'), 'pc');
   assert.equal(rateSymbol('SQL-Server'), 'datenbank');

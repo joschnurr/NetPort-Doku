@@ -1,43 +1,34 @@
 // Gerätepool: Gerätetypen mit vorbelegten Eingangs- und Ausgangsports (ausgehende Verbindungen).
-// Der Standard-Pool ging aus den AutoRules von PortCheck hervor und ist mit dem gepflegten
-// Gerätepool abgeglichen (zusätzliche Typen, Ports, Ausgangsports, Symbole).
+// Der eingebaute Standard-Pool enthält nur allgemeine Typen ohne Hersteller- oder Kundennamen;
+// eigene Typen kommen über die Bibliothek (Datei auf dem eigenen Rechner, nicht im Repo).
 import { FORMAT_VERSION, normalizePort, normalizeProtokoll } from './model.js';
 import { normalisiereSymbol, rateSymbol, istBild } from './symbole.js';
 import { sicht } from './anschluesse.js';
 
 export const PORT_NAMEN = {
-  22: 'SSH', 80: 'HTTP', 102: 'S7', 443: 'HTTPS', 3389: 'RDP', 5631: 'pcAnywhere', 5900: 'VNC', 10010: 'PNOZ',
+  22: 'SSH', 80: 'HTTP', 102: 'S7', 443: 'HTTPS', 3389: 'RDP', 5631: 'pcAnywhere', 5900: 'VNC',
 };
 
 const tcp = (port) => ({ port, protokoll: 'TCP', bezeichnung: PORT_NAMEN[port] ?? '' });
 const typ = (name, ports, symbol = rateSymbol(name)) => ({ name, symbol, ports: ports.map(tcp), ausgangsports: [] });
 
-// Standard-Pool: abgeglichen mit dem gepflegten Gerätepool (Stand 2026-12). Ports je Typ als
-// [Port, Bezeichnung], alle TCP; Ausgangsports = Verbindungen, die das Gerät selbst aufbaut.
+// Standard-Pool: allgemeine Typen. Ports je Typ als [Port, Bezeichnung], alle TCP;
+// Ausgangsports = Verbindungen, die das Gerät selbst aufbaut.
 const tcpMit = ([port, bezeichnung]) => ({ port, protokoll: 'TCP', bezeichnung });
 const standardTyp = (name, symbol, ports, aus = []) => ({ name, symbol, ports: ports.map(tcpMit), ausgangsports: aus.map(tcpMit) });
 
 export const STANDARD_POOL = Object.freeze({
   formatVersion: FORMAT_VERSION,
   typen: [
-    standardTyp('EasyControl', 'sps', [[80, 'HTTP'], [102, 'S7'], [5900, 'VNC']]),
-    standardTyp('Genubox', 'fernwartung', [[22, 'SSH'], [443, 'HTTPS']], [[22, 'sshVPN'], [1022, 'autoupdate']]),
-    standardTyp('Grossenbacher', 'sonstiges', [[102, 'S7'], [5900, 'VNC']]),
-    standardTyp('pnoz', 'sensor', [[10010, 'PNOZ']]),
-    standardTyp('Pro / Exp Control', 'sps', [[102, 'S7'], [5900, 'VNC']]),
-    standardTyp('Server', 'server', [[3389, 'RDP'], [445, 'SMB'], [6001, 'IPC'], [6201, 'RPC'], [8081, 'WPF']]),
+    standardTyp('Server', 'server', [[3389, 'RDP'], [445, 'SMB']]),
     standardTyp('SPS', 'sps', [[102, 'S7']]),
-    standardTyp('SPS-Tia', 'sps', [[102, 'S7'], [443, 'HTTPS']]),
-    standardTyp('TechnoControl', 'sps', [[102, 'S7'], [5631, 'pcAnywhere'], [5900, 'VNC']]),
-    standardTyp('Terminal', 'panel', [[5900, 'VNC']]),
-    standardTyp('WallIE', 'panel', [[80, 'HTTP'], [102, 'S7'], [443, 'HTTPS']]),
-    standardTyp('Webcam', 'kamera', [[80, 'HTTP']]),
+    standardTyp('SPS mit Webserver', 'sps', [[102, 'S7'], [443, 'HTTPS']]),
     standardTyp('Router', 'router', [[80, 'HTTP'], [443, 'HTTPS']]),
-    standardTyp('Extern/Internet', 'cloud', [[22, 'sshVPN'], [1022, 'autoupdate']]),
-    standardTyp('KASTO Genucenter', 'sonstiges', [[22, 'sshVPN'], [1022, 'Maintanance (Autoupdate)']]),
-    standardTyp('Oracel DB', 'datenbank', [[1521, 'Oracle.-TNS']]),
-    standardTyp('KASTO Dialog WPF', 'pc', [], [[445, 'SMB'], [6001, 'IPC'], [6201, 'RPC'], [8081, 'WPF'], [1521, 'Oracle Datenbank']]),
-    standardTyp('Operator', 'pc', [[443, 'Browser']]),
+    standardTyp('Bedienpanel', 'panel', [[5900, 'VNC']]),
+    standardTyp('Webcam', 'kamera', [[80, 'HTTP']]),
+    standardTyp('Datenbank', 'datenbank', [[1521, 'Oracle TNS']]),
+    standardTyp('PC / Bediener', 'pc', [[443, 'Browser']]),
+    standardTyp('Extern/Internet', 'cloud', [[22, 'SSH']]),
   ],
   // Eigene Bilder der Bibliothek (seit 0.7): [{ name, bild }], bild = data:-URL.
   bilder: [],

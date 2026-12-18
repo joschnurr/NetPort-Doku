@@ -3,3 +3,4 @@ dist/
 *.netzplan.json
 *.netport.json
 .superpowers/
+.vscode/

@@ -21,9 +21,9 @@ function neueVerbindung(s, { von, nach, port, protokoll = 'TCP', zweck = '' }) {
 
 const geraetId = (s, name) => s.$$('li[data-device]').find((li) => li.querySelector('.name').textContent === name).dataset.device;
 
-test('Pool-Leiste zeigt die 18 Standard-Typen', async () => {
+test('Pool-Leiste zeigt die 9 Standard-Typen', async () => {
   const s = await ladeSeite();
-  assert.equal(s.$$('[data-typ]').length, 18);
+  assert.equal(s.$$('[data-typ]').length, 9);
 });
 
 test('Klick auf Pool-Typ legt Gerät mit dessen Ports an, zweites bekommt eine Nummer', async () => {
@@ -119,11 +119,11 @@ test('Sortierte Spalte ändern und weitertabben: Zeile bleibt stehen, Fokus geht
   assert.deepEqual(ports(), ['443', '2001', '9000']);
 });
 
-test('Typ-Dialog legt ProControl mit 5900 und 102 an', async () => {
+test('Typ-Dialog legt Testpanel mit 5900 und 102 an', async () => {
   const s = await ladeSeite();
   s.klick(s.$('[data-aktion="typ-neu"]'));
   const dlg = s.$('.dialog');
-  s.setze(dlg.querySelector('[name="name"]'), 'ProControl');
+  s.setze(dlg.querySelector('[name="name"]'), 'Testpanel');
   s.klick(dlg.querySelector('[data-aktion="port-plus"]'));
   s.klick(dlg.querySelector('[data-aktion="port-plus"]'));
   const ports = dlg.querySelectorAll('[name="port"]');
@@ -131,8 +131,8 @@ test('Typ-Dialog legt ProControl mit 5900 und 102 an', async () => {
   s.setze(ports[1], '102');
   s.klick(dlg.querySelector('[data-aktion="ok"]'));
   assert.equal(s.$('.dialog'), null);
-  assert.ok(s.$('[data-typ="ProControl"]'));
-  s.klick(s.$('[data-typ="ProControl"]'));
+  assert.ok(s.$('[data-typ="Testpanel"]'));
+  s.klick(s.$('[data-typ="Testpanel"]'));
   assert.match(s.$('li[data-device] .ports').textContent, /5900.*102/);
 });
 
