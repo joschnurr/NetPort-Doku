@@ -25,6 +25,7 @@ export const T = {
   ohneZone: '(ohne Zone)', ohneZweck: '(ohne Verwendung)', hoch: 'nach oben', runter: 'nach unten',
   neu: 'Neu', oeffnen: 'Öffnen', speichern: 'Speichern', speichernUnter: 'Speichern unter …', bibliothek: 'Bibliothek', export: 'Export',
   rueckgaengig: 'Rückgängig (Strg+Z)', wiederholen: 'Wiederholen (Strg+Y)',
+  hilfeTitel: 'Handbuch (F1)', handbuch: 'Handbuch', inhalt: 'Inhalt', schliessen: 'Schließen',
   thema: 'Hell/Dunkel', themaSystem: 'Wie das System', themaHell: 'Hell', themaDunkel: 'Dunkel',
   legende: 'Verwendungen',
   zoom: 'Zoom', zoomKleiner: 'Verkleinern (auch mit dem Mausrad)', zoomGroesser: 'Vergrößern (auch mit dem Mausrad)', zoomNormal: 'Auf 100 % zurücksetzen',

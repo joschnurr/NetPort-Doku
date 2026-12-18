@@ -296,3 +296,11 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 5. „Geschwungen“: weiche Kurven, Pfeilspitze zeigt ins Ziel; Beschriftung auf der Kurve; Gerät ziehen → Kurven folgen.
 6. PNG und Druck zeigen dieselbe Linienart; Speichern und wieder öffnen → Wahl bleibt.
 7. Gruppen einstellen … ohne Gruppen: Hinweis statt Reihenfolge, Abstände und Rahmen trotzdem einstellbar.
+
+## Handbuch (0.11)
+
+1. Knopf **?** oben rechts → großes Fenster: links Inhaltsverzeichnis, rechts der Text; beide scrollen getrennt, Tabellen und Hinweiskästen gut lesbar.
+2. Eintrag im Inhaltsverzeichnis anklicken → Text springt zum Abschnitt, die Adresse in der Adresszeile ändert sich nicht.
+3. Esc, × oder Klick neben das Fenster → schließt. **F1** öffnet es wieder (nicht die Browser-Hilfe).
+4. Dunkelmodus → Handbuch dunkel und gut lesbar (Code, Tabellenköpfe, Hinweise).
+5. Schmales Fenster (unter 700 px) → nur der Text, ohne Inhaltsverzeichnis.
