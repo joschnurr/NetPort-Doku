@@ -74,17 +74,6 @@ export function freierName(devices, basis) {
   return `${basis} ${n}`;
 }
 
-// Kopie eines Geräts (Typ, Ports, Symbol …) leicht versetzt, ohne Verbindungen und ohne IP –
-// eine doppelte IP wäre in der Freigabeliste ein stiller Fehler.
-export function dupliziereGeraet(project, id) {
-  const d = project.devices.find((x) => x.id === id);
-  if (!d) return { error: 'Das Gerät gibt es nicht mehr.' };
-  const basis = d.name.replace(/ \d+$/, '') || d.typ || 'Gerät';
-  const { id: _alt, ...rest } = d;
-  const anschluesse = anschluesseVon(d).map(({ id: _a, ...a }) => ({ ...a, ip: '' }));
-  return addDevice(project, { ...rest, anschluesse, name: freierName(project.devices, basis), x: d.x + 30, y: d.y + 30 });
-}
-
 // patch.anschluesse ersetzt die Liste (Verbindungen auf entfernte Anschlüsse wandern zum ersten);
 // Altfelder im patch ändern den ersten Anschluss.
 export function updateDevice(project, id, patch) {

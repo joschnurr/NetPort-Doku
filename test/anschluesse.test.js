@@ -2,8 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { anschluesseVon, anschlussVon, sicht, naechsterName, zoneVon, neuerAnschluss, schlageAnschluesseVor } from '../src/core/anschluesse.js';
 import { portVorschlaege } from '../src/core/pool.js';
-import { createProject, addDevice, updateDevice, dupliziereGeraet, addConnection, updateConnection, zonenListe, FEHLER } from '../src/core/model.js';
+import { createProject, addDevice, updateDevice, addConnection, updateConnection, zonenListe, FEHLER } from '../src/core/model.js';
 import { parseProject, serializeProject } from '../src/core/io.js';
+import { dupliziere } from '../src/core/zwischenablage.js';
+// Ein Gerät duplizieren (seit 0.9 über Kopieren/Einfügen, mit Verbindungen).
+const dupliziereGeraet = (p, id) => { const r = dupliziere(p, [id]); return r.error ? r : { project: r.project, id: r.ids[0] }; };
 
 const S7 = { port: 102, protokoll: 'TCP', bezeichnung: 'S7' };
 const RDP = { port: 3389, protokoll: 'TCP', bezeichnung: 'RDP' };

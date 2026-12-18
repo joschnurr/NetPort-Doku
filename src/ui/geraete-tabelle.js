@@ -2,8 +2,10 @@
 // ändern, sortieren, duplizieren, löschen; unten eine Zeile für ein neues Gerät. Wie bei
 // der Verbindungstabelle werden nur Werte nachgezogen, solange sich die Zeilen nicht ändern –
 // sonst ginge beim Tabben der Fokus verloren.
+import { gewaehlteGeraete } from '../core/store.js';
+import { dupliziereAuswahl } from './kopieren.js';
 import { T, esc } from './texte.js';
-import { updateDevice, removeDevice, dupliziereGeraet, zonenListe } from '../core/model.js';
+import { updateDevice, removeDevice, zonenListe } from '../core/model.js';
 import { symbolIcon } from '../core/symbole.js';
 import { anschluesseVon } from '../core/anschluesse.js';
 import { praefixAusEingabe, normalisiereGateway, maskeText, IP_MAX } from '../core/netz.js';
@@ -47,7 +49,7 @@ export function mountGeraeteTabelle(el, store) {
     return [...devices].sort((a, b) => sortierung.richtung * vergleich(wert(a), wert(b)));
   };
 
-  const zeile = (d, auswahl) => `<tr data-device="${esc(d.id)}"${auswahl?.art === 'device' && auswahl.id === d.id ? ' class="ausgewaehlt"' : ''}>
+  const zeile = (d, auswahl) => `<tr data-device="${esc(d.id)}"${gewaehlteGeraete(auswahl).includes(d.id) ? ' class="ausgewaehlt"' : ''}>
     <td class="symbolzelle" data-symbol="${esc(d.symbol)}">${symbolIcon(d.symbol, 18)}</td>
     ${FELDER.map(([k]) => `<td><input name="${k}" value="${esc(anzeige(d, k))}"${k === 'maske' ? ` placeholder="${T.maskeHinweis}" title="${T.maskeHinweis}"` : ''}${k === 'typ' ? ' list="geraete-typen"' : ''}${k === 'zone' ? ' list="geraete-zonen"' : ''}${k === 'ip' ? ` maxlength="${IP_MAX}"` : ''}${NETZFELDER.includes(k) && anzahl(d) > 1 ? ` readonly title="${esc(sperrHinweis(d))}"` : ''}></td>`).join('')}
     <td><div class="ports">${esc(portsJeAnschluss(d, 'ports'))}</div></td><td><div class="ports aus">${esc(portsJeAnschluss(d, 'ausgangsports'))}</div></td>
@@ -69,7 +71,7 @@ export function mountGeraeteTabelle(el, store) {
     const zeilen = new Map([...el.querySelectorAll('tr[data-device]')].map((tr) => [tr.dataset.device, tr]));
     for (const d of project.devices) {
       const tr = zeilen.get(d.id);
-      tr.classList.toggle('ausgewaehlt', auswahl?.art === 'device' && auswahl.id === d.id);
+      tr.classList.toggle('ausgewaehlt', gewaehlteGeraete(auswahl).includes(d.id));
       for (const [k] of FELDER) {
         const f = tr.querySelector(`[name="${k}"]`);
         if (f !== document.activeElement && f.value !== anzeige(d, k)) f.value = anzeige(d, k);
@@ -158,11 +160,8 @@ export function mountGeraeteTabelle(el, store) {
       if (!neuerTyp) return void zeigeFehler(T.typWaehlenFehler);
       legeGeraetAn(store, neuerTyp);
     } else if (aktion === 'bearbeiten' && id) bearbeiteGeraet(store, id);
-    else if (aktion === 'duplizieren' && id) {
-      let neu;
-      store.apply((p) => { const r = dupliziereGeraet(p, id); neu = r.id; return r; });
-      if (neu) store.setAuswahl({ art: 'device', id: neu });
-    } else if (aktion === 'loeschen' && id) store.apply((p) => removeDevice(p, id));
+    else if (aktion === 'duplizieren' && id) dupliziereAuswahl(store, id);
+    else if (aktion === 'loeschen' && id) store.apply((p) => removeDevice(p, id));
     else if (id && !e.target.closest('input, select, button')) store.setAuswahl({ art: 'device', id });
   });
   el.addEventListener('focusin', (e) => {

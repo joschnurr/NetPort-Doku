@@ -1,7 +1,9 @@
 // Linke Leiste: Gerätetypen des Pools (Klick legt ein Gerät an) und die Geräte der Anlage.
 import { ipMitPraefix } from '../core/netz.js';
 import { T, esc } from './texte.js';
-import { addDevice, freierName, removeDevice, updateDevice, dupliziereGeraet } from '../core/model.js';
+import { addDevice, freierName, removeDevice, updateDevice } from '../core/model.js';
+import { gewaehlteGeraete } from '../core/store.js';
+import { dupliziereAuswahl, umschalten } from './kopieren.js';
 import { anschluesseFuerTyp, symbolFuerTyp, entferneTyp, dupliziereTyp } from '../core/pool.js';
 import { symbolIcon } from '../core/symbole.js';
 import { bearbeiteGeraet, bearbeiteTyp, speicherePool } from './dialogs.js';
@@ -32,6 +34,7 @@ export function mountPoolPanel(el, store) {
   const render = () => {
     if (umbenennen) return;
     const { project, pool, auswahl } = store.get();
+    const gewaehlt = new Set(gewaehlteGeraete(auswahl));
     el.innerHTML = `<h2>${T.geraetepool}</h2>
       <ul class="typen">${pool.typen.map((t) => `<li>
         <button class="typ" data-typ="${esc(t.name)}" draggable="true" title="${esc(portZeile(t))}">${symbolIcon(t.symbol, 16)}<span>${esc(t.name)}</span></button>
@@ -41,7 +44,7 @@ export function mountPoolPanel(el, store) {
       <button data-aktion="typ-neu">${T.typHinzufuegen}</button>
       <h2>${T.geraete}</h2>
       ${project.devices.length ? '' : `<p class="leer">${T.keineGeraete}</p>`}
-      <ul class="geraete">${project.devices.map((d) => `<li data-device="${esc(d.id)}"${auswahl?.art === 'device' && auswahl.id === d.id ? ' class="ausgewaehlt"' : ''}>
+      <ul class="geraete">${project.devices.map((d) => `<li data-device="${esc(d.id)}"${gewaehlt.has(d.id) ? ' class="ausgewaehlt"' : ''}>
         <div class="kopfzeile">${symbolIcon(d.symbol, 16)}<span class="name" title="${T.umbenennenTitel}">${esc(d.name)}</span><span class="ip">${esc(ipMitPraefix(d))}</span>
         <button data-aktion="bearbeiten" title="${T.bearbeiten}">✎</button><button data-aktion="duplizieren" title="${T.duplizieren}">⧉</button><button data-aktion="loeschen" title="${T.geraetLoeschen}">×</button></div>
         <div class="ports">${esc(portZeile(d))}</div></li>`).join('')}</ul>`;
@@ -59,11 +62,9 @@ export function mountPoolPanel(el, store) {
     else if (aktion === 'typ-loeschen') {
       if (window.confirm(T.typLoeschenFrage(ziel.dataset.name))) speicherePool(store, entferneTyp(store.get().pool, ziel.dataset.name));
     } else if (aktion === 'bearbeiten' && geraet) bearbeiteGeraet(store, geraet);
-    else if (aktion === 'duplizieren' && geraet) {
-      let neu;
-      store.apply((p) => { const r = dupliziereGeraet(p, geraet); neu = r.id; return r; });
-      if (neu) store.setAuswahl({ art: 'device', id: neu });
-    } else if (aktion === 'loeschen' && geraet) store.apply((p) => removeDevice(p, geraet)); // Strg+Z holt es zurück
+    else if (aktion === 'duplizieren' && geraet) dupliziereAuswahl(store, geraet);
+    else if (aktion === 'loeschen' && geraet) store.apply((p) => removeDevice(p, geraet)); // Strg+Z holt es zurück
+    else if (geraet && !e.target.closest('input') && (e.ctrlKey || e.metaKey)) umschalten(store, geraet);
     else if (geraet && !e.target.closest('input')) store.setAuswahl({ art: 'device', id: geraet });
   });
   // Doppelklick auf den Namen = direkt umbenennen; sonst auf dem Eintrag = Dialog.
