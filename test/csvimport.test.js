@@ -43,7 +43,7 @@ test('CSV lesen: Trennzeichen ; , Tab, Anführungszeichen, Zeilenumbruch im Feld
 test('Ports aus Text: Protokoll, Bezeichnung, Standardnamen, Fehler', () => {
   assert.deepEqual(portsAusText('102 S7, 161/UDP SNMP, 443').ports, [
     { port: 102, protokoll: 'TCP', bezeichnung: 'S7' }, { port: 161, protokoll: 'UDP', bezeichnung: 'SNMP' }, { port: 443, protokoll: 'TCP', bezeichnung: 'HTTPS' }]);
-  assert.deepEqual(portsAusText('8081 WPF, Web, 9000').ports.map((p) => p.bezeichnung), ['WPF, Web', '']);
+  assert.deepEqual(portsAusText('8080 HMI, Web, 9000').ports.map((p) => p.bezeichnung), ['HMI, Web', '']);
   assert.match(portsAusText('70000').error, /Ungültiger Port/);
 });
 
@@ -72,7 +72,7 @@ test('Rundreise: Geräteliste exportieren und importieren – auch Geräte ohne 
 test('Import Freigabeliste (Excel-Variante): andere Spaltennamen, mehrere Ports, Typ aus dem Pool, Fehlerzeilen', () => {
   const text = csv([
     ['Source', 'Source IP', 'Destination', 'Ziel IP', 'Netzmaske Ziel', 'Port', 'Protocol', 'Service', 'Zweck', 'Kommentar'],
-    ['Fernwartung', '10.0.0.5', 'TechnoControl', '192.168.10.30', '', '"102, 5900"', 'tcp', '', 'Support', 'VPN'],
+    ['Fernwartung', '10.0.0.5', 'Panel Halle', '192.168.10.30', '', '"102, 5900"', 'tcp', '', 'Support', 'VPN'],
     ['Fernwartung', '', 'Panel', '192.168.10.40', '', '8443', 'TCP', 'Web-HMI', 'Support', ''],
     ['Fernwartung', '', 'Panel', '', '', 'abc', 'TCP', '', '', ''],
     ['', '', 'Panel', '', '', '80', 'TCP', '', '', ''],
@@ -85,7 +85,7 @@ test('Import Freigabeliste (Excel-Variante): andere Spaltennamen, mehrere Ports,
   assert.match(r.bericht.fehler[0].text, /Ungültiger Port/);
   assert.match(r.bericht.fehler[1].text, /fehlt/);
   assert.match(r.bericht.fehler[2].text, /Protokoll/);
-  const tc = r.project.devices.find((d) => d.name === 'TechnoControl');
+  const tc = r.project.devices.find((d) => d.name === 'Panel Halle');
   assert.deepEqual(tc.ports.map((p) => p.port), [102, 5900], 'Ports aus der Verbindung (Name ist kein Pool-Typ)');
   const panel = r.project.devices.find((d) => d.name === 'Panel');
   assert.deepEqual(panel.ports, [{ port: 8443, protokoll: 'TCP', bezeichnung: 'Web-HMI' }], 'Dienst wird Portbezeichnung am Ziel');

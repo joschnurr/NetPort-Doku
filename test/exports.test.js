@@ -8,7 +8,7 @@ function beispiel() {
   const add = (felder) => { const r = addDevice(p, felder); p = r.project; return r.id; };
   const sps = add({ name: 'SPS', ip: '192.0.2.20', zone: 'Produktion', ports: [{ port: 102, protokoll: 'TCP', bezeichnung: 'S7' }, { port: 443, protokoll: 'TCP', bezeichnung: 'Webserver SPS' }] });
   const server = add({ name: 'Server', ip: '192.0.2.10', zone: 'Büro' });
-  const genu = add({ name: 'Genubox', ip: '192.0.2.5', zone: 'Fernwartung' });
+  const genu = add({ name: 'Fernwartungsbox', ip: '192.0.2.5', zone: 'Fernwartung' });
   p = addConnection(p, { von: server, nach: sps, port: 2001, zweck: 'Produktion' }).project;
   p = addConnection(p, { von: genu, nach: sps, port: 443, zweck: 'Fernwartung Web' }).project;
   p = addConnection(p, { von: genu, nach: sps, port: 102, zweck: 'Fernwartung' }).project;
@@ -24,8 +24,8 @@ test('SPALTEN (CSV) und DRUCK_SPALTEN in festgelegter Reihenfolge', () => {
 test('druckZeilen: eine Zeile je Verbindung, sortiert nach Quelle, Ziel, Port', () => {
   const zeilen = druckZeilen(beispiel());
   assert.deepEqual(zeilen, [
-    ['1', 'Genubox', '192.0.2.5', 'Fernwartung', 'SPS', '192.0.2.20', 'Produktion', '102', 'TCP', 'S7', 'Fernwartung', ''],
-    ['2', 'Genubox', '192.0.2.5', 'Fernwartung', 'SPS', '192.0.2.20', 'Produktion', '443', 'TCP', 'Webserver SPS', 'Fernwartung Web', ''],
+    ['1', 'Fernwartungsbox', '192.0.2.5', 'Fernwartung', 'SPS', '192.0.2.20', 'Produktion', '102', 'TCP', 'S7', 'Fernwartung', ''],
+    ['2', 'Fernwartungsbox', '192.0.2.5', 'Fernwartung', 'SPS', '192.0.2.20', 'Produktion', '443', 'TCP', 'Webserver SPS', 'Fernwartung Web', ''],
     ['3', 'Server', '192.0.2.10', 'Büro', 'SPS', '192.0.2.20', 'Produktion', '2001', 'TCP', '', 'Produktion', ''],
   ]);
 });

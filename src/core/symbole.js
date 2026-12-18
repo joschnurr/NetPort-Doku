@@ -50,14 +50,14 @@ const RATEN = [
   [/firewall|fw\b/i, 'firewall'],
   [/router|gateway/i, 'router'],
   [/switch/i, 'switch'],
-  [/genubox|vpn|fernwart|remote|ewon|tosibox/i, 'fernwartung'],
+  [/vpn|fernwart|remote|ewon|tosibox/i, 'fernwartung'],
   [/cam|kamera/i, 'kamera'],
   [/datenbank|database|\bsql|\bdb\b|historian/i, 'datenbank'],
   [/server/i, 'server'],
   [/maschine|machine|säge|saege|presse|cnc|fräse|fraese|anlage/i, 'maschine'],
   [/terminal|panel|hmi|wall|touch|bedien/i, 'panel'],
   [/\b(i?pc|client|laptop|arbeitsplatz)\b/i, 'pc'],
-  [/sensor|i\/o|e\/a|io-?link|pnoz/i, 'sensor'],
+  [/sensor|i\/o|e\/a|io-?link/i, 'sensor'],
   [/sps|plc|control|steuer|s7|tia/i, 'sps'],
 ];
 export function rateSymbol(name) {

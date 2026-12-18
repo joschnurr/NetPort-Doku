@@ -4,13 +4,13 @@ Stand: 08.12.2026 · Arbeitstitel „Netzplan“ · Konzept vom User freigegeben
 
 ## Wozu
 
-Johannes richtet im Beruf Anlagen ein: Server, SPSen, Bedienpanels (ProControl, EasyControl …),
-die Fernwartungsbox Genubox und anderes. Für jede Anlage muss er festhalten, **wer mit wem über
+Johannes richtet im Beruf Anlagen ein: Server, SPSen, Bedienpanels,
+eine Fernwartungsbox und anderes. Für jede Anlage muss er festhalten, **wer mit wem über
 welchen Port spricht**. Typische Beispiele:
 
 - Server → SPS, Port 2001/TCP, Produktionsverbindung
-- Genubox → SPS, Port 102/TCP, Fernwartung (S7)
-- Genubox → SPS, Port 443/TCP, Webserver der SPS
+- Fernwartungsbox → SPS, Port 102/TCP, Fernwartung (S7)
+- Fernwartungsbox → SPS, Port 443/TCP, Webserver der SPS
 
 Daraus braucht er drei Dinge:
 
@@ -28,7 +28,7 @@ fest, welche Verbindungen es geben *soll*.
 - Dieselben Daten **als Tabelle** sehen und bearbeiten. Grafik und Tabelle sind zwei Ansichten auf
   denselben Datenbestand; eine Änderung in einer erscheint sofort in der anderen.
 - **Gerätepool mit Vorlagen**: Gerätetypen mit vorbelegten Eingangsports, z. B.
-  ProControl = 5900/TCP (VNC) + 102/TCP (S7), Server = 3389/TCP (RDP). Beim Ziehen einer
+  Testpanel = 5900/TCP (VNC) + 102/TCP (S7), Server = 3389/TCP (RDP). Beim Ziehen einer
   Verbindung auf ein Gerät werden dessen Eingangsports zur Auswahl angeboten; ein freier Port
   (z. B. 2001) ist trotzdem möglich.
 - Ausgaben: Grafik als **PNG** und druckbar/**PDF** (über den Druckdialog des Browsers),
@@ -83,21 +83,21 @@ um Daten teilweise weiterzuverwenden.
 
 ## Fachliches Modell
 
-**Gerätetyp (Pool-Eintrag)** – Vorlage: Name (z. B. „ProControl“), Liste der Eingangsports, je Port:
+**Gerätetyp (Pool-Eintrag)** – Vorlage: Name (z. B. „Testpanel“), Liste der Eingangsports, je Port:
 Nummer, Protokoll (TCP/UDP, Standard TCP), Bezeichnung (z. B. „VNC“, „S7“), optional Farbe/Symbol.
 
 **Gerät (in einer Anlage)** – Instanz eines Gerätetyps oder frei: Name (z. B. „SPS Säge 1“),
 Gerätetyp, IP-Adresse (optional; darf auch ein Netz oder Bereich sein, z. B. `10.0.0.0/24`, damit
 „Büronetz → Server RDP“ als eine Freigabe erfasst werden kann – *Festlegung von Claude*), Netz/Zone (optional, Freitext, z. B. „Produktion“, „Büro“),
 Bemerkung, Position auf dem Blatt. Der Standard-Pool enthält zusätzlich einen Typ „Extern/Internet“
-ohne Eingangsports, für Ziele außerhalb der Anlage (z. B. Genubox → Fernwartungsportal 443) –
+ohne Eingangsports, für Ziele außerhalb der Anlage (z. B. Fernwartungsbox → Fernwartungsportal 443) –
 *Festlegung von Claude*. Die Eingangsports werden beim Anlegen aus dem Typ übernommen
 und können je Gerät ergänzt oder entfernt werden.
 
 **Verbindung** – Quelle (Gerät), Ziel (Gerät), Port, Protokoll, Zweck (Freitext, z. B.
 „Produktion“, „Fernwartung“), Bemerkung. Richtung = vom Verbindungsaufbauer zum Ziel (so, wie die
 Firewall die Freigabe braucht). Mehrere Verbindungen zwischen denselben zwei Geräten sind möglich
-(z. B. 102 und 443 von der Genubox zur SPS); in der Grafik dürfen sie zu einem Pfeil mit mehreren
+(z. B. 102 und 443 von der Fernwartungsbox zur SPS); in der Grafik dürfen sie zu einem Pfeil mit mehreren
 Port-Beschriftungen zusammengefasst werden.
 
 **Anlage (Projekt)** – Name, Kunde/Standort (Freitext), Bearbeiter, Datum, Geräte, Verbindungen.
@@ -113,7 +113,7 @@ Port-Beschriftungen zusammengefasst werden.
 - **AutoRules-Import**: Der Pool kann die `AutoRules.json` von PortCheck einlesen
   (Felder `Name`, `Ports`; `Pattern` wird ignoriert oder mitgeführt). Fehlende Angaben werden
   ergänzt: Protokoll TCP, Bezeichnung aus einer kleinen Liste bekannter Ports
-  (22 SSH, 80 HTTP, 102 S7, 443 HTTPS, 3389 RDP, 5631 pcAnywhere, 5900 VNC, 10010 PNOZ …), sonst leer.
+  (22 SSH, 80 HTTP, 102 S7, 443 HTTPS, 3389 RDP, 5631 pcAnywhere, 5900 VNC …), sonst leer.
 - Arbeitsstand geht beim Schließen des Tabs nicht still verloren: Warnung bei ungespeicherten
   Änderungen; zusätzlich darf der letzte Stand im Browser-Speicher (localStorage) als Notfallkopie
   liegen.
@@ -133,9 +133,9 @@ Port-Beschriftungen zusammengefasst werden.
 
 ```
 ┌ Gerätepool ┐┌─────────────── Blatt ───────────────────────┐
-│ ProControl ││  [Server]──2001/TCP──▶[SPS Säge]             │
+│ Testpanel ││  [Server]──2001/TCP──▶[SPS Säge]             │
 │ Server     ││                 102,443 ▲                     │
-│ Genubox    ││  [Genubox]──────────────┘                     │
+│ VPN-Box    ││  [VPN-Box]──────────────┘                     │
 │ SPS        │└──────────────────────────────────────────────┘
 │ …          │┌─────────────── Tabelle ─────────────────────┐
 └────────────┘│ Quelle │ Ziel │ Port │ Prot │ Zweck │ …      │
@@ -154,7 +154,7 @@ Port-Beschriftungen zusammengefasst werden.
 
 Das Datenmodell muss erlauben, später für ein gewähltes **Quellgerät** eine Zielliste zu erzeugen:
 „alle Ziele, zu denen dieses Gerät Verbindungen hat, mit IP und Ports“. Genau das prüft PortCheck
-vom Laptop aus (PortCheck läuft auf dem Rechner, der die Rolle der Quelle hat, z. B. als Genubox-
+vom Laptop aus (PortCheck läuft auf dem Rechner, der die Rolle der Quelle hat, z. B. als Fernwartungsbox-
 Ersatz). Dafür reicht es, dass jedes Gerät eine IP haben kann und Ports als Zahlen gespeichert sind.
 Das konkrete Austauschformat für PortCheck wird festgelegt, wenn die Brücke gebaut wird.
 

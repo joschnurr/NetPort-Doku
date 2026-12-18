@@ -6,8 +6,8 @@ geprüft, jeweils mit `dist/netport-doku.html` direkt per Doppelklick geöffnet 
 
 ## Tabelle
 
-1. Pool-Leiste „+ Typ“: Typ „ProControl“ mit Port 5900 (Bezeichnung leer lassen) und 102 anlegen → erscheint im Pool, 5900 heißt automatisch „VNC“.
-2. „ProControl“ über ✎ wieder öffnen, Port 443 ergänzen, OK → Tooltip am Typ zeigt 5900, 102, 443.
+1. Pool-Leiste „+ Typ“: Typ „Testpanel“ mit Port 5900 (Bezeichnung leer lassen) und 102 anlegen → erscheint im Pool, 5900 heißt automatisch „VNC“.
+2. „Testpanel“ über ✎ wieder öffnen, Port 443 ergänzen, OK → Tooltip am Typ zeigt 5900, 102, 443.
 3. Typ mit Port 0 speichern wollen → Dialog bleibt offen, rote Meldung „Ungültiger Port“.
 4. Klick auf „Server“ → Gerät „Server“ in der Geräteliste mit 3389/TCP; zweiter Klick → „Server 2“.
 5. Gerät über ✎ öffnen, „+ Port“, 8080 eintragen, OK → Port steht unter dem Gerät.
@@ -111,7 +111,7 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 8. Rahmen in PNG und Druckansicht Übersicht sichtbar und nicht abgeschnitten; „Ansicht einpassen“ zeigt die Rahmen ganz.
 9. Ausschalten → Rahmen weg, Geräte bleiben stehen; Strg+Z schaltet wieder ein. Speichern/Öffnen behält die Einstellung.
 10. „Gruppen einstellen …“: „Abstand zwischen Gruppen“ auf 200 → Gruppen rücken weiter auseinander; „Abstand Gerät – Rahmen“ auf 40 → Rahmen weiter um die Geräte; 5 oder 999 eingeben → Fehlermeldung im Dialog. Speichern/Öffnen behält die Werte.
-11. Pool → „Standardpool“: 18 Typen, u. a. KASTO Genucenter, Oracel DB (Symbol Datenbank), KASTO Dialog WPF (nur Ausgangsports), Operator; Server mit 3389, 445, 6001, 6201, 8081.
+11. Pool → „Standardpool“: 9 allgemeine Typen (Server, SPS, SPS mit Webserver, Router, Bedienpanel, Webcam, Datenbank, PC / Bediener, Extern/Internet); Server mit 3389, 445.
 
 ## Rechtwinklige Linien
 
@@ -126,7 +126,7 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 
 ## Lange Texte in Geräte-Boxen
 
-1. Gerät „KASTO Dialog Stationen“ mit Ausgangsports 445, 6001, 6201, 8081, 1521 → Box wird breiter, alle Texte stehen innerhalb, Anschlusskreis rechts frei.
+1. Gerät „Lagerrechner Stationen“ mit Ausgangsports 445, 1433, 5432, 8080, 1521 → Box wird breiter, alle Texte stehen innerhalb, Anschlusskreis rechts frei.
 2. Sehr langer Name oder sehr viele Ports → Box höchstens 260 px breit, Rest umgebrochen (Ports nach dem Komma, Namen am Leerzeichen), Box entsprechend höher.
 3. Danach Anordnen (Raster, Spalten, Kreis, Datenfluss) → keine Überlappung; Pfeile und Rahmen passen sich der größeren Box an; PNG/Druck ebenso.
 4. Bestehende Anlagen: Boxen wachsen nach rechts und können Nachbarn berühren – einmal Anordnen oder von Hand schieben.

@@ -6,8 +6,8 @@ import { createProject, addDevice, addConnection } from '../src/core/model.js';
 function anlage() {
   let p = createProject();
   const ids = {};
-  for (const name of ['Genubox', 'SPS', 'Server']) ({ project: p, id: ids[name] } = addDevice(p, { name }));
-  for (const [von, nach, port, protokoll] of [['Genubox', 'SPS', 443], ['Genubox', 'SPS', 102], ['Server', 'SPS', 2001], ['SPS', 'Genubox', 161, 'UDP']]) {
+  for (const name of ['Fernwartung', 'SPS', 'Server']) ({ project: p, id: ids[name] } = addDevice(p, { name }));
+  for (const [von, nach, port, protokoll] of [['Fernwartung', 'SPS', 443], ['Fernwartung', 'SPS', 102], ['Server', 'SPS', 2001], ['SPS', 'Fernwartung', 161, 'UDP']]) {
     ({ project: p } = addConnection(p, { von: ids[von], nach: ids[nach], port, protokoll }));
   }
   return { p, ids };
@@ -17,17 +17,17 @@ test('gruppiereVerbindungen: eine Gruppe je geordnetem Paar, Ports aufsteigend',
   const { p, ids } = anlage();
   const gruppen = gruppiereVerbindungen(p);
   assert.equal(gruppen.length, 3);
-  const g = gruppen.find((x) => x.von === ids.Genubox && x.nach === ids.SPS);
+  const g = gruppen.find((x) => x.von === ids.Fernwartung && x.nach === ids.SPS);
   assert.equal(g.label, '102, 443/TCP');
   assert.equal(g.ids.length, 2);
   assert.equal(gruppen.find((x) => x.von === ids.Server).label, '2001/TCP');
-  assert.equal(gruppen.find((x) => x.von === ids.SPS && x.nach === ids.Genubox).label, '161/UDP');
+  assert.equal(gruppen.find((x) => x.von === ids.SPS && x.nach === ids.Fernwartung).label, '161/UDP');
 });
 
 test('gruppiereVerbindungen: gemischte Protokolle werden je Port beschriftet', () => {
   let { p, ids } = anlage();
-  ({ project: p } = addConnection(p, { von: ids.Genubox, nach: ids.SPS, port: 161, protokoll: 'UDP' }));
-  const g = gruppiereVerbindungen(p).find((x) => x.von === ids.Genubox && x.nach === ids.SPS);
+  ({ project: p } = addConnection(p, { von: ids.Fernwartung, nach: ids.SPS, port: 161, protokoll: 'UDP' }));
+  const g = gruppiereVerbindungen(p).find((x) => x.von === ids.Fernwartung && x.nach === ids.SPS);
   assert.equal(g.label, '102/TCP, 161/UDP, 443/TCP');
   assert.deepEqual(g.teile.map((t) => t.text), ['102/TCP', '161/UDP', '443/TCP']);
   assert.equal(g.suffix, '');
@@ -35,7 +35,7 @@ test('gruppiereVerbindungen: gemischte Protokolle werden je Port beschriftet', (
 
 test('gruppiereVerbindungen: Beschriftung in Teile je Verbindung zerlegt (anklickbar)', () => {
   const { p, ids } = anlage();
-  const g = gruppiereVerbindungen(p).find((x) => x.von === ids.Genubox && x.nach === ids.SPS);
+  const g = gruppiereVerbindungen(p).find((x) => x.von === ids.Fernwartung && x.nach === ids.SPS);
   assert.deepEqual(g.teile.map((t) => t.text), ['102', '443']);
   assert.equal(g.suffix, '/TCP');
   assert.deepEqual(g.teile.map((t) => t.id), g.ids);
@@ -111,18 +111,18 @@ test('eckigePunkte: überlappende Kästen → gerade Linie wie bisher', () => {
 
 const port = (p) => ({ port: p, protokoll: 'TCP', bezeichnung: '' });
 
-test('Geräte-Box wächst mit langem Text bis zur Höchstbreite (Beispiel KASTO Dialog Stationen)', () => {
-  const d = { x: 0, y: 0, name: 'KASTO Dialog Stationen', typ: 'KASTO Dialog WPF', ip: '', symbol: 'pc', ports: [], ausgangsports: [445, 6001, 6201, 8081, 1521].map(port) };
+test('Geräte-Box wächst mit langem Text bis zur Höchstbreite (Beispiel Leitrechner Lager)', () => {
+  const d = { x: 0, y: 0, name: 'Lagerrechner Stationen', typ: 'Lagerrechner Win', ip: '', symbol: 'pc', ports: [], ausgangsports: [445, 1433, 5432, 8080, 1521].map(port) };
   const l = geraetLayout(d);
   assert.ok(l.w > GERAET_BREITE && l.w <= GERAET_MAX, String(l.w));
-  assert.deepEqual(l.zeilen.map((z) => z.text), ['KASTO Dialog Stationen', 'KASTO Dialog WPF', '↗ 445, 6001, 6201, 8081, 1521']);
+  assert.deepEqual(l.zeilen.map((z) => z.text), ['Lagerrechner Stationen', 'Lagerrechner Win', '↗ 445, 1433, 5432, 8080, 1521']);
   // geschätzte Textbreite passt in die Box (Einzug fürs Symbol + Platz für den Anschluss)
   for (const z of l.zeilen) assert.ok([...z.text].length * (z.art === 'name' ? 8 : 7) + l.einzug + 14 <= l.w, z.text);
   assert.equal(geraetRechteck(d).w, l.w);
 });
 
 test('Zu lange Zeilen werden umgebrochen: Ports nach dem Komma, Namen am Leerzeichen; Box wird höher', () => {
-  const ports = [80, 102, 443, 445, 1521, 3389, 5900, 6001, 6201, 8081, 10010].map(port);
+  const ports = [80, 102, 443, 445, 1521, 3389, 5900, 8080, 8443, 9000, 10000].map(port);
   const d = { x: 0, y: 0, name: 'Sehr langer Gerätename für die Leitwarte in Halle 3', typ: '', ip: '', symbol: '', ports, ausgangsports: [] };
   const l = geraetLayout(d);
   assert.equal(l.w, GERAET_MAX);
@@ -131,7 +131,7 @@ test('Zu lange Zeilen werden umgebrochen: Ports nach dem Komma, Namen am Leerzei
   assert.equal(namen.join(' '), d.name);
   const portZeilen = l.zeilen.filter((z) => z.art === 'zeile').map((z) => z.text);
   assert.ok(portZeilen.length >= 2);
-  assert.equal(portZeilen.join(' ').replace(/,\s+/g, ', '), '⇢ 80, 102, 443, 445, 1521, 3389, 5900, 6001, 6201, 8081, 10010');
+  assert.equal(portZeilen.join(' ').replace(/,\s+/g, ', '), '⇢ 80, 102, 443, 445, 1521, 3389, 5900, 8080, 8443, 9000, 10000');
   assert.ok(portZeilen.slice(0, -1).every((t) => t.endsWith(',')), 'Umbruch nach dem Komma');
   assert.equal(geraetRechteck(d).h, 20 + l.zeilen.length * 16);
   const wort = geraetLayout({ ...d, name: 'X'.repeat(60), ports: [] });
@@ -303,7 +303,7 @@ test('faechereAuf: Wege eines Bündels bleiben übereinander, andere weichen aus
 
 test('Überlanger Text (z. B. versehentlich eingefügt) wird nach drei Zeilen mit „…“ gekürzt, voller Text bleibt erhalten', async () => {
   const { MAX_UMBRUCH } = await import('../src/core/geometry.js');
-  const lang = `192.1${' 5900/TCP 443/TCP Pro / Expert Control X1_LAN'.repeat(30)}68.1.X`;
+  const lang = `192.1${' 5900/TCP 443/TCP Bedienpanel Halle X1_LAN'.repeat(30)}68.1.X`;
   const d = { x: 0, y: 0, name: 'Profinet', typ: 'Profinet', ip: lang, maske: 24, symbol: 'sonstiges', ports: [port(102)], ausgangsports: [] };
   const l = geraetLayout(d);
   const ip = l.zeilen.filter((z) => z.voll);
