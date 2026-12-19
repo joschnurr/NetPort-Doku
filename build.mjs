@@ -41,8 +41,12 @@ export async function build(outFile = join(wurzel, 'dist', 'netport-doku.html'))
   const js = ergebnis.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const css = readFileSync(join(wurzel, 'src', 'style.css'), 'utf8');
   const vorlage = readFileSync(join(wurzel, 'src', 'index.html'), 'utf8');
+  // Icon direkt in der Datei (offline): SVG für den Browser-Tab, PNG 180 px für den Homebildschirm
+  // von iPhone/iPad (Safari nimmt dort kein SVG; iOS rundet die Ecken selbst).
+  const datenUrl = (datei, typ) => `data:${typ};base64,${readFileSync(join(wurzel, 'src', datei)).toString('base64')}`;
+  const icon = `<link rel="icon" type="image/svg+xml" href="${datenUrl('icon.svg', 'image/svg+xml')}">\n<link rel="apple-touch-icon" href="${datenUrl('icon-180.png', 'image/png')}">`;
   // Funktionsform von replace: "$" im Inhalt darf nicht als Ersetzungsmuster gelten.
-  const html = vorlage.replace('/*CSS*/', () => css).replace('/*JS*/', () => js);
+  const html = vorlage.replace('<!--ICON-->', () => icon).replace('/*CSS*/', () => css).replace('/*JS*/', () => js);
   mkdirSync(dirname(outFile), { recursive: true });
   writeFileSync(outFile, html);
   return html;

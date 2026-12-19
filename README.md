@@ -1,4 +1,4 @@
-# NetPort Doku
+# <img src="src/icon.svg" width="40" height="40" alt="" align="top"> NetPort Doku
 
 Werkzeug, um Netzwerkverbindungen einer Anlage (Server, SPS, Bedienpanel, Fernwartungsbox …)
 grafisch und als Tabelle zu erfassen und daraus Übersichtsbild, Regel-Freigabeliste (für die Firewall) und
