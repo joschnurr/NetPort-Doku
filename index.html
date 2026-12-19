@@ -241,7 +241,7 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
 <script>
 (() => {
   // <define:__NETZPLAN_STAND__>
-  var define_NETZPLAN_STAND_default = { version: "0.11.0", commit: "8cb054b", datum: "2026-12-18" };
+  var define_NETZPLAN_STAND_default = { version: "0.12.0", commit: "deb5fe0", datum: "2026-12-19" };
 
   // src/ui/texte.js
   var T = {
@@ -415,7 +415,7 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
     vorlageXlsx: "Vorlage: Excel-Mappe mit beiden Listen (.xlsx)",
     vorlageFreigabe: "Vorlage: Regel-Freigabeliste (CSV)",
     vorlageGeraete: "Vorlage: Geräteliste (CSV)",
-    importHinweis: "Regel-Freigabeliste und Geräteliste werden an den Spaltenköpfen erkannt, in einer Excel-Mappe auch beide zusammen. Geräte werden über den Namen zugeordnet; neue erscheinen unter den vorhandenen – danach hilft „Anordnen“. Strg+Z nimmt den ganzen Import zurück.",
+    importHinweis: "Regel-Freigabeliste und Geräteliste werden an den Spaltenköpfen erkannt, in einer Excel-Mappe auch beide zusammen – dann gelten die Gerätedaten nur aus der Geräteliste, die Freigaben brauchen nur Namen (Auswahlliste in der Vorlage). Neue Geräte erscheinen unter den vorhandenen – danach hilft „Anordnen“. Strg+Z nimmt den ganzen Import zurück.",
     dlgImport: "Import",
     importBericht: (b) => [
       { freigabe: "Regel-Freigabeliste importiert.", geraete: "Geräteliste importiert.", beide: "Geräteliste und Regel-Freigabeliste importiert." }[b.art],
@@ -5767,6 +5767,220 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
     return { svgElement: () => svg2, einpassen, vorschau: setzeVorschau };
   }
 
+  // src/core/xlsx.js
+  var FEHLER_XLSX = {
+    KEINE: "Keine lesbare Excel-Datei (.xlsx) – die Datei ist beschädigt oder hat ein anderes Format.",
+    ALT: "Altes Excel-Format (.xls) oder mit Kennwort geschützt – bitte in Excel ohne Kennwort als „Excel-Arbeitsmappe (.xlsx)“ speichern.",
+    BROWSER: "Dieser Browser kann .xlsx nicht entpacken – bitte den Browser aktualisieren oder die Tabelle als CSV speichern.",
+    GROSS: "Die Excel-Datei ist zu groß zum Importieren."
+  };
+  var MAX_ENTPACKT = 100 * 1024 * 1024;
+  var beginnt = (b, ...muster) => muster.every((m, i) => b[i] === m);
+  var istXlsx = (b) => beginnt(b, 80, 75, 3, 4);
+  var istAltesExcel = (b) => beginnt(b, 208, 207, 17, 224);
+  var CRC = Uint32Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+    return c;
+  });
+  function crc32(bytes) {
+    let c = 4294967295;
+    for (const b of bytes) c = CRC[(c ^ b) & 255] ^ c >>> 8;
+    return (c ^ 4294967295) >>> 0;
+  }
+  function packe(dateien) {
+    const enc = new TextEncoder();
+    const teile = [];
+    const verzeichnis = [];
+    let ort = 0;
+    const kopf3 = (signatur, laenge, felder) => {
+      const v = new DataView(new ArrayBuffer(laenge));
+      v.setUint32(0, signatur, true);
+      for (const [stelle, wert2, breite] of felder) {
+        if (breite === 4) v.setUint32(stelle, wert2, true);
+        else v.setUint16(stelle, wert2, true);
+      }
+      return new Uint8Array(v.buffer);
+    };
+    for (const [pfad, text2] of dateien) {
+      const name = enc.encode(pfad);
+      const daten = enc.encode(text2);
+      const gemeinsam = (o) => [[o, 20], [o + 8, 33], [o + 10, crc32(daten), 4], [o + 14, daten.length, 4], [o + 18, daten.length, 4], [o + 22, name.length]];
+      teile.push(kopf3(67324752, 30, gemeinsam(4)), name, daten);
+      verzeichnis.push(kopf3(33639248, 46, [[4, 20], ...gemeinsam(6), [42, ort, 4]]), name);
+      ort += 30 + name.length + daten.length;
+    }
+    const groesse = verzeichnis.reduce((n, t) => n + t.length, 0);
+    const alle = [...teile, ...verzeichnis, kopf3(101010256, 22, [[8, dateien.length], [10, dateien.length], [12, groesse, 4], [16, ort, 4]])];
+    const aus = new Uint8Array(alle.reduce((n, t) => n + t.length, 0));
+    let i = 0;
+    for (const t of alle) {
+      aus.set(t, i);
+      i += t.length;
+    }
+    return aus;
+  }
+  async function entpacke(daten, budget) {
+    if (typeof DecompressionStream === "undefined") throw new Error(FEHLER_XLSX.BROWSER);
+    const strom = new DecompressionStream("deflate-raw");
+    const schreiber = strom.writable.getWriter();
+    schreiber.write(daten).catch(() => {
+    });
+    schreiber.close().catch(() => {
+    });
+    const leser = strom.readable.getReader();
+    const stuecke = [];
+    let n = 0;
+    for (; ; ) {
+      const { done, value } = await leser.read();
+      if (done) break;
+      n += value.length;
+      if (n > budget.rest) {
+        leser.cancel().catch(() => {
+        });
+        throw new Error(FEHLER_XLSX.GROSS);
+      }
+      stuecke.push(value);
+    }
+    budget.rest -= n;
+    const aus = new Uint8Array(n);
+    let i = 0;
+    for (const s of stuecke) {
+      aus.set(s, i);
+      i += s.length;
+    }
+    return aus;
+  }
+  function oeffneZip(bytes) {
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let ende2 = bytes.length - 22;
+    while (ende2 >= 0 && v.getUint32(ende2, true) !== 101010256) ende2 -= 1;
+    if (ende2 < 0) throw new Error(FEHLER_XLSX.KEINE);
+    const dec = new TextDecoder("utf-8");
+    const eintraege = /* @__PURE__ */ new Map();
+    let i = v.getUint32(ende2 + 16, true);
+    for (let n = v.getUint16(ende2 + 10, true); n > 0; n -= 1) {
+      if (v.getUint32(i, true) !== 33639248) throw new Error(FEHLER_XLSX.KEINE);
+      const laenge = v.getUint16(i + 28, true);
+      eintraege.set(
+        dec.decode(bytes.subarray(i + 46, i + 46 + laenge)).toLowerCase(),
+        { methode: v.getUint16(i + 10, true), gepackt: v.getUint32(i + 20, true), ort: v.getUint32(i + 42, true) }
+      );
+      i += 46 + laenge + v.getUint16(i + 30, true) + v.getUint16(i + 32, true);
+    }
+    const budget = { rest: MAX_ENTPACKT };
+    return async (pfad) => {
+      const e = eintraege.get(pfad.toLowerCase());
+      if (!e) return null;
+      const start = e.ort + 30 + v.getUint16(e.ort + 26, true) + v.getUint16(e.ort + 28, true);
+      const roh = bytes.subarray(start, start + e.gepackt);
+      if (e.methode !== 0 && e.methode !== 8) throw new Error(FEHLER_XLSX.KEINE);
+      return dec.decode(e.methode === 0 ? roh : await entpacke(roh, budget));
+    };
+  }
+  var XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  var NS2 = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  var REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  var xml = (s) => String(s ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  var spalte = (n) => (n < 26 ? "" : spalte(Math.floor(n / 26) - 1)) + String.fromCharCode(65 + n % 26);
+  var ZAHLENSPALTEN = /* @__PURE__ */ new Set(["Nr.", "Port"]);
+  var zellText = (w) => w && typeof w === "object" ? w.wert ?? "" : w;
+  var AUSWAHL_BIS = 1e3;
+  function auswahlXml(auswahl = []) {
+    if (!auswahl.length) return "";
+    const eine = (a) => {
+      const bereich = `${spalte(a.spalte)}2:${spalte(a.spalte)}${AUSWAHL_BIS}`;
+      const quelle = a.werte ? `"${a.werte.join(",")}"` : a.bezug;
+      const art = a.streng ? "" : ' errorStyle="warning"';
+      return `<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1"${art} sqref="${bereich}"${a.hinweis ? ` promptTitle="${xml(a.hinweis.titel)}" prompt="${xml(a.hinweis.text)}"` : ""}><formula1>${xml(quelle)}</formula1></dataValidation>`;
+    };
+    return `<dataValidations count="${auswahl.length}">${auswahl.map(eine).join("")}</dataValidations>`;
+  }
+  function blattXml({ kopf: kopf3, zeilen, auswahl }) {
+    const zelle = (wert2, r, c, stil) => {
+      const ort = `${spalte(c)}${r}`;
+      if (wert2 && typeof wert2 === "object") return `<c r="${ort}" s="${stil}" t="str"><f>${xml(wert2.formel)}</f><v>${xml(wert2.wert ?? "")}</v></c>`;
+      if (wert2 === "" || wert2 == null) return `<c r="${ort}" s="${stil}"/>`;
+      if (stil === 2 && ZAHLENSPALTEN.has(kopf3[c]) && /^\d{1,9}$/.test(wert2)) return `<c r="${ort}" s="${stil}"><v>${wert2}</v></c>`;
+      return `<c r="${ort}" s="${stil}" t="inlineStr"><is><t xml:space="preserve">${xml(wert2)}</t></is></c>`;
+    };
+    const zeile = (werte, r, stil) => `<row r="${r}">${werte.map((w, c) => zelle(w, r, c, stil)).join("")}</row>`;
+    const breiten = kopf3.map((k, c) => Math.min(45, Math.max(k.length + 4, ...zeilen.map((z2) => String(zellText(z2[c]) ?? "").length + 2))));
+    return `${XML}<worksheet xmlns="${NS2}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<cols>${breiten.map((b, c) => `<col min="${c + 1}" max="${c + 1}" width="${b}" customWidth="1"/>`).join("")}</cols>
+<sheetData>${zeile(kopf3, 1, 1)}${zeilen.map((z2, i) => zeile(z2, i + 2, 2)).join("")}</sheetData>
+<autoFilter ref="A1:${spalte(kopf3.length - 1)}${zeilen.length + 1}"/>${auswahlXml(auswahl)}
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  }
+  var STILE = `${XML}<styleSheet xmlns="${NS2}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7EBF0"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  function schreibeXlsx(blaetter) {
+    const typ2 = (pfad, t) => `<Override PartName="${pfad}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.${t}+xml"/>`;
+    return packe([
+      ["[Content_Types].xml", `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${typ2("/xl/workbook.xml", "sheet.main")}${typ2("/xl/styles.xml", "styles")}${blaetter.map((_, i) => typ2(`/xl/worksheets/sheet${i + 1}.xml`, "worksheet")).join("")}</Types>`],
+      ["_rels/.rels", `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ["xl/workbook.xml", `${XML}<workbook xmlns="${NS2}" xmlns:r="${REL}"><sheets>${blaetter.map((b, i) => `<sheet name="${xml(b.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets><calcPr fullCalcOnLoad="1"/></workbook>`],
+      ["xl/_rels/workbook.xml.rels", `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${blaetter.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${REL}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${blaetter.length + 1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>`],
+      ["xl/styles.xml", STILE],
+      ...blaetter.map((b, i) => [`xl/worksheets/sheet${i + 1}.xml`, blattXml(b)])
+    ]);
+  }
+  var ZEICHEN2 = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+  var entschluessle = (s) => s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (m, hex, dez, name) => name ? ZEICHEN2[name] ?? m : String.fromCodePoint(hex ? parseInt(hex, 16) : Number(dez))).replace(/_x([0-9a-f]{4})_/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  var elemente = (text2, name) => [...text2.matchAll(new RegExp(`<(?:\\w+:)?${name}(\\s[^>]*?)?(?:/>|>([\\s\\S]*?)</(?:\\w+:)?${name}>)`, "g"))].map((m) => ({ attr: m[1] ?? "", inhalt: m[2] ?? "" }));
+  var attribut = (attr, name) => {
+    const m = new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)')`).exec(attr);
+    return m ? entschluessle(m[1] ?? m[2]) : "";
+  };
+  var textAus = (inhalt) => elemente(inhalt.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, ""), "t").map((t) => entschluessle(t.inhalt)).join("");
+  var spaltenNr = (ort) => [...ort.replace(/\d+$/, "")].reduce((n, z2) => n * 26 + z2.charCodeAt(0) - 64, 0) - 1;
+  function zellwert({ attr, inhalt }, texte) {
+    const art = attribut(attr, "t");
+    if (art === "inlineStr") return textAus(inhalt);
+    const wert2 = entschluessle(elemente(inhalt, "v")[0]?.inhalt ?? "");
+    if (art === "s") return texte[Number(wert2)] ?? "";
+    if (art === "e") return "";
+    if (art === "" || art === "n") return wert2.trim() === "" || !Number.isFinite(Number(wert2)) ? wert2 : String(Number(wert2));
+    return wert2;
+  }
+  async function leseXlsx(bytes) {
+    try {
+      const lies = oeffneZip(bytes);
+      const mappe2 = await lies("xl/workbook.xml");
+      const bezuege = await lies("xl/_rels/workbook.xml.rels");
+      if (!mappe2 || !bezuege) throw new Error(FEHLER_XLSX.KEINE);
+      const ziele = new Map(elemente(bezuege, "Relationship").map(({ attr }) => [attribut(attr, "Id"), attribut(attr, "Target")]));
+      const texte = elemente(await lies("xl/sharedStrings.xml") ?? "", "si").map((s) => textAus(s.inhalt));
+      const blaetter = [];
+      for (const { attr } of elemente(mappe2, "sheet")) {
+        const ziel = ziele.get(attribut(attr, "\\w+:id")) ?? "";
+        const inhalt = await lies(ziel.startsWith("/") ? ziel.slice(1) : `xl/${ziel}`);
+        if (inhalt === null) continue;
+        const zeilen = [];
+        let nr2 = 0;
+        for (const z2 of elemente(inhalt, "row")) {
+          nr2 = Number(attribut(z2.attr, "r")) || nr2 + 1;
+          const felder = [];
+          for (const c of elemente(z2.inhalt, "c")) {
+            const ort = attribut(c.attr, "r");
+            felder[ort ? spaltenNr(ort) : felder.length] = zellwert(c, texte);
+          }
+          const voll = Array.from(felder, (f) => f ?? "");
+          if (voll.some((f) => f.trim() !== "")) zeilen.push({ nr: nr2, felder: voll });
+        }
+        blaetter.push({ name: attribut(attr, "name"), zeilen });
+      }
+      return blaetter;
+    } catch (e) {
+      throw Object.values(FEHLER_XLSX).includes(e?.message) ? e : new Error(FEHLER_XLSX.KEINE);
+    }
+  }
+
   // src/core/exports.js
   var SPALTEN3 = [
     "Nr.",
@@ -5855,13 +6069,46 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
     ]));
   }
   var zuLangeIps = (project) => project.devices.flatMap((d) => anschluesseVon(d).filter((a) => [...a.ip ?? ""].length > IP_MAX).map((a) => `${d.name} (${a.name})`));
-  var mappe = (project) => [
-    { name: "Regel-Freigaben", kopf: SPALTEN3, zeilen: freigabeZeilen(project) },
-    { name: "Geräteliste", kopf: GERAETE_SPALTEN, zeilen: geraeteZeilen(project) }
+  var GL = "'Geräteliste'";
+  var glSpalte = (name) => spalte(GERAETE_SPALTEN.indexOf(name));
+  var fSpalte = (name) => spalte(SPALTEN3.indexOf(name));
+  var BIS = AUSWAHL_BIS;
+  function geraeteFormel(feld3, nameZelle, anschlussZelle) {
+    const ziel = `${GL}!$${glSpalte(feld3)}:$${glSpalte(feld3)}`;
+    const namen = `${GL}!$A$1:$A$${BIS}`;
+    const anschluesse2 = `${GL}!$${glSpalte("Anschluss")}$1:$${glSpalte("Anschluss")}$${BIS}`;
+    const nurName = `MATCH(${nameZelle},${GL}!$A:$A,0)`;
+    if (!anschlussZelle) return `IFERROR(""&INDEX(${ziel},${nurName}),"")`;
+    const mitAnschluss = `MATCH(1,INDEX((${namen}=${nameZelle})*(${anschluesse2}=${anschlussZelle}),0),0)`;
+    return `IFERROR(""&INDEX(${ziel},IF(${anschlussZelle}="",${nurName},${mitAnschluss})),"")`;
+  }
+  var ABGELEITET = [["Typ", "Typ"], ["IP", "IP"], ["Subnetzmaske", "Subnetzmaske"], ["Gateway", "Gateway"], ["Zone", "Zone"]];
+  var SEITEN = [["Quell", "Quelle"], ["Ziel", "Ziel"]];
+  function mitFormeln(zeile, r) {
+    const z2 = [...zeile];
+    for (const [vorsilbe, namensSpalte] of SEITEN) {
+      const name = `$${fSpalte(namensSpalte)}${r}`;
+      const anschluss = `$${fSpalte(`${vorsilbe}-Anschluss`)}${r}`;
+      for (const [teil, feld3] of ABGELEITET) {
+        const c = SPALTEN3.indexOf(`${vorsilbe}-${teil}`);
+        z2[c] = { formel: geraeteFormel(feld3, name, teil === "Typ" ? null : anschluss), wert: zeile[c] };
+      }
+    }
+    return z2;
+  }
+  var HINWEIS_NAME = { titel: "Gerät wählen", text: "Name aus dem Blatt „Geräteliste“. IP, Zone usw. stehen nur dort." };
+  var auswahlFuer = (kopf3) => [
+    ...["Quelle", "Ziel"].map((k) => ({ spalte: kopf3.indexOf(k), bezug: `${GL}!$A$2:$A$${BIS}`, hinweis: HINWEIS_NAME })),
+    { spalte: kopf3.indexOf("Protokoll"), werte: PROTOKOLLE, streng: true }
   ];
+  var mappe = (project) => [
+    { name: "Regel-Freigaben", kopf: SPALTEN3, zeilen: freigabeZeilen(project).map((z2, i) => mitFormeln(z2, i + 2)), auswahl: auswahlFuer(SPALTEN3) },
+    { name: "Geräteliste", kopf: GERAETE_SPALTEN, zeilen: geraeteZeilen(project), auswahl: [] }
+  ];
+  var VORLAGE_FREIGABE_SPALTEN = ["Quelle", "Quell-Anschluss", "Ziel", "Ziel-Anschluss", "Port", "Protokoll", "Dienst", "Verwendung", "Bemerkung"];
   var mappeVorlage = () => [
-    { name: "Regel-Freigaben", kopf: SPALTEN3.slice(1), zeilen: [] },
-    { name: "Geräteliste", kopf: GERAETE_SPALTEN, zeilen: [] }
+    { name: "Geräteliste", kopf: GERAETE_SPALTEN, zeilen: [] },
+    { name: "Regel-Freigaben", kopf: VORLAGE_FREIGABE_SPALTEN, zeilen: [], auswahl: auswahlFuer(VORLAGE_FREIGABE_SPALTEN) }
   ];
   var feld2 = (wert2) => {
     const s = String(wert2 ?? "");
@@ -6016,10 +6263,11 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
     if (!voll.length) return { error: FEHLER_IMPORT.LEER };
     const listen = ["geraete", "freigabe"].flatMap((art) => voll.filter((b) => artVon(b.zeilen[0].felder) === art));
     if (!listen.length) return { error: FEHLER_IMPORT.SPALTEN };
+    const mitGeraeteliste = listen.some((b) => artVon(b.zeilen[0].felder) === "geraete");
     let p2 = project;
     let gesamt = null;
     for (const b of listen) {
-      const r = importiereZeilen(p2, b.zeilen, pool);
+      const r = importiereZeilen(p2, b.zeilen, pool, { nurNamen: mitGeraeteliste });
       p2 = r.project;
       const fehler = r.bericht.fehler.map((f) => listen.length > 1 ? { ...f, blatt: b.name } : f);
       if (!gesamt) {
@@ -6037,7 +6285,7 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
     if (fs.von !== void 0 && fs.nach !== void 0 && fs.port !== void 0) return "freigabe";
     return spaltenVon(kopf3, GERAETE_FELDER).name !== void 0 ? "geraete" : null;
   }
-  function importiereZeilen(project, zeilen, pool) {
+  function importiereZeilen(project, zeilen, pool, { nurNamen = false } = {}) {
     if (!zeilen.length) return { error: FEHLER_IMPORT.LEER };
     const kopf3 = zeilen[0].felder;
     const fs = spaltenVon(kopf3, FREIGABE_FELDER);
@@ -6143,11 +6391,13 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
       const seite = (prefix) => ({
         name: prefix === "von" ? vonName : nachName,
         anschluss: lies(fs, `${prefix}Anschluss`),
-        typ: lies(fs, `${prefix}Typ`),
-        ip: lies(fs, `${prefix}Ip`),
-        maske: lies(fs, `${prefix}Maske`),
-        gateway: lies(fs, `${prefix}Gateway`),
-        zone: lies(fs, `${prefix}Zone`)
+        ...nurNamen ? {} : {
+          typ: lies(fs, `${prefix}Typ`),
+          ip: lies(fs, `${prefix}Ip`),
+          maske: lies(fs, `${prefix}Maske`),
+          gateway: lies(fs, `${prefix}Gateway`),
+          zone: lies(fs, `${prefix}Zone`)
+        }
       });
       const von = geraet(seite("von"));
       if (von.error) {
@@ -6194,207 +6444,6 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
       y += hoehe + 70;
     }
     return { ...p2, devices: p2.devices.map((d) => pos.has(d.id) ? { ...d, ...pos.get(d.id) } : d) };
-  }
-
-  // src/core/xlsx.js
-  var FEHLER_XLSX = {
-    KEINE: "Keine lesbare Excel-Datei (.xlsx) – die Datei ist beschädigt oder hat ein anderes Format.",
-    ALT: "Altes Excel-Format (.xls) oder mit Kennwort geschützt – bitte in Excel ohne Kennwort als „Excel-Arbeitsmappe (.xlsx)“ speichern.",
-    BROWSER: "Dieser Browser kann .xlsx nicht entpacken – bitte den Browser aktualisieren oder die Tabelle als CSV speichern.",
-    GROSS: "Die Excel-Datei ist zu groß zum Importieren."
-  };
-  var MAX_ENTPACKT = 100 * 1024 * 1024;
-  var beginnt = (b, ...muster) => muster.every((m, i) => b[i] === m);
-  var istXlsx = (b) => beginnt(b, 80, 75, 3, 4);
-  var istAltesExcel = (b) => beginnt(b, 208, 207, 17, 224);
-  var CRC = Uint32Array.from({ length: 256 }, (_, n) => {
-    let c = n;
-    for (let k = 0; k < 8; k += 1) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
-    return c;
-  });
-  function crc32(bytes) {
-    let c = 4294967295;
-    for (const b of bytes) c = CRC[(c ^ b) & 255] ^ c >>> 8;
-    return (c ^ 4294967295) >>> 0;
-  }
-  function packe(dateien) {
-    const enc = new TextEncoder();
-    const teile = [];
-    const verzeichnis = [];
-    let ort = 0;
-    const kopf3 = (signatur, laenge, felder) => {
-      const v = new DataView(new ArrayBuffer(laenge));
-      v.setUint32(0, signatur, true);
-      for (const [stelle, wert2, breite] of felder) {
-        if (breite === 4) v.setUint32(stelle, wert2, true);
-        else v.setUint16(stelle, wert2, true);
-      }
-      return new Uint8Array(v.buffer);
-    };
-    for (const [pfad, text2] of dateien) {
-      const name = enc.encode(pfad);
-      const daten = enc.encode(text2);
-      const gemeinsam = (o) => [[o, 20], [o + 8, 33], [o + 10, crc32(daten), 4], [o + 14, daten.length, 4], [o + 18, daten.length, 4], [o + 22, name.length]];
-      teile.push(kopf3(67324752, 30, gemeinsam(4)), name, daten);
-      verzeichnis.push(kopf3(33639248, 46, [[4, 20], ...gemeinsam(6), [42, ort, 4]]), name);
-      ort += 30 + name.length + daten.length;
-    }
-    const groesse = verzeichnis.reduce((n, t) => n + t.length, 0);
-    const alle = [...teile, ...verzeichnis, kopf3(101010256, 22, [[8, dateien.length], [10, dateien.length], [12, groesse, 4], [16, ort, 4]])];
-    const aus = new Uint8Array(alle.reduce((n, t) => n + t.length, 0));
-    let i = 0;
-    for (const t of alle) {
-      aus.set(t, i);
-      i += t.length;
-    }
-    return aus;
-  }
-  async function entpacke(daten, budget) {
-    if (typeof DecompressionStream === "undefined") throw new Error(FEHLER_XLSX.BROWSER);
-    const strom = new DecompressionStream("deflate-raw");
-    const schreiber = strom.writable.getWriter();
-    schreiber.write(daten).catch(() => {
-    });
-    schreiber.close().catch(() => {
-    });
-    const leser = strom.readable.getReader();
-    const stuecke = [];
-    let n = 0;
-    for (; ; ) {
-      const { done, value } = await leser.read();
-      if (done) break;
-      n += value.length;
-      if (n > budget.rest) {
-        leser.cancel().catch(() => {
-        });
-        throw new Error(FEHLER_XLSX.GROSS);
-      }
-      stuecke.push(value);
-    }
-    budget.rest -= n;
-    const aus = new Uint8Array(n);
-    let i = 0;
-    for (const s of stuecke) {
-      aus.set(s, i);
-      i += s.length;
-    }
-    return aus;
-  }
-  function oeffneZip(bytes) {
-    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    let ende2 = bytes.length - 22;
-    while (ende2 >= 0 && v.getUint32(ende2, true) !== 101010256) ende2 -= 1;
-    if (ende2 < 0) throw new Error(FEHLER_XLSX.KEINE);
-    const dec = new TextDecoder("utf-8");
-    const eintraege = /* @__PURE__ */ new Map();
-    let i = v.getUint32(ende2 + 16, true);
-    for (let n = v.getUint16(ende2 + 10, true); n > 0; n -= 1) {
-      if (v.getUint32(i, true) !== 33639248) throw new Error(FEHLER_XLSX.KEINE);
-      const laenge = v.getUint16(i + 28, true);
-      eintraege.set(
-        dec.decode(bytes.subarray(i + 46, i + 46 + laenge)).toLowerCase(),
-        { methode: v.getUint16(i + 10, true), gepackt: v.getUint32(i + 20, true), ort: v.getUint32(i + 42, true) }
-      );
-      i += 46 + laenge + v.getUint16(i + 30, true) + v.getUint16(i + 32, true);
-    }
-    const budget = { rest: MAX_ENTPACKT };
-    return async (pfad) => {
-      const e = eintraege.get(pfad.toLowerCase());
-      if (!e) return null;
-      const start = e.ort + 30 + v.getUint16(e.ort + 26, true) + v.getUint16(e.ort + 28, true);
-      const roh = bytes.subarray(start, start + e.gepackt);
-      if (e.methode !== 0 && e.methode !== 8) throw new Error(FEHLER_XLSX.KEINE);
-      return dec.decode(e.methode === 0 ? roh : await entpacke(roh, budget));
-    };
-  }
-  var XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-  var NS2 = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-  var REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-  var xml = (s) => String(s ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  var spalte = (n) => (n < 26 ? "" : spalte(Math.floor(n / 26) - 1)) + String.fromCharCode(65 + n % 26);
-  var ZAHLENSPALTEN = /* @__PURE__ */ new Set(["Nr.", "Port"]);
-  function blattXml({ kopf: kopf3, zeilen }) {
-    const zelle = (wert2, r, c, stil) => {
-      const ort = `${spalte(c)}${r}`;
-      if (wert2 === "" || wert2 == null) return `<c r="${ort}" s="${stil}"/>`;
-      if (stil === 2 && ZAHLENSPALTEN.has(kopf3[c]) && /^\d{1,9}$/.test(wert2)) return `<c r="${ort}" s="${stil}"><v>${wert2}</v></c>`;
-      return `<c r="${ort}" s="${stil}" t="inlineStr"><is><t xml:space="preserve">${xml(wert2)}</t></is></c>`;
-    };
-    const zeile = (werte, r, stil) => `<row r="${r}">${werte.map((w, c) => zelle(w, r, c, stil)).join("")}</row>`;
-    const breiten = kopf3.map((k, c) => Math.min(45, Math.max(k.length + 4, ...zeilen.map((z2) => String(z2[c] ?? "").length + 2))));
-    return `${XML}<worksheet xmlns="${NS2}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
-<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
-<cols>${breiten.map((b, c) => `<col min="${c + 1}" max="${c + 1}" width="${b}" customWidth="1"/>`).join("")}</cols>
-<sheetData>${zeile(kopf3, 1, 1)}${zeilen.map((z2, i) => zeile(z2, i + 2, 2)).join("")}</sheetData>
-<autoFilter ref="A1:${spalte(kopf3.length - 1)}${zeilen.length + 1}"/>
-<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
-  }
-  var STILE = `${XML}<styleSheet xmlns="${NS2}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>
-<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7EBF0"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
-<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>
-<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-  function schreibeXlsx(blaetter) {
-    const typ2 = (pfad, t) => `<Override PartName="${pfad}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.${t}+xml"/>`;
-    return packe([
-      ["[Content_Types].xml", `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${typ2("/xl/workbook.xml", "sheet.main")}${typ2("/xl/styles.xml", "styles")}${blaetter.map((_, i) => typ2(`/xl/worksheets/sheet${i + 1}.xml`, "worksheet")).join("")}</Types>`],
-      ["_rels/.rels", `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-      ["xl/workbook.xml", `${XML}<workbook xmlns="${NS2}" xmlns:r="${REL}"><sheets>${blaetter.map((b, i) => `<sheet name="${xml(b.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`],
-      ["xl/_rels/workbook.xml.rels", `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${blaetter.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${REL}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${blaetter.length + 1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>`],
-      ["xl/styles.xml", STILE],
-      ...blaetter.map((b, i) => [`xl/worksheets/sheet${i + 1}.xml`, blattXml(b)])
-    ]);
-  }
-  var ZEICHEN2 = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-  var entschluessle = (s) => s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (m, hex, dez, name) => name ? ZEICHEN2[name] ?? m : String.fromCodePoint(hex ? parseInt(hex, 16) : Number(dez))).replace(/_x([0-9a-f]{4})_/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
-  var elemente = (text2, name) => [...text2.matchAll(new RegExp(`<(?:\\w+:)?${name}(\\s[^>]*?)?(?:/>|>([\\s\\S]*?)</(?:\\w+:)?${name}>)`, "g"))].map((m) => ({ attr: m[1] ?? "", inhalt: m[2] ?? "" }));
-  var attribut = (attr, name) => {
-    const m = new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)')`).exec(attr);
-    return m ? entschluessle(m[1] ?? m[2]) : "";
-  };
-  var textAus = (inhalt) => elemente(inhalt.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, ""), "t").map((t) => entschluessle(t.inhalt)).join("");
-  var spaltenNr = (ort) => [...ort.replace(/\d+$/, "")].reduce((n, z2) => n * 26 + z2.charCodeAt(0) - 64, 0) - 1;
-  function zellwert({ attr, inhalt }, texte) {
-    const art = attribut(attr, "t");
-    if (art === "inlineStr") return textAus(inhalt);
-    const wert2 = entschluessle(elemente(inhalt, "v")[0]?.inhalt ?? "");
-    if (art === "s") return texte[Number(wert2)] ?? "";
-    if (art === "e") return "";
-    if (art === "" || art === "n") return wert2.trim() === "" || !Number.isFinite(Number(wert2)) ? wert2 : String(Number(wert2));
-    return wert2;
-  }
-  async function leseXlsx(bytes) {
-    try {
-      const lies = oeffneZip(bytes);
-      const mappe2 = await lies("xl/workbook.xml");
-      const bezuege = await lies("xl/_rels/workbook.xml.rels");
-      if (!mappe2 || !bezuege) throw new Error(FEHLER_XLSX.KEINE);
-      const ziele = new Map(elemente(bezuege, "Relationship").map(({ attr }) => [attribut(attr, "Id"), attribut(attr, "Target")]));
-      const texte = elemente(await lies("xl/sharedStrings.xml") ?? "", "si").map((s) => textAus(s.inhalt));
-      const blaetter = [];
-      for (const { attr } of elemente(mappe2, "sheet")) {
-        const ziel = ziele.get(attribut(attr, "\\w+:id")) ?? "";
-        const inhalt = await lies(ziel.startsWith("/") ? ziel.slice(1) : `xl/${ziel}`);
-        if (inhalt === null) continue;
-        const zeilen = [];
-        let nr2 = 0;
-        for (const z2 of elemente(inhalt, "row")) {
-          nr2 = Number(attribut(z2.attr, "r")) || nr2 + 1;
-          const felder = [];
-          for (const c of elemente(z2.inhalt, "c")) {
-            const ort = attribut(c.attr, "r");
-            felder[ort ? spaltenNr(ort) : felder.length] = zellwert(c, texte);
-          }
-          const voll = Array.from(felder, (f) => f ?? "");
-          if (voll.some((f) => f.trim() !== "")) zeilen.push({ nr: nr2, felder: voll });
-        }
-        blaetter.push({ name: attribut(attr, "name"), zeilen });
-      }
-      return blaetter;
-    } catch (e) {
-      throw Object.values(FEHLER_XLSX).includes(e?.message) ? e : new Error(FEHLER_XLSX.KEINE);
-    }
   }
 
   // src/ui/stand.js
@@ -6876,7 +6925,7 @@ ${ort}`, vorschlag);
   }
 
   // docs/handbuch.md
-  var handbuch_default = "# NetPort Doku – Handbuch\n\nNetPort Doku erfasst die Netzwerkverbindungen einer Anlage: welche Geräte es gibt, welche Adressen sie haben und wer mit wem über welchen Port spricht. Daraus entstehen ein Übersichtsbild, eine Regel-Freigabeliste für die Firewall und eine Dokumentation zum Drucken oder als PDF.\n\nDas Programm ist **eine einzige HTML-Datei** (`netport-doku.html`). Sie läuft per Doppelklick im Browser, ohne Installation und ohne Internet. Es werden keine Daten ins Netz geschickt; alles bleibt auf dem eigenen Rechner.\n\n> Empfohlen sind Chrome oder Edge. Firefox funktioniert auch, speichert aber immer als Download (siehe „Speichern und Öffnen“).\n\n## Schnellstart\n\n1. `netport-doku.html` per Doppelklick öffnen.\n2. Oben **Anlage**, **Kunde**, **Bearbeiter** und **Datum** eintragen.\n3. Links im **Gerätepool** einen Typ anklicken (z. B. „Server“) oder aufs Blatt ziehen. Das Gerät erscheint auf dem Blatt und in der Geräteliste.\n4. Gerät doppelt anklicken und IP-Adresse, Subnetzmaske und Zone eintragen.\n5. Vom **Kreis rechts am Gerät** auf ein anderes Gerät ziehen, im Dialog die Ports ankreuzen und eine **Verwendung** eintragen (z. B. „Fernwartung“).\n6. **Anordnen** → „Datenfluss links → rechts“ ordnet alles übersichtlich an.\n7. **Speichern** (Strg+S) sichert die Anlage als Datei `*.netport.json`.\n8. **Export** erzeugt Excel-Mappe, CSV, PNG oder die Druckansichten.\n\n## Die Oberfläche\n\n- **Kopfzeile:** Felder für Anlage, Kunde, Bearbeiter und Datum; daneben die Knöpfe Neu, Öffnen, Speichern, Speichern unter …, Import, Bibliothek, Anordnen und Export, dann ↶/↷ (Rückgängig/Wiederholen), ◐ (Hell/Dunkel) und **?** (dieses Handbuch). Ganz rechts stehen der Dateiname der Anlage und die Programmversion.\n- **Linke Leiste:** oben der **Gerätepool** (die Gerätetypen), darunter die **Geräte** der Anlage. Mit ⇤ wird die Leiste ausgeblendet, das Blatt bekommt den Platz; ein schmaler Streifen bleibt am Rand und klappt die Leiste beim Darüberfahren wieder auf. 📌 pinnt sie wieder an.\n- **Blatt:** die Grafik mit Geräten und Pfeilen. Unten links die Legende der Verwendungen, unten rechts die Zoomleiste.\n- **Tabellen unter dem Blatt:** Reiter **Verbindungen** (jede Verbindung eine Zeile) und **Geräte** (alle Geräte zum direkten Bearbeiten).\n- **Meldungen** erscheinen kurz unten in der Mitte: blau als Hinweis, rot als Fehler.\n\n## Geräte\n\n### Anlegen\n\n- Typ im Gerätepool **anklicken**: Das Gerät wird angelegt und ausgewählt. Ein zweites Gerät desselben Typs heißt automatisch „Server 2“.\n- Typ aufs Blatt **ziehen**: Das Gerät landet an der Abwurfstelle.\n- Im Reiter **Geräte** unten: Typ wählen und „Gerät hinzufügen“.\n\nEin neues Gerät übernimmt die Ports und das Symbol seines Typs.\n\n### Bearbeiten\n\nDoppelklick auf das Gerät (Blatt oder Liste) oder ✎ öffnet den **Gerätedialog**:\n\n- **Name** und **Typ**.\n- **IP**, **Subnetzmaske** und **Gateway**. Die Maske darf als `/24`, `24` oder `255.255.255.0` eingegeben werden; darunter stehen die andere Schreibweise und die Netzadresse. Liegt das Gateway nicht im Netz, erscheint eine Warnung.\n- **Zone** (z. B. „Büro-LAN“, „Maschinennetz“). Schon verwendete Zonen werden vorgeschlagen.\n- **Symbol:** eines der 22 eingebauten Symbole (u. a. Server, SPS / Steuerung, Bedienpanel, Maschine, Router, Switch, Firewall, Fernwartung / VPN, Kamera, Industrieroboter, NAS, USV, Drucker, WLAN-Access-Point, Barcode-/RFID-Leser, Antrieb / Umrichter) oder ein **eigenes Bild** (PNG/JPG wird auf 64 px verkleinert, SVG bis 100 KB). Eigene Bilder landen in der Bibliothek und stehen danach bei jedem Gerät zur Auswahl.\n- **Eingangsports:** Ports, auf die andere Geräte zugreifen (z. B. 3389 RDP, 102 S7). Ohne Bezeichnung trägt das Programm bekannte Dienste selbst ein.\n- **Ausgangsports:** Verbindungen, die das Gerät selbst nach außen aufbaut (z. B. 443 zu einem Update-Server). Sie werden beim Verbinden zusätzlich vorgeschlagen.\n- **Bemerkung:** freier Text; auf Wunsch auch im Kasten auf dem Blatt (siehe „Darstellung“).\n- **Als Gerätetyp speichern** übernimmt Ports und Symbol als Typ in den Gerätepool. Gibt es den Typ schon, wird vorher gefragt.\n\nIn der Geräteliste links gilt außerdem: **Doppelklick auf den Namen** benennt direkt um (Enter übernimmt, Esc bricht ab), ⧉ dupliziert, × löscht.\n\n### Mehrere Anschlüsse\n\nHat ein Gerät mehrere Netzwerkanschlüsse (z. B. X1 = Büro-LAN, X2 = Roboternetz, X3 = Feldbus), legt **+ Anschluss** im Gerätedialog je Anschluss einen eigenen Block an: Bezeichnung, IP, Maske, Gateway, Zone sowie Eingangs- und Ausgangsports.\n\n- Auf dem Blatt zeigt der Kasten je Anschluss eine Zeile, z. B. „X2 192.168.125.2/24“. Pfeile setzen an der Zeile ihres Anschlusses an.\n- Wird ein Anschluss entfernt, wandern seine Verbindungen auf einen verbleibenden Anschluss; der Dialog sagt vorher, wohin.\n- Auch Gerätetypen können mehrere Anschlüsse haben (mit Ports, ohne IP).\n\n### Gerätetabelle\n\nDer Reiter **Geräte** unter dem Blatt zeigt alle Geräte als Tabelle. Name, Typ, IP, Zone und Bemerkung lassen sich direkt ändern, mit Tab geht es zum nächsten Feld. Ein Klick auf einen Spaltenkopf sortiert. Je Zeile gibt es ✎, ⧉ und ×. Geräte mit mehreren Anschlüssen werden im Gerätedialog bearbeitet.\n\n## Verbindungen\n\n### Anlegen\n\n- **Auf dem Blatt:** vom **Kreis rechts am Quellgerät** auf das Zielgerät ziehen. Es erscheint eine gestrichelte Vorschaulinie, danach der Dialog „Quelle → Ziel“. Dort sind die Eingangsports des Ziels und die Ausgangsports der Quelle zum Ankreuzen aufgeführt; weitere Ports lassen sich unten eintragen.\n- **In der Tabelle:** im Reiter **Verbindungen** Quelle, Ziel, Port, Protokoll, Verwendung und Bemerkung eintragen und „Hinzufügen“ klicken. Das Port-Feld schlägt die passenden Ports vor.\n\nHat ein Gerät mehrere Anschlüsse, wählt der Dialog den Anschluss mit aus: den Streifen, auf dem der Zug endet, sonst einen Vorschlag nach Port und Netz.\n\nEine Verbindung, die es schon gibt, wird nicht doppelt angelegt; das Programm meldet es.\n\n### Verwendungen und Farben\n\nJede Verbindung kann eine **Verwendung** haben (z. B. „Fernwartung“, „Backup“, „Produktion“). Schon verwendete Verwendungen werden zur Auswahl angeboten, freier Text geht immer.\n\nJede Verwendung bekommt eine eigene Farbe. Die Legende unten links auf dem Blatt zeigt sie; ein Klick auf das Farbfeld ändert die Farbe. Hat ein Pfeil Ports mit verschiedenen Verwendungen, ist die Linie grau und die Portnummern stehen in ihrer jeweiligen Farbe.\n\n### Bearbeiten und umhängen\n\n- Doppelklick auf einen Pfeil öffnet den Verbindungsdialog.\n- Hat ein Pfeil mehrere Ports, wählt ein Klick auf eine **Portnummer** genau diese Verbindung; ein Doppelklick darauf öffnet ihren Dialog.\n- Mit der Maus über einer Portnummer erscheinen Dienst, Richtung, Verwendung und Bemerkung.\n- Am ausgewählten Pfeil erscheint an der Spitze ein **Griff**. Ihn auf ein anderes Gerät (oder dessen Anschluss) ziehen hängt alle Verbindungen des Pfeils dorthin um.\n\n### Verbindungstabelle\n\nIm Reiter **Verbindungen** lassen sich alle Felder direkt ändern. Ein Klick auf einen Spaltenkopf sortiert (▲/▼). Eine geänderte Zeile springt erst an ihren neuen Platz, wenn das Feld verlassen wird, damit der Cursor nicht verloren geht. Ein Klick in eine Zeile markiert den passenden Pfeil auf dem Blatt und umgekehrt.\n\n## Auswählen, Kopieren, Rückgängig\n\n- **Auswählen:** Klick auf Gerät, Pfeil oder Tabellenzeile. Klick auf leere Fläche hebt die Auswahl auf.\n- **Mehrere Geräte:** Strg+Klick (Blatt oder Liste), Umschalt+Ziehen auf leerer Fläche (Rahmen) oder Strg+A für alle. Gewählte Geräte lassen sich gemeinsam verschieben und löschen.\n- **Löschen:** Entf löscht die Auswahl; bei Geräten verschwinden ihre Verbindungen mit.\n- **Kopieren und Einfügen:** Strg+C kopiert die gewählten Geräte samt ihren Verbindungen, Strg+V fügt sie ein. Das geht in derselben Anlage, in einer anderen Anlage und sogar in einem anderen Browserfenster oder Browser (über die Zwischenablage des Rechners).\n- **Duplizieren:** Strg+D oder ⧉ verdoppelt die Auswahl in einem Schritt.\n\nBeim Einfügen gilt:\n\n- Verbindungen zwischen den kopierten Geräten kommen immer mit.\n- Verbindungen zu anderen Geräten hängen in derselben Anlage am selben Gerät, in einer anderen Anlage an einem Gerät gleichen Namens. Gibt es das nicht, entfallen sie; die Meldung nennt die Anzahl.\n- Schon vergebene Namen werden nummeriert („Roboter 2“), schon vergebene IP-Adressen bleiben leer.\n- In Excel eingefügt ergibt die Kopie eine Tabelle mit Name, Typ, Anschluss, IP, Zone und Bemerkung.\n\n**Rückgängig/Wiederholen:** Strg+Z und Strg+Y (oder ↶/↷). Das gilt für fast alles: Geräte, Verbindungen, Verschieben, Anordnen, Import, Farben und die Felder der Kopfzeile.\n\n## Anordnen und Darstellung\n\n### Anordnen\n\nDas Menü **Anordnen** stellt alle Geräte automatisch auf. Strg+Z stellt die vorige Anordnung wieder her.\n\n| Anordnung | Wirkung |\n|---|---|\n| Datenfluss links → rechts | Quellen links, Ziele rechts; gut für die meisten Anlagen |\n| Datenfluss oben → unten | wie oben, aber von oben nach unten |\n| Spalten je Gruppe | eine Spalte je Zone bzw. Verwendung |\n| Raster (nach Typ) | gleichmäßiges Raster, sortiert nach Gerätetyp |\n| Kreis | alle Geräte im Kreis |\n\nMit **Gruppen nach Zone** oder **Gruppen nach Verwendung** stehen zusammengehörige Geräte beieinander. Ein Gerät zählt zu der Verwendung, die die meisten seiner Verbindungen haben. **Ohne Gruppen** schaltet das wieder ab.\n\n**Gruppen einstellen …** legt fest:\n\n- die Reihenfolge der Gruppen (oben nach unten im Dialog = auf dem Blatt von oben nach unten bzw. links nach rechts),\n- den Abstand zwischen den Gruppen und den Abstand Gerät – Rahmen,\n- ob ein beschrifteter **Rahmen um jede Gruppe** gezeichnet wird (auch in PNG und Druck).\n\nGruppierung und Reihenfolge werden mit der Anlage gespeichert.\n\n### Verbindungslinien\n\n**Anordnen → Verbindungslinien …** fasst alles zu den Pfeilen zusammen. Das Blatt zeigt jede Änderung sofort; Abbrechen stellt den vorigen Zustand wieder her.\n\n- **Linienart:** gerade, rechtwinklig (weicht anderen Geräten aus), rechtwinklig mit abgerundeten Ecken (Eckenradius 2–40 px) oder geschwungen (weiche Kurve von Anschluss zu Anschluss).\n- **Knickabstand vom Gerät:** wie weit eine Linie gerade aus dem Gerät herausläuft, bevor sie abbiegt (12–80 px, Standard 24).\n- **Pfeile im selben Gang auffächern:** parallele rechtwinklige Linien liegen nebeneinander statt übereinander.\n- **Pfeile links ein, rechts aus:** Pfeile kommen bei allen Geräten links an und gehen rechts ab.\n- **Linienstärke:** dünn, normal oder kräftig.\n\n### Darstellung\n\n**Anordnen → Darstellung …** wählt die Stärke der Geräterahmen und blendet die **Bemerkung** jedes Geräts in seinem Kasten ein (höchstens drei Zeilen, der Rest erscheint als Tooltip). Die Kästen werden dadurch höher; danach am besten neu anordnen.\n\nAlle Einstellungen zu Linien und Darstellung gelten für die Anlage, werden mit ihr gespeichert und wirken auch in PNG und Druck.\n\n### Ansicht, Zoom, Hell/Dunkel\n\n- **Mausrad** zoomt um den Mauszeiger, **Ziehen auf leerer Fläche** verschiebt das Blatt.\n- Die **Zoomleiste** unten rechts: −, Prozentzahl (Klick = zurück auf 100 %), +, einpassen.\n- **Anordnen → Ansicht einpassen** zeigt alle Geräte.\n- **◐** schaltet zwischen Hell, Dunkel und „Wie das System“ um. Druck und PNG bleiben immer hell.\n\n### Bedienung mit dem Finger\n\nAuf Tablets und Touch-Laptops: ziehen wie mit der Maus, zwei Finger zoomen, Doppeltipp bearbeitet. Gerätetypen werden mit einem Tipp angelegt (Ziehen aus dem Pool geht mit dem Finger nicht).\n\n## Speichern und Öffnen\n\nEine Anlage wird als Datei `Name.netport.json` gespeichert. Ältere Dateien `*.netzplan.json` lassen sich weiterhin öffnen.\n\n- **Speichern** (Strg+S) und **Speichern unter …** (Strg+Umschalt+S).\n- In **Chrome und Edge** öffnet „Speichern unter …“ den Dateidialog des Systems. Danach, und nach „Öffnen“, schreibt „Speichern“ direkt wieder in dieselbe Datei.\n- In **Firefox**, oder wenn die Datei in Chrome/Edge über `http://` statt lokal bzw. über `https://` geöffnet wurde, ist Speichern ein **Download**. „Speichern unter …“ fragt dann nur nach dem Dateinamen. Damit der Browser auch nach dem Ort fragt, in seinen Einstellungen „Vor dem Herunterladen nach dem Speicherort fragen“ einschalten.\n- Der Dateiname steht oben rechts in der Kopfzeile.\n- Kennt das Programm den Ordner der Anlage, öffnen auch Import, Export, Vorlagen und Bibliothek ihren Dialog dort; sonst landen Exporte im Download-Ordner.\n- **Neu** beginnt eine leere Anlage, **Öffnen** lädt eine Datei. Bei ungespeicherten Änderungen fragt das Programm vorher.\n- **Notfallkopie:** Ein ungespeicherter Stand bleibt im Browser erhalten und wird beim nächsten Start zur Wiederherstellung angeboten.\n\n> Anlagen-Dateien enthalten Adressen und Namen echter Anlagen. Sie gehören nicht in öffentliche Ablagen.\n\n## Import\n\n**Import → Aus Excel (.xlsx) oder CSV importieren …** liest eine **Regel-Freigabeliste** und/oder eine **Geräteliste** ein.\n\n- Eine Excel-Mappe darf beide Listen auf eigenen Blättern enthalten; andere Blätter werden ignoriert.\n- Bei CSV werden Trennzeichen (`;` `,` Tab) und Zeichensatz (UTF-8 oder Windows) selbst erkannt.\n- Die Listen werden an den Spaltenköpfen erkannt; es gelten dieselben Namen wie beim Export, dazu übliche Varianten wie „Source“, „Ziel IP“ oder „Netzmaske“.\n- Geräte werden über den **Namen** zugeordnet. Neue Geräte erscheinen unter den vorhandenen; danach hilft „Anordnen“.\n- Zeilen mit gleichem Gerätenamen und verschiedenem **Anschluss** ergeben ein Gerät mit mehreren Anschlüssen.\n- Doppelte Verbindungen werden übersprungen, fehlerhafte Zeilen mit Blatt und Zeilennummer gemeldet.\n- Strg+Z nimmt den ganzen Import in einem Schritt zurück.\n\nLeere **Vorlagen** gibt es im selben Menü: eine Excel-Mappe mit beiden Listen oder je eine CSV.\n\n## Export und Druck\n\n| Menüpunkt | Ergebnis |\n|---|---|\n| Excel-Mappe (.xlsx) | Blätter „Regel-Freigaben“ und „Geräteliste“ |\n| Regel-Freigabeliste als CSV | je Verbindung eine Zeile mit Quelle und Ziel (Typ, Anschluss, IP, Maske, Gateway, Zone), Port, Protokoll, Dienst, Verwendung, Bemerkung |\n| Geräteliste als CSV | je Anschluss eine Zeile: Name, Typ, Anschluss, IP, Maske, Gateway, Zone, Eingangs- und Ausgangsports, Bemerkung; auch Geräte ohne Verbindung |\n| Grafik als PNG | das Blatt als Bild, mit Legende der Verwendungen |\n| Drucken/PDF: Übersicht | die Grafik auf einer Seite |\n| Drucken/PDF: Regel-Freigabeliste | die Tabelle, kompakt für A4 quer |\n| Drucken/PDF: Dokumentation | Grafik und Tabelle zusammen |\n\nFür ein **PDF** im Druckdialog „Als PDF speichern“ bzw. „Microsoft Print to PDF“ wählen. Kopf- und Fußzeile des Browsers sind ausgeschaltet, als Dateiname wird der Anlagenname vorgeschlagen.\n\n> Ist eine Exportdatei noch in Excel geöffnet, kann sie nicht überschrieben werden. Das Programm meldet das; Excel schließen und erneut exportieren.\n\n## Bibliothek\n\nDie **Bibliothek** enthält die Gerätetypen des Pools und die eigenen Bilder. Sie liegt im Browser und gilt für alle Anlagen.\n\n- **Bibliothek speichern …** schreibt sie in die Datei `Bibliothek.netport-bibliothek.json`, zum Sichern, für einen anderen Rechner oder für Kollegen.\n- **Bibliothek hinzuladen …** führt eine solche Datei mit der eigenen zusammen. Identisches wird übersprungen, ein abweichender Typ gleichen Namens heißt danach „Name (2)“.\n- **Bibliothek ersetzen …** tauscht die eigene Bibliothek gegen die Datei aus. Das geht auch mit einer `AutoRules.json` aus PortCheck.\n- **Bilder aus dieser Anlage übernehmen** holt die eigenen Bilder einer geöffneten Anlage in die Bibliothek.\n- **Bilder verwalten …** benennt Bilder um und löscht sie. Geräte, die ein gelöschtes Bild nutzen, behalten es.\n- **Standard-Gerätetypen wiederherstellen** setzt die Typen auf den eingebauten Standard zurück. Eigene Bilder bleiben, vorhandene Geräte behalten ihre Ports.\n\nIm Gerätepool selbst: **+ Typ** legt einen Typ an, ✎ bearbeitet, ⧉ kopiert („Name (Kopie)“), × löscht. Mit der Maus über einem Typ erscheinen seine Ports.\n\n> „Standard-Gerätetypen wiederherstellen“ ersetzt die eigenen Typen. Vorher die Bibliothek speichern. Wird der Browserspeicher knapp, meldet das Programm es; dann die Bibliothek als Datei sichern.\n\nDer eingebaute Standard enthält allgemeine Typen: Server, SPS, SPS mit Webserver, Router, Bedienpanel, Webcam, Datenbank, PC / Bediener und Extern/Internet. Eigene, firmenspezifische Typen pflegt man in der eigenen Bibliotheksdatei.\n\n## Tastenkürzel\n\n| Taste | Wirkung |\n|---|---|\n| Strg+S | Speichern |\n| Strg+Umschalt+S | Speichern unter … |\n| Strg+Z / Strg+Y | Rückgängig / Wiederholen |\n| Strg+A | alle Geräte auswählen |\n| Strg+Klick | Gerät zur Auswahl hinzufügen oder entfernen |\n| Umschalt+Ziehen | Rahmen um mehrere Geräte ziehen |\n| Strg+C / Strg+V | Geräte mit Verbindungen kopieren / einfügen |\n| Strg+D | Auswahl duplizieren |\n| Entf | Auswahl löschen |\n| Doppelklick | Gerät oder Verbindung bearbeiten |\n| F1 | dieses Handbuch |\n| Esc | Dialog schließen |\n\nStrg+Z, Strg+A, Strg+D und Entf wirken nicht, solange der Cursor in einem Eingabefeld steht; dort gelten die normalen Tasten der Texteingabe.\n\n## Fragen und Probleme\n\n**„Speichern unter …“ zeigt keinen Ordner-Dialog.**\nDer Dialog des Systems gibt es nur in Chrome und Edge, und nur, wenn die Datei lokal (Doppelklick) oder über `https://` geöffnet ist. Sonst wird als Download gespeichert.\n\n**Beim Einfügen fehlen Verbindungen.**\nVerbindungen zu Geräten außerhalb der Kopie brauchen in der Ziel-Anlage ein Gerät mit genau demselben Namen. Fehlt es, entfällt die Verbindung; die Meldung nennt die Anzahl.\n\n**Eingefügte Geräte haben keine IP-Adresse.**\nDie Adresse war in der Anlage schon vergeben und wurde deshalb leer gelassen, damit keine doppelten Adressen entstehen.\n\n**Ein Export lässt sich nicht schreiben.**\nMeist ist die Datei noch in Excel geöffnet. Excel schließen und erneut exportieren.\n\n**Die Bibliothek ist auf einem anderen Rechner leer.**\nDie Bibliothek liegt im jeweiligen Browser. Auf dem alten Rechner „Bibliothek speichern …“, auf dem neuen „Bibliothek hinzuladen …“.\n\n**Welche Version habe ich?**\nOben rechts in der Kopfzeile; mit der Maus darüber erscheinen auch Commit und Datum.\n";
+  var handbuch_default = "# NetPort Doku – Handbuch\n\nNetPort Doku erfasst die Netzwerkverbindungen einer Anlage: welche Geräte es gibt, welche Adressen sie haben und wer mit wem über welchen Port spricht. Daraus entstehen ein Übersichtsbild, eine Regel-Freigabeliste für die Firewall und eine Dokumentation zum Drucken oder als PDF.\n\nDas Programm ist **eine einzige HTML-Datei** (`netport-doku.html`). Sie läuft per Doppelklick im Browser, ohne Installation und ohne Internet. Es werden keine Daten ins Netz geschickt; alles bleibt auf dem eigenen Rechner.\n\n> Empfohlen sind Chrome oder Edge. Firefox funktioniert auch, speichert aber immer als Download (siehe „Speichern und Öffnen“).\n\n## Schnellstart\n\n1. `netport-doku.html` per Doppelklick öffnen.\n2. Oben **Anlage**, **Kunde**, **Bearbeiter** und **Datum** eintragen.\n3. Links im **Gerätepool** einen Typ anklicken (z. B. „Server“) oder aufs Blatt ziehen. Das Gerät erscheint auf dem Blatt und in der Geräteliste.\n4. Gerät doppelt anklicken und IP-Adresse, Subnetzmaske und Zone eintragen.\n5. Vom **Kreis rechts am Gerät** auf ein anderes Gerät ziehen, im Dialog die Ports ankreuzen und eine **Verwendung** eintragen (z. B. „Fernwartung“).\n6. **Anordnen** → „Datenfluss links → rechts“ ordnet alles übersichtlich an.\n7. **Speichern** (Strg+S) sichert die Anlage als Datei `*.netport.json`.\n8. **Export** erzeugt Excel-Mappe, CSV, PNG oder die Druckansichten.\n\n## Die Oberfläche\n\n- **Kopfzeile:** Felder für Anlage, Kunde, Bearbeiter und Datum; daneben die Knöpfe Neu, Öffnen, Speichern, Speichern unter …, Import, Bibliothek, Anordnen und Export, dann ↶/↷ (Rückgängig/Wiederholen), ◐ (Hell/Dunkel) und **?** (dieses Handbuch). Ganz rechts stehen der Dateiname der Anlage und die Programmversion.\n- **Linke Leiste:** oben der **Gerätepool** (die Gerätetypen), darunter die **Geräte** der Anlage. Mit ⇤ wird die Leiste ausgeblendet, das Blatt bekommt den Platz; ein schmaler Streifen bleibt am Rand und klappt die Leiste beim Darüberfahren wieder auf. 📌 pinnt sie wieder an.\n- **Blatt:** die Grafik mit Geräten und Pfeilen. Unten links die Legende der Verwendungen, unten rechts die Zoomleiste.\n- **Tabellen unter dem Blatt:** Reiter **Verbindungen** (jede Verbindung eine Zeile) und **Geräte** (alle Geräte zum direkten Bearbeiten).\n- **Meldungen** erscheinen kurz unten in der Mitte: blau als Hinweis, rot als Fehler.\n\n## Geräte\n\n### Anlegen\n\n- Typ im Gerätepool **anklicken**: Das Gerät wird angelegt und ausgewählt. Ein zweites Gerät desselben Typs heißt automatisch „Server 2“.\n- Typ aufs Blatt **ziehen**: Das Gerät landet an der Abwurfstelle.\n- Im Reiter **Geräte** unten: Typ wählen und „Gerät hinzufügen“.\n\nEin neues Gerät übernimmt die Ports und das Symbol seines Typs.\n\n### Bearbeiten\n\nDoppelklick auf das Gerät (Blatt oder Liste) oder ✎ öffnet den **Gerätedialog**:\n\n- **Name** und **Typ**.\n- **IP**, **Subnetzmaske** und **Gateway**. Die Maske darf als `/24`, `24` oder `255.255.255.0` eingegeben werden; darunter stehen die andere Schreibweise und die Netzadresse. Liegt das Gateway nicht im Netz, erscheint eine Warnung.\n- **Zone** (z. B. „Büro-LAN“, „Maschinennetz“). Schon verwendete Zonen werden vorgeschlagen.\n- **Symbol:** eines der 22 eingebauten Symbole (u. a. Server, SPS / Steuerung, Bedienpanel, Maschine, Router, Switch, Firewall, Fernwartung / VPN, Kamera, Industrieroboter, NAS, USV, Drucker, WLAN-Access-Point, Barcode-/RFID-Leser, Antrieb / Umrichter) oder ein **eigenes Bild** (PNG/JPG wird auf 64 px verkleinert, SVG bis 100 KB). Eigene Bilder landen in der Bibliothek und stehen danach bei jedem Gerät zur Auswahl.\n- **Eingangsports:** Ports, auf die andere Geräte zugreifen (z. B. 3389 RDP, 102 S7). Ohne Bezeichnung trägt das Programm bekannte Dienste selbst ein.\n- **Ausgangsports:** Verbindungen, die das Gerät selbst nach außen aufbaut (z. B. 443 zu einem Update-Server). Sie werden beim Verbinden zusätzlich vorgeschlagen.\n- **Bemerkung:** freier Text; auf Wunsch auch im Kasten auf dem Blatt (siehe „Darstellung“).\n- **Als Gerätetyp speichern** übernimmt Ports und Symbol als Typ in den Gerätepool. Gibt es den Typ schon, wird vorher gefragt.\n\nIn der Geräteliste links gilt außerdem: **Doppelklick auf den Namen** benennt direkt um (Enter übernimmt, Esc bricht ab), ⧉ dupliziert, × löscht.\n\n### Mehrere Anschlüsse\n\nHat ein Gerät mehrere Netzwerkanschlüsse (z. B. X1 = Büro-LAN, X2 = Roboternetz, X3 = Feldbus), legt **+ Anschluss** im Gerätedialog je Anschluss einen eigenen Block an: Bezeichnung, IP, Maske, Gateway, Zone sowie Eingangs- und Ausgangsports.\n\n- Auf dem Blatt zeigt der Kasten je Anschluss eine Zeile, z. B. „X2 192.168.125.2/24“. Pfeile setzen an der Zeile ihres Anschlusses an.\n- Wird ein Anschluss entfernt, wandern seine Verbindungen auf einen verbleibenden Anschluss; der Dialog sagt vorher, wohin.\n- Auch Gerätetypen können mehrere Anschlüsse haben (mit Ports, ohne IP).\n\n### Gerätetabelle\n\nDer Reiter **Geräte** unter dem Blatt zeigt alle Geräte als Tabelle. Name, Typ, IP, Zone und Bemerkung lassen sich direkt ändern, mit Tab geht es zum nächsten Feld. Ein Klick auf einen Spaltenkopf sortiert. Je Zeile gibt es ✎, ⧉ und ×. Geräte mit mehreren Anschlüssen werden im Gerätedialog bearbeitet.\n\n## Verbindungen\n\n### Anlegen\n\n- **Auf dem Blatt:** vom **Kreis rechts am Quellgerät** auf das Zielgerät ziehen. Es erscheint eine gestrichelte Vorschaulinie, danach der Dialog „Quelle → Ziel“. Dort sind die Eingangsports des Ziels und die Ausgangsports der Quelle zum Ankreuzen aufgeführt; weitere Ports lassen sich unten eintragen.\n- **In der Tabelle:** im Reiter **Verbindungen** Quelle, Ziel, Port, Protokoll, Verwendung und Bemerkung eintragen und „Hinzufügen“ klicken. Das Port-Feld schlägt die passenden Ports vor.\n\nHat ein Gerät mehrere Anschlüsse, wählt der Dialog den Anschluss mit aus: den Streifen, auf dem der Zug endet, sonst einen Vorschlag nach Port und Netz.\n\nEine Verbindung, die es schon gibt, wird nicht doppelt angelegt; das Programm meldet es.\n\n### Verwendungen und Farben\n\nJede Verbindung kann eine **Verwendung** haben (z. B. „Fernwartung“, „Backup“, „Produktion“). Schon verwendete Verwendungen werden zur Auswahl angeboten, freier Text geht immer.\n\nJede Verwendung bekommt eine eigene Farbe. Die Legende unten links auf dem Blatt zeigt sie; ein Klick auf das Farbfeld ändert die Farbe. Hat ein Pfeil Ports mit verschiedenen Verwendungen, ist die Linie grau und die Portnummern stehen in ihrer jeweiligen Farbe.\n\n### Bearbeiten und umhängen\n\n- Doppelklick auf einen Pfeil öffnet den Verbindungsdialog.\n- Hat ein Pfeil mehrere Ports, wählt ein Klick auf eine **Portnummer** genau diese Verbindung; ein Doppelklick darauf öffnet ihren Dialog.\n- Mit der Maus über einer Portnummer erscheinen Dienst, Richtung, Verwendung und Bemerkung.\n- Am ausgewählten Pfeil erscheint an der Spitze ein **Griff**. Ihn auf ein anderes Gerät (oder dessen Anschluss) ziehen hängt alle Verbindungen des Pfeils dorthin um.\n\n### Verbindungstabelle\n\nIm Reiter **Verbindungen** lassen sich alle Felder direkt ändern. Ein Klick auf einen Spaltenkopf sortiert (▲/▼). Eine geänderte Zeile springt erst an ihren neuen Platz, wenn das Feld verlassen wird, damit der Cursor nicht verloren geht. Ein Klick in eine Zeile markiert den passenden Pfeil auf dem Blatt und umgekehrt.\n\n## Auswählen, Kopieren, Rückgängig\n\n- **Auswählen:** Klick auf Gerät, Pfeil oder Tabellenzeile. Klick auf leere Fläche hebt die Auswahl auf.\n- **Mehrere Geräte:** Strg+Klick (Blatt oder Liste), Umschalt+Ziehen auf leerer Fläche (Rahmen) oder Strg+A für alle. Gewählte Geräte lassen sich gemeinsam verschieben und löschen.\n- **Löschen:** Entf löscht die Auswahl; bei Geräten verschwinden ihre Verbindungen mit.\n- **Kopieren und Einfügen:** Strg+C kopiert die gewählten Geräte samt ihren Verbindungen, Strg+V fügt sie ein. Das geht in derselben Anlage, in einer anderen Anlage und sogar in einem anderen Browserfenster oder Browser (über die Zwischenablage des Rechners).\n- **Duplizieren:** Strg+D oder ⧉ verdoppelt die Auswahl in einem Schritt.\n\nBeim Einfügen gilt:\n\n- Verbindungen zwischen den kopierten Geräten kommen immer mit.\n- Verbindungen zu anderen Geräten hängen in derselben Anlage am selben Gerät, in einer anderen Anlage an einem Gerät gleichen Namens. Gibt es das nicht, entfallen sie; die Meldung nennt die Anzahl.\n- Schon vergebene Namen werden nummeriert („Roboter 2“), schon vergebene IP-Adressen bleiben leer.\n- In Excel eingefügt ergibt die Kopie eine Tabelle mit Name, Typ, Anschluss, IP, Zone und Bemerkung.\n\n**Rückgängig/Wiederholen:** Strg+Z und Strg+Y (oder ↶/↷). Das gilt für fast alles: Geräte, Verbindungen, Verschieben, Anordnen, Import, Farben und die Felder der Kopfzeile.\n\n## Anordnen und Darstellung\n\n### Anordnen\n\nDas Menü **Anordnen** stellt alle Geräte automatisch auf. Strg+Z stellt die vorige Anordnung wieder her.\n\n| Anordnung | Wirkung |\n|---|---|\n| Datenfluss links → rechts | Quellen links, Ziele rechts; gut für die meisten Anlagen |\n| Datenfluss oben → unten | wie oben, aber von oben nach unten |\n| Spalten je Gruppe | eine Spalte je Zone bzw. Verwendung |\n| Raster (nach Typ) | gleichmäßiges Raster, sortiert nach Gerätetyp |\n| Kreis | alle Geräte im Kreis |\n\nMit **Gruppen nach Zone** oder **Gruppen nach Verwendung** stehen zusammengehörige Geräte beieinander. Ein Gerät zählt zu der Verwendung, die die meisten seiner Verbindungen haben. **Ohne Gruppen** schaltet das wieder ab.\n\n**Gruppen einstellen …** legt fest:\n\n- die Reihenfolge der Gruppen (oben nach unten im Dialog = auf dem Blatt von oben nach unten bzw. links nach rechts),\n- den Abstand zwischen den Gruppen und den Abstand Gerät – Rahmen,\n- ob ein beschrifteter **Rahmen um jede Gruppe** gezeichnet wird (auch in PNG und Druck).\n\nGruppierung und Reihenfolge werden mit der Anlage gespeichert.\n\n### Verbindungslinien\n\n**Anordnen → Verbindungslinien …** fasst alles zu den Pfeilen zusammen. Das Blatt zeigt jede Änderung sofort; Abbrechen stellt den vorigen Zustand wieder her.\n\n- **Linienart:** gerade, rechtwinklig (weicht anderen Geräten aus), rechtwinklig mit abgerundeten Ecken (Eckenradius 2–40 px) oder geschwungen (weiche Kurve von Anschluss zu Anschluss).\n- **Knickabstand vom Gerät:** wie weit eine Linie gerade aus dem Gerät herausläuft, bevor sie abbiegt (12–80 px, Standard 24).\n- **Pfeile im selben Gang auffächern:** parallele rechtwinklige Linien liegen nebeneinander statt übereinander.\n- **Pfeile links ein, rechts aus:** Pfeile kommen bei allen Geräten links an und gehen rechts ab.\n- **Linienstärke:** dünn, normal oder kräftig.\n\n### Darstellung\n\n**Anordnen → Darstellung …** wählt die Stärke der Geräterahmen und blendet die **Bemerkung** jedes Geräts in seinem Kasten ein (höchstens drei Zeilen, der Rest erscheint als Tooltip). Die Kästen werden dadurch höher; danach am besten neu anordnen.\n\nAlle Einstellungen zu Linien und Darstellung gelten für die Anlage, werden mit ihr gespeichert und wirken auch in PNG und Druck.\n\n### Ansicht, Zoom, Hell/Dunkel\n\n- **Mausrad** zoomt um den Mauszeiger, **Ziehen auf leerer Fläche** verschiebt das Blatt.\n- Die **Zoomleiste** unten rechts: −, Prozentzahl (Klick = zurück auf 100 %), +, einpassen.\n- **Anordnen → Ansicht einpassen** zeigt alle Geräte.\n- **◐** schaltet zwischen Hell, Dunkel und „Wie das System“ um. Druck und PNG bleiben immer hell.\n\n### Bedienung mit dem Finger\n\nAuf Tablets und Touch-Laptops: ziehen wie mit der Maus, zwei Finger zoomen, Doppeltipp bearbeitet. Gerätetypen werden mit einem Tipp angelegt (Ziehen aus dem Pool geht mit dem Finger nicht).\n\n## Speichern und Öffnen\n\nEine Anlage wird als Datei `Name.netport.json` gespeichert. Ältere Dateien `*.netzplan.json` lassen sich weiterhin öffnen.\n\n- **Speichern** (Strg+S) und **Speichern unter …** (Strg+Umschalt+S).\n- In **Chrome und Edge** öffnet „Speichern unter …“ den Dateidialog des Systems. Danach, und nach „Öffnen“, schreibt „Speichern“ direkt wieder in dieselbe Datei.\n- In **Firefox**, oder wenn die Datei in Chrome/Edge über `http://` statt lokal bzw. über `https://` geöffnet wurde, ist Speichern ein **Download**. „Speichern unter …“ fragt dann nur nach dem Dateinamen. Damit der Browser auch nach dem Ort fragt, in seinen Einstellungen „Vor dem Herunterladen nach dem Speicherort fragen“ einschalten.\n- Der Dateiname steht oben rechts in der Kopfzeile.\n- Kennt das Programm den Ordner der Anlage, öffnen auch Import, Export, Vorlagen und Bibliothek ihren Dialog dort; sonst landen Exporte im Download-Ordner.\n- **Neu** beginnt eine leere Anlage, **Öffnen** lädt eine Datei. Bei ungespeicherten Änderungen fragt das Programm vorher.\n- **Notfallkopie:** Ein ungespeicherter Stand bleibt im Browser erhalten und wird beim nächsten Start zur Wiederherstellung angeboten.\n\n> Anlagen-Dateien enthalten Adressen und Namen echter Anlagen. Sie gehören nicht in öffentliche Ablagen.\n\n## Import\n\n**Import → Aus Excel (.xlsx) oder CSV importieren …** liest eine **Regel-Freigabeliste** und/oder eine **Geräteliste** ein.\n\n### Mit der Excel-Vorlage: Gerätedaten nur einmal\n\nAm einfachsten geht es mit **Import → Vorlage: Excel-Mappe mit beiden Listen**:\n\n1. Im ersten Blatt **Geräteliste** jedes Gerät einmal eintragen: Name, Typ, Anschluss, IP, Subnetzmaske, Gateway, Zone, Ports. Ein Gerät mit mehreren Anschlüssen bekommt je Anschluss eine Zeile mit demselben Namen.\n2. Im Blatt **Regel-Freigaben** je Verbindung nur **Quelle** und **Ziel** aus der Aufklappliste wählen (sie zeigt die Namen der Geräteliste), dazu Port, Protokoll und Verwendung. Den Anschluss nur angeben, wenn das Gerät mehrere hat; leer bedeutet den ersten.\n3. Die Mappe über **Import** einlesen.\n\nEnthält eine Mappe eine Geräteliste, ist sie **führend**: IP, Maske, Gateway, Zone und Typ kommen nur aus ihr. Entsprechende Spalten im Blatt „Regel-Freigaben“ werden dann nicht übernommen. Ein Name, der nicht in der Geräteliste steht, ist trotzdem erlaubt (Excel warnt nur); das Gerät wird dann ohne weitere Daten angelegt.\n\n### Allgemein\n\n\n- Eine Excel-Mappe darf beide Listen auf eigenen Blättern enthalten; andere Blätter werden ignoriert.\n- Bei CSV werden Trennzeichen (`;` `,` Tab) und Zeichensatz (UTF-8 oder Windows) selbst erkannt.\n- Die Listen werden an den Spaltenköpfen erkannt; es gelten dieselben Namen wie beim Export, dazu übliche Varianten wie „Source“, „Ziel IP“ oder „Netzmaske“.\n- Geräte werden über den **Namen** zugeordnet. Neue Geräte erscheinen unter den vorhandenen; danach hilft „Anordnen“.\n- Zeilen mit gleichem Gerätenamen und verschiedenem **Anschluss** ergeben ein Gerät mit mehreren Anschlüssen.\n- Doppelte Verbindungen werden übersprungen, fehlerhafte Zeilen mit Blatt und Zeilennummer gemeldet.\n- Strg+Z nimmt den ganzen Import in einem Schritt zurück.\n\nLeere **Vorlagen** gibt es im selben Menü: eine Excel-Mappe mit beiden Listen oder je eine CSV.\n\n## Export und Druck\n\n| Menüpunkt | Ergebnis |\n|---|---|\n| Excel-Mappe (.xlsx) | Blätter „Regel-Freigaben“ und „Geräteliste“; in den Regel-Freigaben holen Formeln Typ, IP, Maske, Gateway und Zone aus der Geräteliste, Quelle und Ziel sind Aufklapplisten |\n| Regel-Freigabeliste als CSV | je Verbindung eine Zeile mit Quelle und Ziel (Typ, Anschluss, IP, Maske, Gateway, Zone), Port, Protokoll, Dienst, Verwendung, Bemerkung |\n| Geräteliste als CSV | je Anschluss eine Zeile: Name, Typ, Anschluss, IP, Maske, Gateway, Zone, Eingangs- und Ausgangsports, Bemerkung; auch Geräte ohne Verbindung |\n| Grafik als PNG | das Blatt als Bild, mit Legende der Verwendungen |\n| Drucken/PDF: Übersicht | die Grafik auf einer Seite |\n| Drucken/PDF: Regel-Freigabeliste | die Tabelle, kompakt für A4 quer |\n| Drucken/PDF: Dokumentation | Grafik und Tabelle zusammen |\n\nDie Excel-Mappe lässt sich in Excel weiterbearbeiten und wieder importieren. Eine IP wird dort nur in der **Geräteliste** geändert; die Regel-Freigaben zeigen die neue Adresse sofort mit an.\n\nFür ein **PDF** im Druckdialog „Als PDF speichern“ bzw. „Microsoft Print to PDF“ wählen. Kopf- und Fußzeile des Browsers sind ausgeschaltet, als Dateiname wird der Anlagenname vorgeschlagen.\n\n> Ist eine Exportdatei noch in Excel geöffnet, kann sie nicht überschrieben werden. Das Programm meldet das; Excel schließen und erneut exportieren.\n\n## Bibliothek\n\nDie **Bibliothek** enthält die Gerätetypen des Pools und die eigenen Bilder. Sie liegt im Browser und gilt für alle Anlagen.\n\n- **Bibliothek speichern …** schreibt sie in die Datei `Bibliothek.netport-bibliothek.json`, zum Sichern, für einen anderen Rechner oder für Kollegen.\n- **Bibliothek hinzuladen …** führt eine solche Datei mit der eigenen zusammen. Identisches wird übersprungen, ein abweichender Typ gleichen Namens heißt danach „Name (2)“.\n- **Bibliothek ersetzen …** tauscht die eigene Bibliothek gegen die Datei aus. Das geht auch mit einer `AutoRules.json` aus PortCheck.\n- **Bilder aus dieser Anlage übernehmen** holt die eigenen Bilder einer geöffneten Anlage in die Bibliothek.\n- **Bilder verwalten …** benennt Bilder um und löscht sie. Geräte, die ein gelöschtes Bild nutzen, behalten es.\n- **Standard-Gerätetypen wiederherstellen** setzt die Typen auf den eingebauten Standard zurück. Eigene Bilder bleiben, vorhandene Geräte behalten ihre Ports.\n\nIm Gerätepool selbst: **+ Typ** legt einen Typ an, ✎ bearbeitet, ⧉ kopiert („Name (Kopie)“), × löscht. Mit der Maus über einem Typ erscheinen seine Ports.\n\n> „Standard-Gerätetypen wiederherstellen“ ersetzt die eigenen Typen. Vorher die Bibliothek speichern. Wird der Browserspeicher knapp, meldet das Programm es; dann die Bibliothek als Datei sichern.\n\nDer eingebaute Standard enthält allgemeine Typen: Server, SPS, SPS mit Webserver, Router, Bedienpanel, Webcam, Datenbank, PC / Bediener und Extern/Internet. Eigene, firmenspezifische Typen pflegt man in der eigenen Bibliotheksdatei.\n\n## Tastenkürzel\n\n| Taste | Wirkung |\n|---|---|\n| Strg+S | Speichern |\n| Strg+Umschalt+S | Speichern unter … |\n| Strg+Z / Strg+Y | Rückgängig / Wiederholen |\n| Strg+A | alle Geräte auswählen |\n| Strg+Klick | Gerät zur Auswahl hinzufügen oder entfernen |\n| Umschalt+Ziehen | Rahmen um mehrere Geräte ziehen |\n| Strg+C / Strg+V | Geräte mit Verbindungen kopieren / einfügen |\n| Strg+D | Auswahl duplizieren |\n| Entf | Auswahl löschen |\n| Doppelklick | Gerät oder Verbindung bearbeiten |\n| F1 | dieses Handbuch |\n| Esc | Dialog schließen |\n\nStrg+Z, Strg+A, Strg+D und Entf wirken nicht, solange der Cursor in einem Eingabefeld steht; dort gelten die normalen Tasten der Texteingabe.\n\n## Fragen und Probleme\n\n**„Speichern unter …“ zeigt keinen Ordner-Dialog.**\nDer Dialog des Systems gibt es nur in Chrome und Edge, und nur, wenn die Datei lokal (Doppelklick) oder über `https://` geöffnet ist. Sonst wird als Download gespeichert.\n\n**Beim Einfügen fehlen Verbindungen.**\nVerbindungen zu Geräten außerhalb der Kopie brauchen in der Ziel-Anlage ein Gerät mit genau demselben Namen. Fehlt es, entfällt die Verbindung; die Meldung nennt die Anzahl.\n\n**Eingefügte Geräte haben keine IP-Adresse.**\nDie Adresse war in der Anlage schon vergeben und wurde deshalb leer gelassen, damit keine doppelten Adressen entstehen.\n\n**Ein Export lässt sich nicht schreiben.**\nMeist ist die Datei noch in Excel geöffnet. Excel schließen und erneut exportieren.\n\n**Die Bibliothek ist auf einem anderen Rechner leer.**\nDie Bibliothek liegt im jeweiligen Browser. Auf dem alten Rechner „Bibliothek speichern …“, auf dem neuen „Bibliothek hinzuladen …“.\n\n**Welche Version habe ich?**\nOben rechts in der Kopfzeile; mit der Maus darüber erscheinen auch Commit und Datum.\n";
 
   // src/core/markdown.js
   var esc2 = (s) => s.replace(/[&<>"']/g, (z2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[z2]);
