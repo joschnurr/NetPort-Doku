@@ -176,6 +176,19 @@ Eine Anlage wird als Datei `Name.netport.json` gespeichert. Ältere Dateien `*.n
 
 **Import → Aus Excel (.xlsx) oder CSV importieren …** liest eine **Regel-Freigabeliste** und/oder eine **Geräteliste** ein.
 
+### Mit der Excel-Vorlage: Gerätedaten nur einmal
+
+Am einfachsten geht es mit **Import → Vorlage: Excel-Mappe mit beiden Listen**:
+
+1. Im ersten Blatt **Geräteliste** jedes Gerät einmal eintragen: Name, Typ, Anschluss, IP, Subnetzmaske, Gateway, Zone, Ports. Ein Gerät mit mehreren Anschlüssen bekommt je Anschluss eine Zeile mit demselben Namen.
+2. Im Blatt **Regel-Freigaben** je Verbindung nur **Quelle** und **Ziel** aus der Aufklappliste wählen (sie zeigt die Namen der Geräteliste), dazu Port, Protokoll und Verwendung. Den Anschluss nur angeben, wenn das Gerät mehrere hat; leer bedeutet den ersten.
+3. Die Mappe über **Import** einlesen.
+
+Enthält eine Mappe eine Geräteliste, ist sie **führend**: IP, Maske, Gateway, Zone und Typ kommen nur aus ihr. Entsprechende Spalten im Blatt „Regel-Freigaben“ werden dann nicht übernommen. Ein Name, der nicht in der Geräteliste steht, ist trotzdem erlaubt (Excel warnt nur); das Gerät wird dann ohne weitere Daten angelegt.
+
+### Allgemein
+
+
 - Eine Excel-Mappe darf beide Listen auf eigenen Blättern enthalten; andere Blätter werden ignoriert.
 - Bei CSV werden Trennzeichen (`;` `,` Tab) und Zeichensatz (UTF-8 oder Windows) selbst erkannt.
 - Die Listen werden an den Spaltenköpfen erkannt; es gelten dieselben Namen wie beim Export, dazu übliche Varianten wie „Source“, „Ziel IP“ oder „Netzmaske“.
@@ -190,13 +203,15 @@ Leere **Vorlagen** gibt es im selben Menü: eine Excel-Mappe mit beiden Listen o
 
 | Menüpunkt | Ergebnis |
 |---|---|
-| Excel-Mappe (.xlsx) | Blätter „Regel-Freigaben“ und „Geräteliste“ |
+| Excel-Mappe (.xlsx) | Blätter „Regel-Freigaben“ und „Geräteliste“; in den Regel-Freigaben holen Formeln Typ, IP, Maske, Gateway und Zone aus der Geräteliste, Quelle und Ziel sind Aufklapplisten |
 | Regel-Freigabeliste als CSV | je Verbindung eine Zeile mit Quelle und Ziel (Typ, Anschluss, IP, Maske, Gateway, Zone), Port, Protokoll, Dienst, Verwendung, Bemerkung |
 | Geräteliste als CSV | je Anschluss eine Zeile: Name, Typ, Anschluss, IP, Maske, Gateway, Zone, Eingangs- und Ausgangsports, Bemerkung; auch Geräte ohne Verbindung |
 | Grafik als PNG | das Blatt als Bild, mit Legende der Verwendungen |
 | Drucken/PDF: Übersicht | die Grafik auf einer Seite |
 | Drucken/PDF: Regel-Freigabeliste | die Tabelle, kompakt für A4 quer |
 | Drucken/PDF: Dokumentation | Grafik und Tabelle zusammen |
+
+Die Excel-Mappe lässt sich in Excel weiterbearbeiten und wieder importieren. Eine IP wird dort nur in der **Geräteliste** geändert; die Regel-Freigaben zeigen die neue Adresse sofort mit an.
 
 Für ein **PDF** im Druckdialog „Als PDF speichern“ bzw. „Microsoft Print to PDF“ wählen. Kopf- und Fußzeile des Browsers sind ausgeschaltet, als Dateiname wird der Anlagenname vorgeschlagen.
 

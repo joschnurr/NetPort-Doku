@@ -166,15 +166,20 @@ export const importiereCsv = (project, text, pool) => importiereZeilen(project, 
 // Arbeitsmappe (Blätter aus leseXlsx): alle Blätter mit erkannten Spalten übernehmen – Gerätelisten
 // zuerst, damit die Verbindungen ihre Geräte schon vorfinden. Andere Blätter werden ignoriert.
 // Wie importiereCsv; art ist 'beide', wenn beide Listen dabei waren, Fehler nennen ihr Blatt.
+// Gibt es eine Geräteliste, ist sie für die Gerätedaten führend: Aus der Regel-Freigabeliste
+// zählen dann nur Name und Anschluss von Quelle und Ziel – deren Typ-, IP-, Masken-, Gateway- und
+// Zonenspalten (in unserem Export Formeln auf die Geräteliste) werden nicht übernommen. So kann
+// eine veraltete Kopie dort nichts überschreiben, und niemand muss Gerätedaten doppelt pflegen.
 export function importiereMappe(project, blaetter, pool) {
   const voll = blaetter.filter((b) => b.zeilen.length);
   if (!voll.length) return { error: FEHLER_IMPORT.LEER };
   const listen = ['geraete', 'freigabe'].flatMap((art) => voll.filter((b) => artVon(b.zeilen[0].felder) === art));
   if (!listen.length) return { error: FEHLER_IMPORT.SPALTEN };
+  const mitGeraeteliste = listen.some((b) => artVon(b.zeilen[0].felder) === 'geraete');
   let p = project;
   let gesamt = null;
   for (const b of listen) {
-    const r = importiereZeilen(p, b.zeilen, pool);
+    const r = importiereZeilen(p, b.zeilen, pool, { nurNamen: mitGeraeteliste });
     p = r.project;
     const fehler = r.bericht.fehler.map((f) => (listen.length > 1 ? { ...f, blatt: b.name } : f));
     if (!gesamt) { gesamt = { ...r.bericht, fehler }; continue; }
@@ -192,7 +197,7 @@ function artVon(kopf) {
   return spaltenVon(kopf, GERAETE_FELDER).name !== undefined ? 'geraete' : null;
 }
 
-function importiereZeilen(project, zeilen, pool) {
+function importiereZeilen(project, zeilen, pool, { nurNamen = false } = {}) {
   if (!zeilen.length) return { error: FEHLER_IMPORT.LEER };
   const kopf = zeilen[0].felder;
   const fs = spaltenVon(kopf, FREIGABE_FELDER);
@@ -293,8 +298,10 @@ function importiereZeilen(project, zeilen, pool) {
     if (protokoll === null) { fehler(FEHLER.PROTOKOLL_UNGUELTIG); continue; }
     const seite = (prefix) => ({
       name: prefix === 'von' ? vonName : nachName, anschluss: lies(fs, `${prefix}Anschluss`),
-      typ: lies(fs, `${prefix}Typ`), ip: lies(fs, `${prefix}Ip`), maske: lies(fs, `${prefix}Maske`),
-      gateway: lies(fs, `${prefix}Gateway`), zone: lies(fs, `${prefix}Zone`),
+      ...(nurNamen ? {} : {
+        typ: lies(fs, `${prefix}Typ`), ip: lies(fs, `${prefix}Ip`), maske: lies(fs, `${prefix}Maske`),
+        gateway: lies(fs, `${prefix}Gateway`), zone: lies(fs, `${prefix}Zone`),
+      }),
     });
     const von = geraet(seite('von'));
     if (von.error) { fehler(`Quelle: ${von.error}`); continue; }

@@ -65,7 +65,7 @@ export const T = {
   xlsx: 'Excel-Mappe (.xlsx): Regel-Freigaben + Geräteliste', csv: 'Regel-Freigabeliste als CSV', geraeteCsv: 'Geräteliste als CSV',
   import: 'Import', importDatei: 'Aus Excel (.xlsx) oder CSV importieren …', vorlageXlsx: 'Vorlage: Excel-Mappe mit beiden Listen (.xlsx)',
   vorlageFreigabe: 'Vorlage: Regel-Freigabeliste (CSV)', vorlageGeraete: 'Vorlage: Geräteliste (CSV)',
-  importHinweis: 'Regel-Freigabeliste und Geräteliste werden an den Spaltenköpfen erkannt, in einer Excel-Mappe auch beide zusammen. Geräte werden über den Namen zugeordnet; neue erscheinen unter den vorhandenen – danach hilft „Anordnen“. Strg+Z nimmt den ganzen Import zurück.',
+  importHinweis: 'Regel-Freigabeliste und Geräteliste werden an den Spaltenköpfen erkannt, in einer Excel-Mappe auch beide zusammen – dann gelten die Gerätedaten nur aus der Geräteliste, die Freigaben brauchen nur Namen (Auswahlliste in der Vorlage). Neue Geräte erscheinen unter den vorhandenen – danach hilft „Anordnen“. Strg+Z nimmt den ganzen Import zurück.',
   dlgImport: 'Import',
   importBericht: (b) => [
     { freigabe: 'Regel-Freigabeliste importiert.', geraete: 'Geräteliste importiert.', beide: 'Geräteliste und Regel-Freigabeliste importiert.' }[b.art],
