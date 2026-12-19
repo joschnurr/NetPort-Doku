@@ -80,6 +80,9 @@ async function entpacke(daten, budget) {
 }
 
 // ZIP-Verzeichnis lesen → lies(pfad): Text der Datei oder null.
+// Nur für Tests: Dateien einer geschriebenen Mappe lesen.
+export const oeffneZipFuerTests = (bytes) => oeffneZip(bytes);
+
 function oeffneZip(bytes) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let ende = bytes.length - 22;
@@ -113,27 +116,46 @@ const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const xml = (s) => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const spalte = (n) => (n < 26 ? '' : spalte(Math.floor(n / 26) - 1)) + String.fromCharCode(65 + (n % 26));
+export const spalte = (n) => (n < 26 ? '' : spalte(Math.floor(n / 26) - 1)) + String.fromCharCode(65 + (n % 26));
 
 // Als Zahl gehen nur diese Spalten in die Datei; alles andere ist ausdrücklich Text – so deutet
 // Excel nichts um (Port „102“ in einer Liste, „/24“, Texte mit „=“ am Anfang).
 const ZAHLENSPALTEN = new Set(['Nr.', 'Port']);
 
-function blattXml({ kopf, zeilen }) {
+// Zelle = Text oder { formel, wert }: Formel ohne „=“, wert = zuletzt berechnetes Ergebnis (für
+// Programme, die nicht rechnen, und für unseren eigenen Leser). Excel rechnet beim Öffnen neu.
+const zellText = (w) => (w && typeof w === 'object' ? w.wert ?? '' : w);
+// Auswahllisten (Datenüberprüfung) bis zu dieser Zeile – auch für Zeilen, die erst in Excel dazukommen.
+export const AUSWAHL_BIS = 1000;
+
+function auswahlXml(auswahl = []) {
+  if (!auswahl.length) return '';
+  const eine = (a) => {
+    const bereich = `${spalte(a.spalte)}2:${spalte(a.spalte)}${AUSWAHL_BIS}`;
+    const quelle = a.werte ? `"${a.werte.join(',')}"` : a.bezug;
+    // Warnung statt Sperre: ein Name, der (noch) nicht in der Liste steht, bleibt möglich.
+    const art = a.streng ? '' : ' errorStyle="warning"';
+    return `<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1"${art} sqref="${bereich}"${a.hinweis ? ` promptTitle="${xml(a.hinweis.titel)}" prompt="${xml(a.hinweis.text)}"` : ''}><formula1>${xml(quelle)}</formula1></dataValidation>`;
+  };
+  return `<dataValidations count="${auswahl.length}">${auswahl.map(eine).join('')}</dataValidations>`;
+}
+
+function blattXml({ kopf, zeilen, auswahl }) {
   const zelle = (wert, r, c, stil) => {
     const ort = `${spalte(c)}${r}`;
+    if (wert && typeof wert === 'object') return `<c r="${ort}" s="${stil}" t="str"><f>${xml(wert.formel)}</f><v>${xml(wert.wert ?? '')}</v></c>`;
     if (wert === '' || wert == null) return `<c r="${ort}" s="${stil}"/>`;
     if (stil === 2 && ZAHLENSPALTEN.has(kopf[c]) && /^\d{1,9}$/.test(wert)) return `<c r="${ort}" s="${stil}"><v>${wert}</v></c>`;
     return `<c r="${ort}" s="${stil}" t="inlineStr"><is><t xml:space="preserve">${xml(wert)}</t></is></c>`;
   };
   const zeile = (werte, r, stil) => `<row r="${r}">${werte.map((w, c) => zelle(w, r, c, stil)).join('')}</row>`;
   // Spaltenbreite nach dem längsten Text, höchstens 45 Zeichen – Längeres bricht in der Zelle um.
-  const breiten = kopf.map((k, c) => Math.min(45, Math.max(k.length + 4, ...zeilen.map((z) => String(z[c] ?? '').length + 2))));
+  const breiten = kopf.map((k, c) => Math.min(45, Math.max(k.length + 4, ...zeilen.map((z) => String(zellText(z[c]) ?? '').length + 2))));
   return `${XML}<worksheet xmlns="${NS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
 <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
 <cols>${breiten.map((b, c) => `<col min="${c + 1}" max="${c + 1}" width="${b}" customWidth="1"/>`).join('')}</cols>
 <sheetData>${zeile(kopf, 1, 1)}${zeilen.map((z, i) => zeile(z, i + 2, 2)).join('')}</sheetData>
-<autoFilter ref="A1:${spalte(kopf.length - 1)}${zeilen.length + 1}"/>
+<autoFilter ref="A1:${spalte(kopf.length - 1)}${zeilen.length + 1}"/>${auswahlXml(auswahl)}
 <pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
 }
 
@@ -145,13 +167,14 @@ const STILE = `${XML}<styleSheet xmlns="${NS}"><fonts count="2"><font><sz val="1
 <cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
-// blaetter: [{ name, kopf: [Text], zeilen: [[Text]] }] → Bytes der .xlsx
+// blaetter: [{ name, kopf: [Text], zeilen: [[Text | { formel, wert }]], auswahl?: [{ spalte, werte | bezug, streng?, hinweis? }] }]
+// → Bytes der .xlsx
 export function schreibeXlsx(blaetter) {
   const typ = (pfad, t) => `<Override PartName="${pfad}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.${t}+xml"/>`;
   return packe([
     ['[Content_Types].xml', `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${typ('/xl/workbook.xml', 'sheet.main')}${typ('/xl/styles.xml', 'styles')}${blaetter.map((_, i) => typ(`/xl/worksheets/sheet${i + 1}.xml`, 'worksheet')).join('')}</Types>`],
     ['_rels/.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-    ['xl/workbook.xml', `${XML}<workbook xmlns="${NS}" xmlns:r="${REL}"><sheets>${blaetter.map((b, i) => `<sheet name="${xml(b.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/workbook.xml', `${XML}<workbook xmlns="${NS}" xmlns:r="${REL}"><sheets>${blaetter.map((b, i) => `<sheet name="${xml(b.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr fullCalcOnLoad="1"/></workbook>`],
     ['xl/_rels/workbook.xml.rels', `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${blaetter.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${REL}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${blaetter.length + 1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>`],
     ['xl/styles.xml', STILE],
     ...blaetter.map((b, i) => [`xl/worksheets/sheet${i + 1}.xml`, blattXml(b)]),

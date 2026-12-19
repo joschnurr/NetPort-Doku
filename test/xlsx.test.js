@@ -58,3 +58,76 @@ test('Import lehnt überlange und im Export gekürzte IPs ab, übrige Zeilen ble
   assert.deepEqual(r.bericht.fehler, [{ zeile: 2, text: FEHLER_IMPORT.IP }, { zeile: 3, text: FEHLER_IMPORT.IP }]);
   assert.deepEqual(r.project.devices.map((d) => d.name), ['C']);
 });
+
+// Entpackte XML eines Blatts (für Prüfungen am Dateiinhalt).
+async function blattXmlAus(bytes, nr) {
+  const { oeffneZipFuerTests } = await import('../src/core/xlsx.js');
+  return oeffneZipFuerTests(bytes)(`xl/worksheets/sheet${nr}.xml`);
+}
+
+test('Export: Gerätespalten der Regel-Freigaben sind Formeln auf die Geräteliste, mit Ergebnis gespeichert', async () => {
+  const bytes = schreibeXlsx(mappe(anlage()));
+  const xml = await blattXmlAus(bytes, 1);
+  // Ziel-IP der einen Verbindung (Zeile 2): Formel über Name (I2) und Anschluss (K2), Wert = X2-Adresse.
+  assert.match(xml, /<c r="L2" s="2" t="str"><f>IFERROR\(&quot;&quot;&amp;INDEX\('Geräteliste'!\$D:\$D,IF\(\$K2=&quot;&quot;,MATCH\(\$I2,'Geräteliste'!\$A:\$A,0\),MATCH\(1,INDEX\(\('Geräteliste'!\$A\$1:\$A\$1000=\$I2\)\*\('Geräteliste'!\$C\$1:\$C\$1000=\$K2\),0\),0\)\)\),&quot;&quot;\)<\/f><v>192\.168\.125\.2<\/v><\/c>/);
+  // Typ hängt nur am Namen.
+  assert.match(xml, /<c r="C2" s="2" t="str"><f>IFERROR\(&quot;&quot;&amp;INDEX\('Geräteliste'!\$B:\$B,MATCH\(\$B2,'Geräteliste'!\$A:\$A,0\)\),&quot;&quot;\)<\/f><v>SPS<\/v>/);
+  // Auswahllisten: Quelle (B) und Ziel (I) aus den Gerätenamen, Protokoll (Q) fest.
+  assert.match(xml, /<dataValidation type="list"[^>]*errorStyle="warning" sqref="B2:B1000"[^>]*><formula1>'Geräteliste'!\$A\$2:\$A\$1000<\/formula1>/);
+  assert.match(xml, /sqref="I2:I1000"/);
+  assert.match(xml, /<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="Q2:Q1000"><formula1>&quot;TCP,UDP&quot;<\/formula1>/);
+  const mappeXml = await (await import('../src/core/xlsx.js')).oeffneZipFuerTests(bytes)('xl/workbook.xml');
+  assert.match(mappeXml, /<calcPr fullCalcOnLoad="1"\/>/);
+});
+
+test('Vorlage: Geräteliste zuerst, Regel-Freigaben nur mit Namen und Anschluss, Auswahllisten', async () => {
+  const bytes = schreibeXlsx(mappeVorlage());
+  const blaetter = await leseXlsx(bytes);
+  assert.deepEqual(blaetter.map((b) => b.name), ['Geräteliste', 'Regel-Freigaben']);
+  assert.deepEqual(blaetter[1].zeilen[0].felder, ['Quelle', 'Quell-Anschluss', 'Ziel', 'Ziel-Anschluss', 'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung']);
+  const xml = await blattXmlAus(bytes, 2);
+  assert.match(xml, /sqref="A2:A1000"[^>]*><formula1>'Geräteliste'!\$A\$2:\$A\$1000/);
+  assert.match(xml, /sqref="C2:C1000"/);
+  assert.match(xml, /sqref="F2:F1000"><formula1>&quot;TCP,UDP&quot;/);
+});
+
+test('Ausgefüllte Vorlage: Geräte einmal in der Geräteliste, Freigaben nur mit Namen → vollständige Anlage', () => {
+  const blaetter = [
+    { name: 'Geräteliste', zeilen: [
+      { nr: 1, felder: ['Name', 'Typ', 'Anschluss', 'IP', 'Subnetzmaske', 'Gateway', 'Zone', 'Eingangsports', 'Ausgangsports', 'Bemerkung'] },
+      { nr: 2, felder: ['Leitrechner', 'Server', 'X1', '192.0.2.10', '24', '', 'Büro', '3389 RDP', '', ''] },
+      { nr: 3, felder: ['Zelle 1', 'SPS', 'X1', '192.0.2.20', '/24', '', 'Büro', '102 S7', '', ''] },
+      { nr: 4, felder: ['Zelle 1', 'SPS', 'X2', '10.0.0.1', '24', '', 'Feld', '502 Modbus', '', ''] },
+      { nr: 5, felder: ['Roboter', 'Roboter', 'X1', '10.0.0.2', '24', '', 'Feld', '', '', ''] }] },
+    { name: 'Regel-Freigaben', zeilen: [
+      { nr: 1, felder: ['Quelle', 'Quell-Anschluss', 'Ziel', 'Ziel-Anschluss', 'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung'] },
+      { nr: 2, felder: ['Leitrechner', '', 'Zelle 1', '', '102', 'TCP', '', 'Produktion', ''] },
+      { nr: 3, felder: ['Roboter', '', 'zelle 1', 'X2', '502', '', '', 'Feldbus', ''] }] },
+  ];
+  const r = importiereMappe(createProject(), blaetter, STANDARD_POOL);
+  assert.deepEqual(r.bericht.fehler, []);
+  assert.equal(r.bericht.geraeteNeu, 3);
+  const zeilen = freigabeZeilen(r.project);
+  // Quelle Leitrechner → Zelle 1 über X1, Roboter → Zelle 1 über X2 (Name ohne Rücksicht auf Groß-/Kleinschreibung).
+  assert.deepEqual(zeilen.map((z) => [z[1], z[4], z[8], z[10], z[11], z[14], z[15]]), [
+    ['Leitrechner', '192.0.2.10', 'Zelle 1', 'X1', '192.0.2.20', 'Büro', '102'],
+    ['Roboter', '10.0.0.2', 'Zelle 1', 'X2', '10.0.0.1', 'Feld', '502'],
+  ]);
+});
+
+test('Mit Geräteliste ist sie führend: alte IP in den Regel-Freigaben überschreibt nichts', async () => {
+  const p = anlage();
+  const blaetter = await leseXlsx(schreibeXlsx(mappe(p)));
+  // In Excel nur die Geräteliste geändert; die Regel-Freigaben tragen (z. B. ohne Neuberechnung) noch die alte IP.
+  const gl = blaetter.find((b) => b.name === 'Geräteliste');
+  const zeile = gl.zeilen.find((z) => z.felder[0] === 'IPC' && z.felder[2] === 'X2');
+  zeile.felder[3] = '192.168.125.99';
+  const r = importiereMappe(p, blaetter, STANDARD_POOL);
+  assert.equal(r.project.devices.find((d) => d.name === 'IPC').anschluesse[1].ip, '192.168.125.99');
+  assert.deepEqual(r.bericht.fehler, []);
+});
+
+test('Ohne Geräteliste (nur Regel-Freigaben bzw. CSV) gelten die Gerätespalten wie bisher', () => {
+  const r = importiereCsv(createProject(), 'Quelle;Quell-IP;Ziel;Ziel-IP;Ziel-Zone;Port\nA;192.0.2.1;B;192.0.2.2;Büro;443\n', STANDARD_POOL);
+  assert.deepEqual(r.project.devices.map((d) => [d.name, d.ip, d.zone]), [['A', '192.0.2.1', ''], ['B', '192.0.2.2', 'Büro']]);
+});

@@ -304,3 +304,12 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 3. Esc, × oder Klick neben das Fenster → schließt. **F1** öffnet es wieder (nicht die Browser-Hilfe).
 4. Dunkelmodus → Handbuch dunkel und gut lesbar (Code, Tabellenköpfe, Hinweise).
 5. Schmales Fenster (unter 700 px) → nur der Text, ohne Inhaltsverzeichnis.
+
+## Excel: Gerätedaten nur einmal (0.12)
+
+1. Import → „Vorlage: Excel-Mappe mit beiden Listen“ in Excel öffnen → erstes Blatt „Geräteliste“, zweites „Regel-Freigaben“ mit nur Quelle, Quell-Anschluss, Ziel, Ziel-Anschluss, Port, Protokoll, Dienst, Verwendung, Bemerkung.
+2. In der Geräteliste zwei Geräte eintragen (eins mit zwei Zeilen X1/X2) → in „Regel-Freigaben“ zeigt die Zelle unter „Quelle“ ein Aufklappfeld mit den Namen und einen Hinweis; Protokoll bietet nur TCP/UDP.
+3. Unbekannten Namen eintippen → Excel warnt, lässt ihn aber zu.
+4. Ausgefüllte Vorlage importieren → Geräte mit IP/Zone aus der Geräteliste, Verbindungen am richtigen Anschluss.
+5. Export → Excel-Mappe: In „Regel-Freigaben“ sind Quell-/Ziel-IP, -Maske, -Gateway, -Zone und -Typ Formeln. IP in der Geräteliste ändern → Regel-Freigaben zeigen sofort die neue IP. Speichern, wieder importieren → neue IP übernommen.
+6. Dieselbe Mappe in LibreOffice öffnen → Werte und Aufklapplisten ebenso.

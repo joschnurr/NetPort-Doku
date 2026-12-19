@@ -4,6 +4,8 @@
 import { dienstName } from './pool.js';
 import { maskeAusPraefix, ipMitPraefix, ipKurz, IP_MAX } from './netz.js';
 import { sicht, anschluesseVon, hatMehrere } from './anschluesse.js';
+import { spalte as spalteBuchstabe, AUSWAHL_BIS } from './xlsx.js';
+import { PROTOKOLLE } from './model.js';
 
 // CSV: vollständig (für Excel und Import).
 export const SPALTEN = [
@@ -64,14 +66,65 @@ export function geraeteZeilen(project) {
 export const zuLangeIps = (project) => project.devices
   .flatMap((d) => anschluesseVon(d).filter((a) => [...(a.ip ?? '')].length > IP_MAX).map((a) => `${d.name} (${a.name})`));
 
-// Blätter der Excel-Arbeitsmappe; als Vorlage nur die Spaltenköpfe (ohne „Nr.“).
-export const mappe = (project) => [
-  { name: 'Regel-Freigaben', kopf: SPALTEN, zeilen: freigabeZeilen(project) },
-  { name: 'Geräteliste', kopf: GERAETE_SPALTEN, zeilen: geraeteZeilen(project) },
+// ---- Excel-Arbeitsmappe -----------------------------------------------------------------
+// Gerätedaten stehen nur EINMAL in der Mappe: im Blatt „Geräteliste“. Im Blatt „Regel-Freigaben“
+// werden Quelle und Ziel aus einer Auswahlliste der Gerätenamen gewählt; Typ, IP, Maske, Gateway
+// und Zone holt dort eine Formel aus der Geräteliste (passend zum Anschluss) – eine IP wird also
+// nur an einer Stelle geändert. Der Import nimmt die Gerätedaten entsprechend nur aus der
+// Geräteliste (csvimport.js, importiereMappe).
+const GL = "'Geräteliste'";
+const glSpalte = (name) => spalteBuchstabe(GERAETE_SPALTEN.indexOf(name));
+const fSpalte = (name) => spalteBuchstabe(SPALTEN.indexOf(name));
+const BIS = AUSWAHL_BIS;
+
+// Formel: Wert der Spalte `feld` der Geräteliste für das Gerät in Zelle `nameZelle`, und zwar aus
+// der Zeile seines Anschlusses (`anschlussZelle`); ohne Anschluss die erste Zeile des Geräts.
+// INDEX(…;0) wertet die Bedingung als Matrix aus, ohne dass Excel eine Matrixformel braucht.
+// „""&“ macht aus einer leeren Zelle "" statt 0.
+export function geraeteFormel(feld, nameZelle, anschlussZelle) {
+  const ziel = `${GL}!$${glSpalte(feld)}:$${glSpalte(feld)}`;
+  const namen = `${GL}!$A$1:$A$${BIS}`;
+  const anschluesse = `${GL}!$${glSpalte('Anschluss')}$1:$${glSpalte('Anschluss')}$${BIS}`;
+  const nurName = `MATCH(${nameZelle},${GL}!$A:$A,0)`;
+  if (!anschlussZelle) return `IFERROR(""&INDEX(${ziel},${nurName}),"")`;
+  const mitAnschluss = `MATCH(1,INDEX((${namen}=${nameZelle})*(${anschluesse}=${anschlussZelle}),0),0)`;
+  return `IFERROR(""&INDEX(${ziel},IF(${anschlussZelle}="",${nurName},${mitAnschluss})),"")`;
+}
+
+// Spalten der Regel-Freigaben, die per Formel aus der Geräteliste kommen: [Freigabe-Spalte, Geräteliste-Spalte].
+const ABGELEITET = [['Typ', 'Typ'], ['IP', 'IP'], ['Subnetzmaske', 'Subnetzmaske'], ['Gateway', 'Gateway'], ['Zone', 'Zone']];
+const SEITEN = [['Quell', 'Quelle'], ['Ziel', 'Ziel']];
+
+function mitFormeln(zeile, r) {
+  const z = [...zeile];
+  for (const [vorsilbe, namensSpalte] of SEITEN) {
+    const name = `$${fSpalte(namensSpalte)}${r}`;
+    const anschluss = `$${fSpalte(`${vorsilbe}-Anschluss`)}${r}`;
+    for (const [teil, feld] of ABGELEITET) {
+      const c = SPALTEN.indexOf(`${vorsilbe}-${teil}`);
+      // Typ gehört zum Gerät, nicht zum Anschluss.
+      z[c] = { formel: geraeteFormel(feld, name, teil === 'Typ' ? null : anschluss), wert: zeile[c] };
+    }
+  }
+  return z;
+}
+
+const HINWEIS_NAME = { titel: 'Gerät wählen', text: 'Name aus dem Blatt „Geräteliste“. IP, Zone usw. stehen nur dort.' };
+const auswahlFuer = (kopf) => [
+  ...['Quelle', 'Ziel'].map((k) => ({ spalte: kopf.indexOf(k), bezug: `${GL}!$A$2:$A$${BIS}`, hinweis: HINWEIS_NAME })),
+  { spalte: kopf.indexOf('Protokoll'), werte: PROTOKOLLE, streng: true },
 ];
+
+export const mappe = (project) => [
+  { name: 'Regel-Freigaben', kopf: SPALTEN, zeilen: freigabeZeilen(project).map((z, i) => mitFormeln(z, i + 2)), auswahl: auswahlFuer(SPALTEN) },
+  { name: 'Geräteliste', kopf: GERAETE_SPALTEN, zeilen: geraeteZeilen(project), auswahl: [] },
+];
+
+// Vorlage: zuerst die Geräte (einmal), dann die Freigaben nur mit Namen und Anschluss.
+export const VORLAGE_FREIGABE_SPALTEN = ['Quelle', 'Quell-Anschluss', 'Ziel', 'Ziel-Anschluss', 'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung'];
 export const mappeVorlage = () => [
-  { name: 'Regel-Freigaben', kopf: SPALTEN.slice(1), zeilen: [] },
   { name: 'Geräteliste', kopf: GERAETE_SPALTEN, zeilen: [] },
+  { name: 'Regel-Freigaben', kopf: VORLAGE_FREIGABE_SPALTEN, zeilen: [], auswahl: auswahlFuer(VORLAGE_FREIGABE_SPALTEN) },
 ];
 
 const feld = (wert) => {
