@@ -16,3 +16,14 @@ test('build erzeugt eine eigenständige Datei', async () => {
   assert.ok(!/(src|href)=["']https?:/.test(html));
   assert.ok(!html.includes('fetch('));
 });
+
+test('Icon steckt in der Datei: SVG für den Tab, PNG für den Homebildschirm', async () => {
+  const html = await build(join(mkdtempSync(join(tmpdir(), 'netzplan-')), 'netzplan.html'));
+  assert.ok(!html.includes('<!--ICON-->'));
+  const svg = /<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml;base64,([^"]+)">/.exec(html);
+  assert.ok(svg, 'SVG-Icon fehlt');
+  assert.match(Buffer.from(svg[1], 'base64').toString('utf8'), /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 64 64">/);
+  const png = /<link rel="apple-touch-icon" href="data:image\/png;base64,([^"]+)">/.exec(html);
+  assert.ok(png, 'PNG-Icon fehlt');
+  assert.deepEqual([...Buffer.from(png[1], 'base64').subarray(1, 4)], [0x50, 0x4e, 0x47]); // „PNG“
+});
