@@ -1,0 +1,71 @@
+# Änderungen
+
+Jede Version gibt es als Release mit der fertigen Datei `netport-doku.html`:
+https://github.com/joschnurr/NetPort-Doku/releases
+
+## 0.12.1 – 19.12.2026
+- Eigenes Icon (drei verbundene Gerätekästen) im Browser-Tab und auf dem Homebildschirm von iPhone/iPad; steckt in der Datei und erscheint auch offline.
+
+## 0.12.0 – 19.12.2026
+- Excel: Gerätedaten stehen nur einmal in der Geräteliste. Die Vorlage beginnt mit der Geräteliste; in den Regel-Freigaben werden Quelle und Ziel aus einer Aufklappliste gewählt.
+- Excel-Export: Typ, IP, Maske, Gateway und Zone in den Regel-Freigaben kommen per Formel aus der Geräteliste (passend zum Anschluss).
+- Import: Enthält eine Mappe eine Geräteliste, ist sie führend; eine veraltete IP in den Regel-Freigaben überschreibt nichts mehr.
+- Protokoll als Auswahl TCP/UDP.
+
+## 0.11.0 – 18.12.2026
+- Handbuch (`docs/handbuch.md`), zugleich in die App eingebaut: Knopf **?** oder **F1**, mit Inhaltsverzeichnis, offline.
+
+## 0.10.1 – 18.12.2026
+- Neutraler Standard-Pool mit allgemeinen Gerätetypen; eigene Typen kommen über die Bibliothek.
+
+## 0.10.0 – 18.12.2026
+- Verbindungslinien: einstellbarer Knickabstand, rechtwinklig mit abgerundeten Ecken, geschwungen.
+- Menü „Anordnen“ aufgeräumt: Dialoge „Verbindungslinien“ und „Gruppen einstellen“ mit sofortiger Vorschau.
+
+## 0.9.0 – 18.12.2026
+- Mehrfachauswahl; Kopieren, Einfügen und Duplizieren von Geräten samt Verbindungen, über die Zwischenablage auch zwischen Anlagen und Browsern.
+
+## 0.8.6 – 17.12.2026
+- Bemerkungen in der Gerätebox; Dateidialoge öffnen im Ordner der Anlage.
+
+## 0.8.5 – 15.12.2026
+- Excel-Import, -Export und -Vorlage (.xlsx); Exporte mit gekürzten IPs und Trennlinien wie auf dem Blatt.
+
+## 0.8.4 – 15.12.2026
+- Zoomleiste auf dem Blatt; Tabellen brechen Ports und Dienste um und haben Mindestbreiten.
+
+## 0.8.3 – 14.12.2026
+- Überlange Texte in der Gerätebox werden gekürzt (mit Tooltip); IP-Feld auf 45 Zeichen begrenzt.
+
+## 0.8.2 – 14.12.2026
+- „Links ein, rechts aus“ auch bei Geräten mit einem Anschluss; linke Leiste anpinnen oder ausblenden.
+
+## 0.8.1 – 14.12.2026
+- Identische Pfeile teilen sich den Andockplatz am Anschluss.
+
+## 0.8.0 – 14.12.2026
+- Mehrere Anschlüsse je Gerät (eigene IP, Maske, Gateway, Zone und Ports); Pfeile setzen am Anschluss an.
+- Pfeil-Ziel per Griff an der Spitze auf ein anderes Gerät umhängen.
+
+## 0.7.0 – 13.12.2026
+- Bibliothek: Gerätetypen und eigene Bilder speichern, hinzuladen, ersetzen.
+- Darstellung: Strichstärken für Rahmen und Linien.
+- Menü „Export“; neue Symbole (Industrieroboter, NAS, Backup, USV, Drucker, WLAN-AP, Leser, Antrieb).
+
+## 0.6.0 – 11.12.2026
+- Neuer Name „NetPort Doku“; „Zweck“ heißt jetzt „Verwendung“.
+
+## 0.5.0 – 11.12.2026
+- Subnetzmaske und Gateway je Gerät; Tooltip mit Bemerkung am Port.
+- CSV-Export mit Maske, Gateway und Typ, Geräteliste; Import aus CSV/Excel.
+
+## 0.4.0 – 10.12.2026
+- Dateiname wird gemerkt, Hinweis zum Speicherort, Ausdruck ohne Browser-Kopfzeile, Versionsanzeige.
+
+## 0.3.0 – 10.12.2026
+- „Speichern unter“, Pfeile im PDF, Bezeichnung „Regel-Freigaben“.
+
+## 0.2.0 – 09.12.2026
+- Automatisch anordnen (Datenfluss, Zonen, Raster, Kreis), Gruppen nach Zone oder Verwendung mit Rahmen.
+- Rechtwinklige Linien, die anderen Geräten ausweichen; Pfeile auffächern; Beschriftungen ohne Überlappung.
+- Ausgangsports je Gerät und Typ; Geräteliste bearbeiten; Gerätesymbole.

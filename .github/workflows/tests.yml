@@ -1,0 +1,20 @@
+# Bei jedem Push und Pull Request: Tests und Build. Die Seite wird hier NICHT veröffentlicht –
+# das macht pages.yml, und zwar nur für Releases.
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  testen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
