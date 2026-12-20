@@ -14,7 +14,7 @@ Kurz: Gerätetypen links anklicken oder aufs Blatt ziehen, vom Kreis rechts am G
 Ports ankreuzen, mit **Anordnen** aufräumen, mit **Speichern** als `*.netport.json` sichern, mit **Export** Excel,
 CSV, PNG oder PDF erzeugen. Die Datei schickt nichts ins Netz; alles bleibt auf dem Rechner.
 
-Manuelle Prüfliste für neue Versionen: `docs/test-checkliste.md`.
+Änderungen je Version: [CHANGELOG.md](CHANGELOG.md). Manuelle Prüfliste für neue Versionen: `docs/test-checkliste.md`.
 
 ## Entwickeln
 
