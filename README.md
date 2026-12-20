@@ -25,3 +25,7 @@ npm run build    # erzeugt dist/netport-doku.html
 ```
 
 Anlagen-Dateien (`*.netport.json`, ältere `*.netzplan.json`) gehören nie ins Repo – sie enthalten Kundendaten.
+
+## Lizenz
+
+MIT – siehe [LICENSE](LICENSE).
