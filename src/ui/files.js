@@ -326,6 +326,7 @@ export function notfallkopieAnbieten(store) {
   if (window.confirm(T.wiederherstellenFrage(kopie.meta.name))) {
     // Über apply, damit der Stand als ungespeichert gilt – er steht in keiner Datei.
     store.apply(() => kopie);
+    store.uebernehmeNotfallkopie();
   } else {
     store.verwerfeNotfallkopie();
   }

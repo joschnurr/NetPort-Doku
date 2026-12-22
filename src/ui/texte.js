@@ -59,6 +59,7 @@ export const T = {
   bibliothekErsetzen: 'Bibliothek ersetzen … (auch PortCheck-AutoRules)', bilderAusAnlage: 'Bilder aus dieser Anlage übernehmen', bilderVerwalten: 'Bilder verwalten …',
   standardTypen: 'Standard-Gerätetypen wiederherstellen', dlgBilder: 'Bilder der Bibliothek', keineBilder: 'Noch keine eigenen Bilder – im Geräte- oder Typ-Dialog unter „Symbol“ ein Bild laden.',
   bildLoeschen: 'Bild aus der Bibliothek löschen (Geräte, die es nutzen, behalten es)', bildName: 'Name',
+  keineNotfallkopie: 'Der Browserspeicher ist voll oder gesperrt – es gibt keine Notfallkopie. Bitte die Anlage regelmäßig speichern (Strg+S).',
   bibliothekZuGross: 'Bibliothek zu groß für den Browserspeicher – bitte über „Bibliothek speichern …“ als Datei sichern, sonst fehlt sie beim nächsten Start.',
   hinzugeladen: (t, b, u) => `Hinzugeladen: ${t} Gerätetyp${t === 1 ? '' : 'en'}, ${b} Bild${b === 1 ? '' : 'er'}${u ? `, ${u} schon vorhanden` : ''}.`,
   bilderUebernommen: (n) => (n ? `${n} Bild${n === 1 ? '' : 'er'} in die Bibliothek übernommen.` : 'Keine neuen Bilder in dieser Anlage.'),

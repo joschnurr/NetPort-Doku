@@ -168,7 +168,7 @@ Eine Anlage wird als Datei `Name.netport.json` gespeichert. Ältere Dateien `*.n
 - Der Dateiname steht oben rechts in der Kopfzeile.
 - Kennt das Programm den Ordner der Anlage, öffnen auch Import, Export, Vorlagen und Bibliothek ihren Dialog dort; sonst landen Exporte im Download-Ordner.
 - **Neu** beginnt eine leere Anlage, **Öffnen** lädt eine Datei. Bei ungespeicherten Änderungen fragt das Programm vorher.
-- **Notfallkopie:** Ein ungespeicherter Stand bleibt im Browser erhalten und wird beim nächsten Start zur Wiederherstellung angeboten.
+- **Notfallkopie:** Ein ungespeicherter Stand bleibt im Browser erhalten und wird beim nächsten Start zur Wiederherstellung angeboten. Jeder Tab hat seine eigene Kopie. Ist der Browserspeicher voll oder gesperrt, erscheint ein Hinweis; dann regelmäßig speichern.
 
 > Anlagen-Dateien enthalten Adressen und Namen echter Anlagen. Sie gehören nicht in öffentliche Ablagen.
 

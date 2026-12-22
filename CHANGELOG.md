@@ -3,6 +3,10 @@
 Jede Version gibt es als Release mit der fertigen Datei `netport-doku.html`:
 https://github.com/joschnurr/NetPort-Doku/releases
 
+## 0.12.2 – 22.12.2026
+- Behoben: Speichern in einem zweiten Tab löschte die Notfallkopie des ersten. Jeder Tab hat jetzt seine eigene Kopie.
+- Neu: Hinweis, wenn der Browserspeicher voll oder gesperrt ist und es deshalb keine Notfallkopie gibt.
+
 ## 0.12.1 – 19.12.2026
 - Eigenes Icon (drei verbundene Gerätekästen) im Browser-Tab und auf dem Homebildschirm von iPhone/iPad; steckt in der Datei und erscheint auch offline.
 
