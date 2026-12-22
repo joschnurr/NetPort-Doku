@@ -8,7 +8,8 @@ import { ipMitPraefix, IP_MAX } from '../core/netz.js';
 import { symbolIcon } from '../core/symbole.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
 import { anordnungsWahl, gruppen, waehleAnordnung, setzeGruppenRahmen, setzeLinienWahl, ABSTAENDE, LINIEN_ARTEN, LINIEN_WERTE } from '../core/anordnung.js';
-import { praefixAusEingabe, normalisiereGateway, maskeText, netzInfo } from '../core/netz.js';
+import { praefixAusEingabe, normalisiereGateway, normalisiereHostname, maskeText, netzInfo } from '../core/netz.js';
+import { STUFEN_PRUEFUNG } from '../core/pruefung.js';
 import { symbolWahl, leseSymbol, verdrahteSymbolWahl } from './symbolwahl.js';
 import { darstellungsWahl, setzeDarstellung } from '../core/darstellung.js';
 
@@ -67,6 +68,7 @@ const anschlussBlock = (a, mitNetz) => `<fieldset class="anschluss"${a.id ? ` da
   <legend><label>${T.anschluss} <input name="anschlussname" value="${esc(a.name)}" size="8"></label>
   <button type="button" data-aktion="anschluss-weg" title="${T.anschlussWeg}">×</button></legend>
   ${mitNetz ? `<div class="felder">${feld('ip', T.ip, a.ip ?? '', `maxlength="${IP_MAX}"`)}${feld('maske', T.maske, maskeText(a.maske), `placeholder="${T.maskeHinweis}"`)}${feld('gateway', T.gateway, a.gateway ?? '', 'placeholder="192.168.1.1"')}
+    <label class="haken dhcp" title="${T.dhcpHinweis}"><input type="checkbox" name="dhcp"${a.dhcp ? ' checked' : ''}> ${T.dhcp}</label>
     <p class="netzinfo" aria-live="polite"></p>${feld('zone', T.zone, a.zone ?? '', 'list="dlg-zonen"')}</div>` : ''}
   ${portListe(a.ports ?? [])}${portListe(a.ausgangsports ?? [], 'aus')}</fieldset>`;
 
@@ -93,7 +95,7 @@ function leseAnschluesse(dlg, { mitNetz }) {
       if (m.error) return { error: `${name}: ${m.error}` };
       const g = normalisiereGateway(w('gateway'));
       if (g.error) return { error: `${name}: ${g.error}` };
-      Object.assign(a, { ip: w('ip'), maske: m.praefix, gateway: g.gateway, zone: w('zone') });
+      Object.assign(a, { ip: w('ip'), dhcp: f.querySelector('[name="dhcp"]').checked, maske: m.praefix, gateway: g.gateway, zone: w('zone') });
     }
     liste.push(a);
   }
@@ -181,6 +183,26 @@ export function zeigeBericht(titel, bericht) {
   dlg.querySelector('[data-aktion="abbrechen"]').hidden = true;
 }
 
+// Ergebnis der Prüfung, nach Schwere gruppiert; springe(befund) zeigt die Stelle auf dem Blatt.
+export function zeigePruefung(befunde, springe) {
+  const gruppe = (stufe) => {
+    const liste = befunde.map((b, i) => [b, i]).filter(([b]) => b.stufe === stufe);
+    return liste.length ? `<h3 class="stufe-${stufe}">${T.pruefungStufe[stufe]} (${liste.length})</h3><ul>${liste
+      .map(([b, i]) => `<li><button type="button" data-befund="${i}">${esc(b.text)}</button></li>`).join('')}</ul>` : '';
+  };
+  const dlg = oeffne(T.dlgPruefung, befunde.length
+    ? `<p class="leer">${T.pruefungHinweis}</p><div class="pruefung">${STUFEN_PRUEFUNG.map(gruppe).join('')}</div>` : `<p class="pruefung-ok">✓ ${T.pruefungOk}</p>`, () => undefined);
+  const zu = dlg.querySelector('[data-aktion="abbrechen"]');
+  zu.hidden = true;
+  dlg.addEventListener('click', (e) => {
+    const nr = e.target.closest('[data-befund]')?.dataset.befund;
+    if (nr === undefined) return;
+    zu.click();
+    springe(befunde[Number(nr)]);
+  });
+  dlg.querySelector('[data-befund], [data-aktion="ok"]').focus();
+}
+
 // Unter IP/Maske/Gateway jedes Anschlusses: Maske in der anderen Schreibweise, Netzadresse,
 // Gateway-Warnung – aktualisiert bei jeder Eingabe (auch in später hinzugefügten Blöcken).
 function verdrahteNetzinfo(dlg) {
@@ -211,12 +233,14 @@ export function bearbeiteGeraet(store, id) {
   const { project } = store.get();
   const belegt = new Set(project.connections.flatMap((c) => [c.von === id ? c.vonAnschluss : null, c.nach === id ? c.nachAnschluss : null]).filter(Boolean));
   const dlg = oeffne(T.dlgGeraet, `<div class="felder">${feld('name', T.name, d.name)}${feld('typ', T.typ, d.typ, 'list="dlg-typen"')}<datalist id="dlg-typen">${typen}</datalist>
-    ${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol, store.get().pool.bilder)}
+    ${feld('hostname', T.hostname, d.hostname ?? '', `placeholder="${T.hostnameHinweis}"`)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol, store.get().pool.bilder)}
     ${anschlussEditor(anschluesseVon(d), { mitNetz: true, zonen: zonenListe(project) })}`, (dlg) => {
     const r = leseAnschluesse(dlg, { mitNetz: true });
     if (r.error) return r;
+    const h = normalisiereHostname(wert(dlg, 'hostname'));
+    if (h.error) return h;
     return store.apply((p) => updateDevice(p, id, {
-      name: wert(dlg, 'name'), typ: wert(dlg, 'typ'), bemerkung: wert(dlg, 'bemerkung'), symbol: leseSymbol(dlg), anschluesse: r.anschluesse,
+      name: wert(dlg, 'name'), typ: wert(dlg, 'typ'), hostname: h.hostname, bemerkung: wert(dlg, 'bemerkung'), symbol: leseSymbol(dlg), anschluesse: r.anschluesse,
     }));
   }, `<button type="button" data-aktion="als-typ" title="${T.alsTypTitel}">${T.alsTyp}</button>`);
   verdrahteAnschlussEditor(dlg, { mitNetz: true, belegt });

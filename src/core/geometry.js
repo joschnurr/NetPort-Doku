@@ -10,13 +10,13 @@ const RAND = 10;
 // Ports kurz: „102, 443“, nur Nicht-TCP mit Protokoll („161/UDP“).
 export const portKurz = (ports) => (ports ?? []).map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ');
 
-// Textzeilen eines Geräts mit Art und Anschluss: Name, Typ, auf Wunsch die Bemerkung, dann je Anschluss IP (mit /Präfix),
+// Textzeilen eines Geräts mit Art und Anschluss: Name, Typ, Hostname, auf Wunsch die Bemerkung, dann je Anschluss IP (mit /Präfix),
 // Gateway, Eingangsports (⇢), Ausgangsports (↗); leere entfallen. Bei mehreren Anschlüssen beginnt
 // jeder Block mit „X2 192.168.125.2/24“ (Art 'anschluss') – die Pfeile setzen dort an.
 function zeilenMitAnschluss(d, mitBemerkung) {
   const mehrere = hatMehrere(d);
   const bemerkung = mitBemerkung ? String(d.bemerkung ?? '').replace(/\s+/g, ' ').trim() : '';
-  const kopf = [{ text: d.name || '–', art: 'name' }, ...(d.typ ? [{ text: d.typ, art: 'zeile' }] : []),
+  const kopf = [{ text: d.name || '–', art: 'name' }, ...(d.typ ? [{ text: d.typ, art: 'zeile' }] : []), ...(d.hostname ? [{ text: d.hostname, art: 'zeile' }] : []),
     ...(bemerkung ? [{ text: bemerkung, art: 'bemerkung' }] : [])];
   const bloecke = anschluesseVon(d).flatMap((a) => {
     const ip = ipMitPraefix(a);

@@ -16,8 +16,8 @@ function beispiel() {
 }
 
 test('SPALTEN (CSV) und DRUCK_SPALTEN in festgelegter Reihenfolge', () => {
-  assert.deepEqual(SPALTEN, ['Nr.', 'Quelle', 'Quell-Typ', 'Quell-Anschluss', 'Quell-IP', 'Quell-Subnetzmaske', 'Quell-Gateway', 'Quell-Zone',
-    'Ziel', 'Ziel-Typ', 'Ziel-Anschluss', 'Ziel-IP', 'Ziel-Subnetzmaske', 'Ziel-Gateway', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung']);
+  assert.deepEqual(SPALTEN, ['Nr.', 'Quelle', 'Quell-Typ', 'Quell-Hostname', 'Quell-Anschluss', 'Quell-IP', 'Quell-DHCP', 'Quell-Subnetzmaske', 'Quell-Gateway', 'Quell-Zone',
+    'Ziel', 'Ziel-Typ', 'Ziel-Hostname', 'Ziel-Anschluss', 'Ziel-IP', 'Ziel-DHCP', 'Ziel-Subnetzmaske', 'Ziel-Gateway', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung']);
   assert.deepEqual(DRUCK_SPALTEN, ['Nr.', 'Quelle', 'Quell-IP', 'Quell-Zone', 'Ziel', 'Ziel-IP', 'Ziel-Zone', 'Port', 'Protokoll', 'Dienst', 'Verwendung', 'Bemerkung']);
 });
 
@@ -77,8 +77,8 @@ test('Druck: IP-Zelle mit Anschluss nur bei Geräten mit mehreren Anschlüssen',
 });
 
 test('Geräteliste: Spalte Anschluss, eine Zeile je Anschluss', () => {
-  assert.deepEqual(GERAETE_SPALTEN.slice(0, 4), ['Name', 'Typ', 'Anschluss', 'IP']);
-  const zeilen = geraeteZeilen(mitAnschluessen()).map((z) => [z[0], z[2], z[3]]);
+  assert.deepEqual(GERAETE_SPALTEN.slice(0, 6), ['Name', 'Typ', 'Hostname', 'Anschluss', 'IP', 'DHCP']);
+  const zeilen = geraeteZeilen(mitAnschluessen()).map((z) => [z[0], z[3], z[4]]);
   assert.deepEqual(zeilen, [['IPC', 'X1', '192.168.241.70'], ['IPC', 'X2', '192.168.125.2'], ['Roboter', 'X1', '192.168.125.1']]);
 });
 

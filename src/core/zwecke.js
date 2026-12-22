@@ -2,6 +2,7 @@
 // (project.zweckFarben), damit sie beim Öffnen, Drucken und im PNG gleich bleiben. Ein neuer
 // Zweck bekommt automatisch die nächste freie Palettenfarbe; ändern lässt sie sich über die
 // Legende. Rein und ohne DOM wie das übrige Modell.
+import { tr } from './sprache.js';
 
 // Kräftig genug für hellen und dunklen Hintergrund; Grau bleibt Verbindungen ohne Zweck.
 export const PALETTE = ['#d1242f', '#1a7f37', '#0969da', '#bc4c00', '#8250df', '#bf3989', '#1b7c83', '#9a6700', '#57534e'];
@@ -36,8 +37,8 @@ export function mitZweckFarben(project) {
 
 export function setzeZweckFarbe(project, zweck, farbe) {
   const z = schluessel(zweck);
-  if (!z) return { error: 'Verbindungen ohne Zweck haben keine eigene Farbe.' };
-  if (!FARBE.test(String(farbe))) return { error: `Ungültige Farbe „${farbe}“ – erwartet wird z. B. #1a7f37.` };
+  if (!z) return { error: tr('Verbindungen ohne Zweck haben keine eigene Farbe.', 'Connections without a purpose have no colour of their own.') };
+  if (!FARBE.test(String(farbe))) return { error: tr(`Ungültige Farbe „${farbe}“ – erwartet wird z. B. #1a7f37.`, `Invalid colour “${farbe}” – expected e.g. #1a7f37.`) };
   if (project.zweckFarben?.[z]?.toLowerCase() === farbe.toLowerCase()) return project;
   return { ...project, zweckFarben: { ...project.zweckFarben, [z]: farbe.toLowerCase() } };
 }

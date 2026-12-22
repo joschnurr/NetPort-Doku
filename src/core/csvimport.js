@@ -11,10 +11,11 @@
 import { addDevice, updateDevice, addConnection, normalizePort, normalizeProtokoll, FEHLER } from './model.js';
 import { anschluesseFuerTyp, symbolFuerTyp, PORT_NAMEN } from './pool.js';
 import { rateSymbol } from './symbole.js';
-import { praefixAusEingabe, normalisiereGateway, IP_MAX } from './netz.js';
+import { praefixAusEingabe, normalisiereGateway, normalisiereHostname, IP_MAX } from './netz.js';
 import { geraetRechteck, GERAET_BREITE } from './geometry.js';
 import { zeigtBemerkung } from './darstellung.js';
 import { anschluesseVon, neuerAnschluss, ALT_FELDER } from './anschluesse.js';
+import { tr } from './sprache.js';
 
 // ---- CSV lesen -------------------------------------------------------------------------
 
@@ -59,16 +60,20 @@ const schluessel = (s) => String(s).toLowerCase().replace(/ä/g, 'ae').replace(/
 const VARIANTEN = {
   von: ['quelle', 'source', 'src', 'von', 'quellgeraet', 'quellname'],
   vonTyp: ['quelltyp', 'sourcetype'],
+  vonHostname: ['quellhostname', 'quellhost', 'sourcehostname', 'sourcehost', 'srchost'],
+  vonDhcp: ['quelldhcp', 'sourcedhcp'],
   vonAnschluss: ['quellanschluss', 'quellschnittstelle', 'sourceinterface', 'srcinterface'],
   vonIp: ['quellip', 'sourceip', 'srcip', 'quelladresse', 'quellipadresse'],
-  vonMaske: ['quellsubnetzmaske', 'quellmaske', 'quellsubnet', 'quellnetzmaske', 'sourcemask', 'sourcesubnet'],
+  vonMaske: ['quellsubnetzmaske', 'quellmaske', 'quellsubnet', 'quellnetzmaske', 'sourcemask', 'sourcesubnet', 'sourcesubnetmask'],
   vonGateway: ['quellgateway', 'quellgw', 'sourcegateway'],
   vonZone: ['quellzone', 'sourcezone', 'srczone'],
   nach: ['ziel', 'destination', 'dest', 'dst', 'nach', 'zielgeraet', 'zielname'],
   nachTyp: ['zieltyp', 'destinationtype'],
+  nachHostname: ['zielhostname', 'zielhost', 'destinationhostname', 'destinationhost', 'dsthost'],
+  nachDhcp: ['zieldhcp', 'destinationdhcp'],
   nachAnschluss: ['zielanschluss', 'zielschnittstelle', 'destinationinterface', 'dstinterface'],
   nachIp: ['zielip', 'destinationip', 'dstip', 'destip', 'zieladresse', 'zielipadresse'],
-  nachMaske: ['zielsubnetzmaske', 'zielmaske', 'zielsubnet', 'zielnetzmaske', 'destinationmask', 'destinationsubnet'],
+  nachMaske: ['zielsubnetzmaske', 'zielmaske', 'zielsubnet', 'zielnetzmaske', 'destinationmask', 'destinationsubnet', 'destinationsubnetmask'],
   nachGateway: ['zielgateway', 'zielgw', 'destinationgateway'],
   nachZone: ['zielzone', 'destinationzone', 'dstzone'],
   port: ['port', 'ports', 'zielport', 'dport', 'destinationport', 'dstport'],
@@ -76,15 +81,17 @@ const VARIANTEN = {
   dienst: ['dienst', 'service', 'dienstname'],
   zweck: ['verwendung', 'zweck', 'purpose', 'grund', 'kategorie'],
   bemerkung: ['bemerkung', 'bemerkungen', 'kommentar', 'comment', 'notiz', 'hinweis'],
-  name: ['name', 'geraet', 'geraetename', 'hostname', 'device'],
-  typ: ['typ', 'geraetetyp', 'type'],
+  name: ['name', 'geraet', 'geraetename', 'device', 'devicename'],
+  hostname: ['hostname', 'host', 'dnsname', 'dns', 'fqdn'],
+  dhcp: ['dhcp', 'ipperdhcp', 'ipviadhcp'],
+  typ: ['typ', 'geraetetyp', 'type', 'devicetype'],
   anschluss: ['anschluss', 'schnittstelle', 'interface', 'netzwerkanschluss'],
   ip: ['ip', 'ipadresse', 'adresse', 'ipnetz', 'address'],
   maske: ['subnetzmaske', 'maske', 'subnetmask', 'subnet', 'netzmaske', 'netmask', 'praefix', 'prefix'],
   gateway: ['gateway', 'gw', 'standardgateway', 'defaultgateway'],
   zone: ['zone', 'netzzone', 'segment', 'vlan'],
-  ports: ['eingangsports', 'ports', 'eingehend', 'inbound'],
-  ausgangsports: ['ausgangsports', 'ausgehend', 'outbound'],
+  ports: ['eingangsports', 'ports', 'eingehend', 'inbound', 'inboundports'],
+  ausgangsports: ['ausgangsports', 'ausgehend', 'outbound', 'outboundports'],
   symbol: ['symbol', 'icon'],
 };
 
@@ -103,16 +110,19 @@ function spaltenVon(kopf, felder) {
     const i = keys.findIndex((k) => VARIANTEN[f].includes(k));
     if (i >= 0) index[f] = i;
   }
+  // Liste nur mit „Hostname“ (kein „Name“): Die Spalte ist der Gerätename – wie bisher auch mit
+  // Umlauten und Leerzeichen („Büro-PC“), die als Hostname nicht erlaubt wären.
+  if (index.name === undefined && index.hostname !== undefined) { index.name = index.hostname; delete index.hostname; }
   return index;
 }
 
-const FREIGABE_FELDER = ['von', 'vonTyp', 'vonAnschluss', 'vonIp', 'vonMaske', 'vonGateway', 'vonZone', 'nach', 'nachTyp', 'nachAnschluss', 'nachIp', 'nachMaske', 'nachGateway', 'nachZone', 'port', 'protokoll', 'dienst', 'zweck', 'bemerkung'];
-const GERAETE_FELDER = ['name', 'typ', 'anschluss', 'ip', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports', 'bemerkung', 'symbol'];
+const FREIGABE_FELDER = ['von', 'vonTyp', 'vonHostname', 'vonAnschluss', 'vonIp', 'vonDhcp', 'vonMaske', 'vonGateway', 'vonZone', 'nach', 'nachTyp', 'nachHostname', 'nachAnschluss', 'nachIp', 'nachDhcp', 'nachMaske', 'nachGateway', 'nachZone', 'port', 'protokoll', 'dienst', 'zweck', 'bemerkung'];
+const GERAETE_FELDER = ['name', 'typ', 'hostname', 'anschluss', 'ip', 'dhcp', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports', 'bemerkung', 'symbol'];
 
 export const FEHLER_IMPORT = {
-  IP: `IP-Feld ist zu lang (höchstens ${IP_MAX} Zeichen) oder gekürzt – bitte in der Tabelle korrigieren.`,
-  LEER: 'Die Datei enthält keine Zeilen.',
-  SPALTEN: 'Spalten nicht erkannt. Erwartet wird eine Regel-Freigabeliste (Spalten Quelle, Ziel, Port …) oder eine Geräteliste (Spalte Name …) – am einfachsten mit den Vorlagen bzw. dem Export von NetPort Doku.',
+  IP: tr(`IP-Feld ist zu lang (höchstens ${IP_MAX} Zeichen) oder gekürzt – bitte in der Tabelle korrigieren.`, `IP field is too long (at most ${IP_MAX} characters) or truncated – please correct it in the table.`),
+  LEER: tr('Die Datei enthält keine Zeilen.', 'The file contains no rows.'),
+  SPALTEN: tr('Spalten nicht erkannt. Erwartet wird eine Regel-Freigabeliste (Spalten Quelle, Ziel, Port …) oder eine Geräteliste (Spalte Name …) – am einfachsten mit den Vorlagen bzw. dem Export von NetPort Doku.', 'Columns not recognised. Expected is a firewall rule list (columns Source, Destination, Port …) or a device list (column Name …) – easiest with the templates or an export from NetPort Doku.'),
 };
 
 // ---- Werte lesen -----------------------------------------------------------------------
@@ -154,6 +164,9 @@ function netzfelder(werte) {
     if (g.error) return { error: g.error };
     aus.gateway = g.gateway;
   }
+  // Leer = keine Angabe; „ja“, „yes“, „x“, „1“ … = DHCP, „nein“, „no“, „0“ … = feste IP.
+  if (/^(ja|j|yes|y|x|1|true|wahr|dhcp)$/i.test(werte.dhcp ?? '')) aus.dhcp = true;
+  else if (/^(nein|n|no|0|false|falsch|-)$/i.test(werte.dhcp ?? '')) aus.dhcp = false;
   return { felder: aus };
 }
 
@@ -214,11 +227,18 @@ function importiereZeilen(project, zeilen, pool, { nurNamen = false } = {}) {
   // Gerät holen oder anlegen; nicht leere Werte aus der Datei übernehmen. Netzwerte und Ports
   // gehören zu einem Anschluss: über werte.anschluss (fehlt er am Gerät, wird er angelegt), sonst
   // über die IP, sonst der erste. Ergebnis { id, anschluss } oder { error }.
-  const geraet = (werte) => {
+  const geraet = (zeilenwerte) => {
+    // „DHCP“ in der IP-Spalte ist keine Adresse, sondern der DHCP-Haken.
+    const werte = /^dhcp$/i.test(zeilenwerte.ip ?? '') ? { ...zeilenwerte, ip: '', dhcp: 'ja' } : zeilenwerte;
     const netz = netzfelder(werte);
     if (netz.error) return netz;
     const felder = { ...netz.felder };
     for (const k of ['typ', 'ip', 'zone', 'bemerkung']) if (werte[k]) felder[k] = werte[k];
+    if (werte.hostname) {
+      const h = normalisiereHostname(werte.hostname);
+      if (h.error) return h;
+      felder.hostname = h.hostname;
+    }
     for (const k of ['ports', 'ausgangsports']) {
       if (!werte[k]) continue;
       const r = portsAusText(werte[k]);
@@ -226,7 +246,7 @@ function importiereZeilen(project, zeilen, pool, { nurNamen = false } = {}) {
       felder[k] = r.ports;
     }
     const netzwerte = Object.fromEntries(ALT_FELDER.filter((k) => k in felder).map((k) => [k, felder[k]]));
-    const geraetewerte = Object.fromEntries(['typ', 'bemerkung'].filter((k) => k in felder).map((k) => [k, felder[k]]));
+    const geraetewerte = Object.fromEntries(['typ', 'hostname', 'bemerkung'].filter((k) => k in felder).map((k) => [k, felder[k]]));
     const anschlussName = (werte.anschluss ?? '').trim();
     const gleich = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -284,14 +304,14 @@ function importiereZeilen(project, zeilen, pool, { nurNamen = false } = {}) {
     const lies = (index, f) => (index[f] === undefined ? '' : String(felder[index[f]] ?? '').trim());
     if (art === 'geraete') {
       const name = lies(gs, 'name');
-      if (!name) { fehler('Name fehlt.'); continue; }
+      if (!name) { fehler(tr('Name fehlt.', 'Name is missing.')); continue; }
       const werte = Object.fromEntries(GERAETE_FELDER.map((f) => [f, lies(gs, f)]));
       const r = geraet(werte);
       if (r.error) fehler(r.error);
       continue;
     }
     const vonName = lies(fs, 'von'); const nachName = lies(fs, 'nach');
-    if (!vonName || !nachName) { fehler('Quelle oder Ziel fehlt.'); continue; }
+    if (!vonName || !nachName) { fehler(tr('Quelle oder Ziel fehlt.', 'Source or destination is missing.')); continue; }
     const pl = portListe(lies(fs, 'port'));
     if (pl.error) { fehler(pl.error); continue; }
     const protokoll = normalizeProtokoll(lies(fs, 'protokoll') || 'TCP');
@@ -299,14 +319,14 @@ function importiereZeilen(project, zeilen, pool, { nurNamen = false } = {}) {
     const seite = (prefix) => ({
       name: prefix === 'von' ? vonName : nachName, anschluss: lies(fs, `${prefix}Anschluss`),
       ...(nurNamen ? {} : {
-        typ: lies(fs, `${prefix}Typ`), ip: lies(fs, `${prefix}Ip`), maske: lies(fs, `${prefix}Maske`),
+        typ: lies(fs, `${prefix}Typ`), hostname: lies(fs, `${prefix}Hostname`), dhcp: lies(fs, `${prefix}Dhcp`), ip: lies(fs, `${prefix}Ip`), maske: lies(fs, `${prefix}Maske`),
         gateway: lies(fs, `${prefix}Gateway`), zone: lies(fs, `${prefix}Zone`),
       }),
     });
     const von = geraet(seite('von'));
-    if (von.error) { fehler(`Quelle: ${von.error}`); continue; }
+    if (von.error) { fehler(tr(`Quelle: ${von.error}`, `Source: ${von.error}`)); continue; }
     const nach = geraet(seite('nach'));
-    if (nach.error) { fehler(`Ziel: ${nach.error}`); continue; }
+    if (nach.error) { fehler(tr(`Ziel: ${nach.error}`, `Destination: ${nach.error}`)); continue; }
     for (const port of pl.ports) {
       const r = addConnection(p, { von: von.id, nach: nach.id, vonAnschluss: von.anschluss, nachAnschluss: nach.anschluss, port, protokoll, zweck: lies(fs, 'zweck'), bemerkung: lies(fs, 'bemerkung') });
       if (r.error === FEHLER.DOPPELT) { bericht.doppelt += 1; continue; }

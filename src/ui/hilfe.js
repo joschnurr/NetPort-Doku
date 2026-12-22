@@ -1,7 +1,9 @@
 // Eingebautes Handbuch: docs/handbuch.md wird beim Bauen als Text eingebunden (esbuild-Loader
 // „text“), hier umgesetzt und in einem großen Fenster mit Inhaltsverzeichnis gezeigt. So gibt es
-// das Handbuch nur einmal – auf GitHub und offline in der App ist es derselbe Text.
-import handbuch from '../../docs/handbuch.md';
+// das Handbuch je Sprache nur einmal – auf GitHub und offline in der App ist es derselbe Text.
+import handbuchDe from '../../docs/handbuch.md';
+import handbuchEn from '../../docs/manual.md';
+import { tr } from '../core/sprache.js';
 import { markdownZuHtml } from '../core/markdown.js';
 import { T, esc } from './texte.js';
 
@@ -9,7 +11,7 @@ let umgesetzt;
 
 export function zeigeHilfe() {
   if (document.querySelector('.hilfe')) return;
-  umgesetzt ??= markdownZuHtml(handbuch);
+  umgesetzt ??= markdownZuHtml(tr(handbuchDe, handbuchEn));
   const { html, inhalt } = umgesetzt;
   const hinter = document.createElement('div');
   hinter.className = 'dialog-hintergrund';

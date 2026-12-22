@@ -19,16 +19,16 @@ function anlage() {
 }
 
 test('Export Regel-Freigabeliste: Typ, Subnetzmaske und Gateway je Seite', () => {
-  assert.deepEqual(SPALTEN.slice(1, 8), ['Quelle', 'Quell-Typ', 'Quell-Anschluss', 'Quell-IP', 'Quell-Subnetzmaske', 'Quell-Gateway', 'Quell-Zone']);
+  assert.deepEqual(SPALTEN.slice(1, 10), ['Quelle', 'Quell-Typ', 'Quell-Hostname', 'Quell-Anschluss', 'Quell-IP', 'Quell-DHCP', 'Quell-Subnetzmaske', 'Quell-Gateway', 'Quell-Zone']);
   const z = freigabeZeilen(anlage());
-  assert.deepEqual(z[0].slice(1, 15), ['Server', 'Server', 'X1', '192.168.1.10', '255.255.255.0', '192.168.1.1', 'Büro', 'SPS 1', 'SPS', 'X1', '192.168.10.20', '255.255.255.0', '', 'Anlage']);
-  assert.deepEqual(z[0].slice(15), ['102', 'TCP', 'S7', 'Wartung; Fern', 'nur "tagsüber"']);
+  assert.deepEqual(z[0].slice(1, 19), ['Server', 'Server', '', 'X1', '192.168.1.10', '', '255.255.255.0', '192.168.1.1', 'Büro', 'SPS 1', 'SPS', '', 'X1', '192.168.10.20', '', '255.255.255.0', '', 'Anlage']);
+  assert.deepEqual(z[0].slice(19), ['102', 'TCP', 'S7', 'Wartung; Fern', 'nur "tagsüber"']);
 });
 
 test('Export Geräteliste: alle Geräte, auch ohne Verbindung, Ports als Text', () => {
   const z = geraeteZeilen(anlage());
   assert.deepEqual(z.map((r) => r[0]), ['Drucker', 'Server', 'SPS 1']);
-  assert.deepEqual(z[2], ['SPS 1', 'SPS', 'X1', '192.168.10.20', '255.255.255.0', '', 'Anlage', '102 S7', '443 Cloud', '']);
+  assert.deepEqual(z[2], ['SPS 1', 'SPS', '', 'X1', '192.168.10.20', '', '255.255.255.0', '', 'Anlage', '102 S7', '443 Cloud', '']);
   assert.equal(GERAETE_SPALTEN.length, z[0].length);
 });
 

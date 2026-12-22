@@ -234,3 +234,16 @@ test('Zoomleiste: −/+ um die Blattmitte, Prozentzahl läuft mit, Klick darauf 
   assert.equal(knopf('normal').textContent, '22 %');
   assert.equal(knopf('kleiner').disabled, false);
 });
+
+test('Doppelklick mit der Maus auf ein Gerät öffnet den Dialog, auch ohne dblclick vom Browser; Ziehen und zwei ferne Klicks nicht', async () => {
+  const { ladeSeite } = await import('./helfer-ui.js');
+  const s = await ladeSeite();
+  s.klick(s.$('[data-typ="Server"]'));
+  const zeig = (typ, x, y) => s.$('.geraet rect').dispatchEvent(new s.w.PointerEvent(typ, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse' }));
+  const klick = (x, y) => { zeig('pointerdown', x, y); zeig('pointerup', x, y); };
+  klick(50, 50); assert.equal(s.$('.dialog'), null);
+  klick(90, 50); assert.equal(s.$('.dialog'), null, 'zwei Klicks an verschiedenen Stellen');
+  zeig('pointerdown', 90, 50); zeig('pointerup', 120, 50); klick(120, 50); assert.equal(s.$('.dialog'), null, 'Ziehen zählt nicht als erster Klick');
+  klick(120, 50); assert.equal(s.$$('.dialog').length, 1);
+  assert.ok(s.$('.dialog [name="hostname"]'));
+});

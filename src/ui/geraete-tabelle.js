@@ -8,16 +8,17 @@ import { T, esc } from './texte.js';
 import { updateDevice, removeDevice, zonenListe } from '../core/model.js';
 import { symbolIcon } from '../core/symbole.js';
 import { anschluesseVon } from '../core/anschluesse.js';
-import { praefixAusEingabe, normalisiereGateway, maskeText, IP_MAX } from '../core/netz.js';
+import { praefixAusEingabe, normalisiereGateway, normalisiereHostname, maskeText, IP_MAX } from '../core/netz.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { bearbeiteGeraet, zeigeFehler } from './dialogs.js';
 
-const FELDER = [['name', T.name], ['typ', T.typ], ['ip', T.ip], ['maske', T.maske], ['gateway', T.gateway], ['zone', T.zone], ['bemerkung', T.bemerkung]];
+const FELDER = [['name', T.name], ['typ', T.typ], ['hostname', T.hostname], ['ip', T.ip], ['dhcp', T.dhcpKurz], ['maske', T.maske], ['gateway', T.gateway], ['zone', T.zone], ['bemerkung', T.bemerkung]];
 // Was im Feld steht: die Maske in beiden Schreibweisen, sonst der gespeicherte Text.
 const anzeige = (d, k) => (k === 'maske' ? maskeText(d.maske) : (d[k] ?? ''));
 // Eingabe → gespeicherter Wert, oder { error }.
 const lese = (k, text) => {
   if (k === 'maske') { const r = praefixAusEingabe(text); return r.error ? r : { wert: r.praefix }; }
+  if (k === 'hostname') { const r = normalisiereHostname(text); return r.error ? r : { wert: r.hostname }; }
   if (k === 'gateway') { const r = normalisiereGateway(text); return r.error ? r : { wert: r.gateway }; }
   return { wert: text };
 };
@@ -26,7 +27,7 @@ const vergleich = (a, b) => String(a).localeCompare(String(b), 'de', { sensitivi
 const portText = (ports) => ports.map((p) => (p.protokoll === 'TCP' ? p.port : `${p.port}/${p.protokoll}`)).join(', ');
 // Netzzellen gehören bei mehreren Anschlüssen nicht eindeutig zu einem – dann gesperrt mit
 // Hinweis auf den Gerätedialog; Ports je Anschluss in eigener Zeile („X1: 3389“, „X2: 502“).
-const NETZFELDER = ['ip', 'maske', 'gateway', 'zone'];
+const NETZFELDER = ['ip', 'dhcp', 'maske', 'gateway', 'zone'];
 const anzahl = (d) => anschluesseVon(d).length;
 const sperrHinweis = (d) => (anzahl(d) > 1 ? T.mehrereAnschluesse(anzahl(d)) : '');
 const portsJeAnschluss = (d, art) => (anzahl(d) > 1
@@ -43,6 +44,7 @@ export function mountGeraeteTabelle(el, store) {
     if (!sortierung) return devices;
     const wert = (d) => {
       if (['ports', 'ausgangsports'].includes(sortierung.key)) return portText(d[sortierung.key] ?? []);
+      if (sortierung.key === 'dhcp') return d.dhcp ? '0' : '1';
       if (sortierung.key === 'maske') return Number.isInteger(d.maske) ? String(d.maske).padStart(2, '0') : '';
       return d[sortierung.key] ?? '';
     };
@@ -51,7 +53,7 @@ export function mountGeraeteTabelle(el, store) {
 
   const zeile = (d, auswahl) => `<tr data-device="${esc(d.id)}"${gewaehlteGeraete(auswahl).includes(d.id) ? ' class="ausgewaehlt"' : ''}>
     <td class="symbolzelle" data-symbol="${esc(d.symbol)}">${symbolIcon(d.symbol, 18)}</td>
-    ${FELDER.map(([k]) => `<td><input name="${k}" value="${esc(anzeige(d, k))}"${k === 'maske' ? ` placeholder="${T.maskeHinweis}" title="${T.maskeHinweis}"` : ''}${k === 'typ' ? ' list="geraete-typen"' : ''}${k === 'zone' ? ' list="geraete-zonen"' : ''}${k === 'ip' ? ` maxlength="${IP_MAX}"` : ''}${NETZFELDER.includes(k) && anzahl(d) > 1 ? ` readonly title="${esc(sperrHinweis(d))}"` : ''}></td>`).join('')}
+    ${FELDER.map(([k]) => (k === 'dhcp' ? `<td class="dhcpzelle"><input type="checkbox" name="dhcp"${d.dhcp ? ' checked' : ''}${anzahl(d) > 1 ? ' disabled' : ''} title="${esc(sperrHinweis(d) || T.dhcpHinweis)}"></td>` : `<td><input name="${k}" value="${esc(anzeige(d, k))}"${k === 'maske' ? ` placeholder="${T.maskeHinweis}" title="${T.maskeHinweis}"` : ''}${k === 'typ' ? ' list="geraete-typen"' : ''}${k === 'zone' ? ' list="geraete-zonen"' : ''}${k === 'ip' ? ` maxlength="${IP_MAX}"` : ''}${NETZFELDER.includes(k) && anzahl(d) > 1 ? ` readonly title="${esc(sperrHinweis(d))}"` : ''}></td>`)).join('')}
     <td><div class="ports">${esc(portsJeAnschluss(d, 'ports'))}</div></td><td><div class="ports aus">${esc(portsJeAnschluss(d, 'ausgangsports'))}</div></td>
     <td class="knoepfe-zelle"><button data-aktion="bearbeiten" title="${T.bearbeitenPorts}">✎</button><button data-aktion="duplizieren" title="${T.duplizieren}">⧉</button><button data-aktion="loeschen" title="${T.geraetLoeschen}">×</button></td></tr>`;
 
@@ -63,7 +65,7 @@ export function mountGeraeteTabelle(el, store) {
       <tbody>${sortiert().map((d) => zeile(d, auswahl)).join('')}</tbody>
       <tfoot><tr data-rolle="neues-geraet"><td></td><td colspan="2"><select name="neuer-typ"><option value="">${T.typWaehlen}</option>${pool.typen
         .map((t) => `<option${t.name === neuerTyp ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></td>
-        <td colspan="8"><button data-aktion="geraet-hinzufuegen">${T.geraetHinzufuegen}</button></td></tr></tfoot></table>`;
+        <td colspan="10"><button data-aktion="geraet-hinzufuegen">${T.geraetHinzufuegen}</button></td></tr></tfoot></table>`;
   };
 
   const aktualisiere = () => {
@@ -74,6 +76,7 @@ export function mountGeraeteTabelle(el, store) {
       tr.classList.toggle('ausgewaehlt', gewaehlteGeraete(auswahl).includes(d.id));
       for (const [k] of FELDER) {
         const f = tr.querySelector(`[name="${k}"]`);
+        if (k === 'dhcp') { f.checked = d.dhcp; continue; }
         if (f !== document.activeElement && f.value !== anzeige(d, k)) f.value = anzeige(d, k);
       }
       const icon = symbolIcon(d.symbol, 18);
@@ -81,6 +84,7 @@ export function mountGeraeteTabelle(el, store) {
       if (zelle.dataset.symbol !== d.symbol) { zelle.innerHTML = icon; zelle.dataset.symbol = d.symbol; }
       for (const k of NETZFELDER) {
         const f = tr.querySelector(`[name="${k}"]`);
+        if (k === 'dhcp') { f.disabled = anzahl(d) > 1; f.title = sperrHinweis(d) || T.dhcpHinweis; continue; }
         f.readOnly = anzahl(d) > 1;
         f.title = sperrHinweis(d) || (k === 'maske' ? T.maskeHinweis : '');
       }
@@ -128,6 +132,7 @@ export function mountGeraeteTabelle(el, store) {
     if (f.name === 'neuer-typ') { neuerTyp = f.value; return; }
     const id = f.closest('tr[data-device]')?.dataset.device;
     if (!id || !FELDER.some(([k]) => k === f.name)) return;
+    if (f.name === 'dhcp') return void store.apply((p) => updateDevice(p, id, { dhcp: f.checked }));
     const wert = f.value.trim();
     if (f.name === 'name' && !wert) {
       zeigeFehler(T.nameLeer);

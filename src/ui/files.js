@@ -11,6 +11,7 @@ import { importiereCsv, importiereMappe } from '../core/csvimport.js';
 import { schreibeXlsx, leseXlsx, istXlsx, istAltesExcel, FEHLER_XLSX } from '../core/xlsx.js';
 import { zeigeFehler, zeigeHinweis, zeigeBericht, speicherePool } from './dialogs.js';
 import { bildSvg } from './print.js';
+import { ladeZuletzt, merkeZuletzt, vergissZuletzt } from './zuletzt.js';
 
 const anlagenName = (project) => dateiname(project).replace(/\.netport\.json$/, '');
 
@@ -98,13 +99,14 @@ const setzeDatei = (handle, name) => {
   window.dispatchEvent(new CustomEvent('netzplan-datei', { detail: { name } }));
 };
 export const aktuelleDatei = () => dateiName;
-const JSON_TYPEN = [{ description: 'NetPort-Doku-Anlage', accept: { 'application/json': ['.json'] } }];
+export const mitDateiverweis = () => dateiHandle !== null;
+const JSON_TYPEN = [{ description: T.dateiarten.anlage, accept: { 'application/json': ['.json'] } }];
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const CSV_TYPEN = [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }];
-const XLSX_TYPEN = [{ description: 'Excel-Mappe', accept: { [XLSX_MIME]: ['.xlsx'] } }];
+const XLSX_TYPEN = [{ description: T.dateiarten.excel, accept: { [XLSX_MIME]: ['.xlsx'] } }];
 const PNG_TYPEN = [{ description: 'PNG', accept: { 'image/png': ['.png'] } }];
-const BIBLIOTHEK_TYPEN = [{ description: 'NetPort-Doku-Bibliothek', accept: { 'application/json': ['.json'] } }];
-const IMPORT_TYPEN = [{ description: 'Excel oder CSV', accept: { [XLSX_MIME]: ['.xlsx', '.xlsm'], 'text/csv': ['.csv', '.txt'] } }];
+const BIBLIOTHEK_TYPEN = [{ description: T.dateiarten.bibliothek, accept: { 'application/json': ['.json'] } }];
+const IMPORT_TYPEN = [{ description: T.dateiarten.import, accept: { [XLSX_MIME]: ['.xlsx', '.xlsm'], 'text/csv': ['.csv', '.txt'] } }];
 // Startordner der Dialoge = Ordner der Projektdatei, sobald sie bekannt ist.
 const imProjektordner = () => (dateiHandle ? { startIn: dateiHandle } : {});
 const abgebrochen = (e) => e?.name === 'AbortError';
@@ -122,6 +124,7 @@ async function schreibeIn(store, handle) {
   await schreiber.write(serializeProject(project));
   await schreiber.close();
   setzeDatei(handle, handle.name);
+  merkeZuletzt(handle, project.meta.name);
   store.markSaved(project);
   store.verwerfeNotfallkopie();
   zeigeHinweis(T.gespeichertIn(handle.name));
@@ -174,6 +177,7 @@ function uebernehme(store, text, handle, name) {
   const r = parseProject(text);
   if (r.error) return void zeigeFehler(r.error);
   setzeDatei(handle, name);
+  merkeZuletzt(handle, r.project.meta.name);
   store.ersetzeProjekt(r.project);
   if (r.warnung) zeigeHinweis(r.warnung);
 }
@@ -193,6 +197,38 @@ export async function oeffne(store) {
   }
 }
 
+// Eintrag aus „Zuletzt geöffnet“: Nach einem Neustart fragt der Browser erst um Erlaubnis.
+export async function oeffneZuletzt(store, eintrag) {
+  if (!verwerfenOk(store)) return;
+  const { handle } = eintrag;
+  try {
+    const recht = { mode: 'readwrite' };
+    const darf = await handle.queryPermission?.(recht) ?? 'granted';
+    if (darf !== 'granted' && await handle.requestPermission(recht) !== 'granted') return void zeigeFehler(T.zuletztVerweigert(eintrag.name));
+    uebernehme(store, await alsText(await handle.getFile()), handle, handle.name);
+  } catch (e) {
+    if (e?.name === 'NotFoundError') { await vergissZuletzt(eintrag); zeigeFehler(T.zuletztWeg(eintrag.name)); }
+    else if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') zeigeFehler(T.zuletztVerweigert(eintrag.name));
+    else if (!abgebrochen(e)) zeigeFehler(T.dateiNichtLesbar);
+  }
+}
+
+// Nach dem Sprachwechsel (sprachwahl.js): Stand und Datei wiederherstellen. Der Verweis steht als
+// neuester in der Liste; bis er geladen ist, gilt schon der Name.
+export async function stelleNachNeuladenHer(store, key) {
+  let stand;
+  try { stand = JSON.parse(window.sessionStorage.getItem(key)); window.sessionStorage.removeItem(key); } catch { return false; }
+  const project = stand && parseProject(stand.projekt).project;
+  if (!project) return false;
+  if (stand.ungespeichert) store.apply(() => project); else store.ersetzeProjekt(project);
+  setzeDatei(null, stand.datei ?? '');
+  if (stand.verweis) {
+    const [e] = await ladeZuletzt();
+    if (e?.name === stand.datei && !dateiHandle && dateiName === stand.datei) setzeDatei(e.handle, e.name);
+  }
+  return true;
+}
+
 // Bibliothek = Gerätetypen + eigene Bilder in einer Datei (seit 0.7, vorher „Pool“). Zum
 // Weitergeben an Kollegen und für den anderen Rechner; Hinzuladen führt zusammen.
 const leseBibliothek = (beiPool) => waehleText('.json,application/json', BIBLIOTHEK_TYPEN, (text) => {
@@ -206,7 +242,7 @@ const leseBibliothek = (beiPool) => waehleText('.json,application/json', BIBLIOT
 });
 
 export function bibliothekSpeichern(store) {
-  return legeAb('Bibliothek.netport-bibliothek.json', new Blob([serializePool(store.get().pool)], { type: 'application/json' }), BIBLIOTHEK_TYPEN);
+  return legeAb(T.dateinamen.bibliothek, new Blob([serializePool(store.get().pool)], { type: 'application/json' }), BIBLIOTHEK_TYPEN);
 }
 
 export function bibliothekHinzuladen(store) {
@@ -238,7 +274,7 @@ const meldeZuLangeIps = (project) => {
 
 export async function exportGeraeteCsv(store) {
   const { project } = store.get();
-  if (await legeAb(`${anlagenName(project)}-Geraeteliste.csv`, csvBlob(GERAETE_SPALTEN, geraeteZeilen(project)), CSV_TYPEN)) meldeZuLangeIps(project);
+  if (await legeAb(`${anlagenName(project)}-${T.dateinamen.geraeteliste}.csv`, csvBlob(GERAETE_SPALTEN, geraeteZeilen(project)), CSV_TYPEN)) meldeZuLangeIps(project);
 }
 
 const csvBlob = (spalten, zeilen) => new Blob([toCsv(spalten, zeilen)], { type: 'text/csv;charset=utf-8' });
@@ -250,10 +286,10 @@ export async function exportXlsx(store) {
   if (await legeAb(`${anlagenName(project)}.xlsx`, xlsxBlob(mappe(project)), XLSX_TYPEN)) meldeZuLangeIps(project);
 }
 
-export const vorlageXlsx = () => legeAb('Vorlage-NetPort-Doku.xlsx', xlsxBlob(mappeVorlage()), XLSX_TYPEN);
+export const vorlageXlsx = () => legeAb(T.dateinamen.vorlage, xlsxBlob(mappeVorlage()), XLSX_TYPEN);
 
 export function vorlageCsv(art) {
-  const [name, spalten] = art === 'geraete' ? ['Vorlage-Geraeteliste.csv', GERAETE_SPALTEN] : ['Vorlage-Regel-Freigaben.csv', SPALTEN.slice(1)];
+  const [name, spalten] = art === 'geraete' ? [T.dateinamen.vorlageGeraete, GERAETE_SPALTEN] : [T.dateinamen.vorlageFreigaben, SPALTEN.slice(1)];
   return legeAb(name, csvBlob(spalten, []), CSV_TYPEN);
 }
 
@@ -296,7 +332,7 @@ export function importiere(store) {
 
 export async function exportCsv(store) {
   const { project } = store.get();
-  if (await legeAb(`${anlagenName(project)}-Regel-Freigaben.csv`, csvBlob(SPALTEN, freigabeZeilen(project)), CSV_TYPEN)) meldeZuLangeIps(project);
+  if (await legeAb(`${anlagenName(project)}-${T.dateinamen.freigaben}.csv`, csvBlob(SPALTEN, freigabeZeilen(project)), CSV_TYPEN)) meldeZuLangeIps(project);
 }
 
 // SVG als Bild laden, auf ein Canvas mit doppelter Auflösung malen, als PNG ablegen.

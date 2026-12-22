@@ -10,27 +10,28 @@ import dagre from '@dagrejs/dagre';
 import { geraetRechteck, gruppiereVerbindungen, GERAET_BREITE } from './geometry.js';
 import { zweckListe, zweckFarbe } from './zwecke.js';
 import { zeigtBemerkung } from './darstellung.js';
+import { tr } from './sprache.js';
 
 export const ANORDNUNGEN = [
-  ['fluss-lr', 'Datenfluss links → rechts'],
-  ['fluss-ob', 'Datenfluss oben → unten'],
-  ['spalten', 'Spalten je Gruppe'],
-  ['raster', 'Raster (nach Typ)'],
-  ['kreis', 'Kreis'],
+  ['fluss-lr', tr('Datenfluss links → rechts', 'Data flow left → right')],
+  ['fluss-ob', tr('Datenfluss oben → unten', 'Data flow top → bottom')],
+  ['spalten', tr('Spalten je Gruppe', 'Columns per group')],
+  ['raster', tr('Raster (nach Typ)', 'Grid (by type)')],
+  ['kreis', tr('Kreis', 'Circle')],
 ];
 
 export const GRUPPIERUNGEN = [
-  ['keine', 'Ohne Gruppen'],
-  ['zone', 'Gruppen nach Zone'],
-  ['zweck', 'Gruppen nach Verwendung'],
+  ['keine', tr('Ohne Gruppen', 'No groups')],
+  ['zone', tr('Gruppen nach Zone', 'Groups by zone')],
+  ['zweck', tr('Gruppen nach Verwendung', 'Groups by purpose')],
 ];
 
 // Linienarten der Pfeile; Unbekanntes gilt als 'gerade'.
 export const LINIEN_ARTEN = [
-  ['gerade', 'Gerade'],
-  ['eckig', 'Rechtwinklig'],
-  ['rund', 'Rechtwinklig, Ecken abgerundet'],
-  ['schwung', 'Geschwungen'],
+  ['gerade', tr('Gerade', 'Straight')],
+  ['eckig', tr('Rechtwinklig', 'Right-angled')],
+  ['rund', tr('Rechtwinklig, Ecken abgerundet', 'Right-angled, rounded corners')],
+  ['schwung', tr('Geschwungen', 'Curved')],
 ];
 // Knickabstand: so weit läuft eine Linie gerade aus dem Gerät, bevor sie abbiegt. Unter 12 läge
 // der Knick im Ausweichrand des eigenen Geräts (linienfuehrung.js ABSTAND). Radius: abgerundete Ecken.

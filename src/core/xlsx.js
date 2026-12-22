@@ -2,12 +2,13 @@
 // ein ZIP mit XML-Dateien: Geschrieben wird unkomprimiert, gelesen auch komprimiert (das
 // Entpacken macht der Browser selbst: DecompressionStream, Chrome/Edge ab 103, Firefox ab 113).
 // Gelesen werden nur die Zellwerte; Formeln zählen mit ihrem zuletzt berechneten Ergebnis.
+import { tr } from './sprache.js';
 
 export const FEHLER_XLSX = {
-  KEINE: 'Keine lesbare Excel-Datei (.xlsx) – die Datei ist beschädigt oder hat ein anderes Format.',
-  ALT: 'Altes Excel-Format (.xls) oder mit Kennwort geschützt – bitte in Excel ohne Kennwort als „Excel-Arbeitsmappe (.xlsx)“ speichern.',
-  BROWSER: 'Dieser Browser kann .xlsx nicht entpacken – bitte den Browser aktualisieren oder die Tabelle als CSV speichern.',
-  GROSS: 'Die Excel-Datei ist zu groß zum Importieren.',
+  KEINE: tr('Keine lesbare Excel-Datei (.xlsx) – die Datei ist beschädigt oder hat ein anderes Format.', 'Not a readable Excel file (.xlsx) – it is damaged or has a different format.'),
+  ALT: tr('Altes Excel-Format (.xls) oder mit Kennwort geschützt – bitte in Excel ohne Kennwort als „Excel-Arbeitsmappe (.xlsx)“ speichern.', 'Old Excel format (.xls) or password-protected – please save it in Excel as “Excel Workbook (.xlsx)” without a password.'),
+  BROWSER: tr('Dieser Browser kann .xlsx nicht entpacken – bitte den Browser aktualisieren oder die Tabelle als CSV speichern.', 'This browser cannot unpack .xlsx – please update the browser or save the table as CSV.'),
+  GROSS: tr('Die Excel-Datei ist zu groß zum Importieren.', 'The Excel file is too large to import.'),
 };
 const MAX_ENTPACKT = 100 * 1024 * 1024; // Schutz vor ZIP-Dateien, die sich riesig aufblasen
 
@@ -120,7 +121,7 @@ export const spalte = (n) => (n < 26 ? '' : spalte(Math.floor(n / 26) - 1)) + St
 
 // Als Zahl gehen nur diese Spalten in die Datei; alles andere ist ausdrücklich Text – so deutet
 // Excel nichts um (Port „102“ in einer Liste, „/24“, Texte mit „=“ am Anfang).
-const ZAHLENSPALTEN = new Set(['Nr.', 'Port']);
+const ZAHLENSPALTEN = new Set(['Nr.', 'No.', 'Port']);
 
 // Zelle = Text oder { formel, wert }: Formel ohne „=“, wert = zuletzt berechnetes Ergebnis (für
 // Programme, die nicht rechnen, und für unseren eigenen Leser). Excel rechnet beim Öffnen neu.
