@@ -333,3 +333,5 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 1. Gerätetabelle: ausgefülltes Zonenfeld anklicken → alle Zonen stehen zur Auswahl, die eigene mit ✓. Eine andere wählen → übernommen, ein Strg+Z nimmt es zurück.
 2. Im Feld tippen → passende Werte oben, die übrigen darunter.
 3. Dasselbe im Gerätedialog mit ↓ und Enter → Wert übernommen, Dialog bleibt offen. Esc schließt erst die Liste, dann den Dialog.
+4. Neue Verwendung in der Zeile für neue Verbindungen eintippen, dann das Verwendungsfeld einer vorhandenen Zeile anklicken → der neue Wert steht zur Auswahl (0.14.2).
+5. Neue Zone eintippen und gleich das Zonenfeld darunter anklicken → die Eingabe bleibt stehen und steht dort zur Auswahl.

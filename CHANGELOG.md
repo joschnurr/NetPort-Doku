@@ -3,6 +3,10 @@
 Jede Version gibt es als Release mit der fertigen Datei `netport-doku.html`:
 https://github.com/joschnurr/NetPort-Doku/releases
 
+## 0.14.2 – 22.12.2026
+- Neu eingetippte Werte stehen sofort in den anderen Feldern zur Auswahl: Verwendungen aus der Zeile für neue Verbindungen schon vor „Hinzufügen“, Zonen im Gerätedialog auch bei den übrigen Anschlüssen.
+- Behoben: Beim Eintippen eines ganz neuen Werts blieb die Auswahlliste offen und verdeckte die Felder darunter; ein Klick dorthin ersetzte die Eingabe durch einen alten Wert.
+
 ## 0.14.1 – 22.12.2026
 - Auswahlfelder (Typ, Zone, Port, Verwendung) zeigen beim Anklicken immer alle vorhandenen Werte, auch wenn schon etwas im Feld steht. Beim Tippen rücken passende Werte nach oben, die übrigen bleiben sichtbar.
 - „Typ“ bietet auch eingetragene Typen an, die nicht in der Bibliothek stehen.

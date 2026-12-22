@@ -67,7 +67,7 @@ Hat ein Gerät mehrere Netzwerkanschlüsse (z. B. X1 = Büro-LAN, X2 = Roboterne
 
 ### Gerätetabelle
 
-Der Reiter **Geräte** unter dem Blatt zeigt alle Geräte als Tabelle. Name, Typ, Hostname, IP, DHCP, Zone und Bemerkung lassen sich direkt ändern, mit Tab geht es zum nächsten Feld. Felder mit einem kleinen Pfeil (Typ, Zone, Port, Verwendung) klappen beim Anklicken eine Liste mit allen vorhandenen Werten auf, auch wenn schon etwas im Feld steht. Beim Tippen rücken passende Werte nach oben; mit ↑ ↓ und Enter geht die Wahl ohne Maus. Freier Text bleibt immer möglich. Ein Klick auf einen Spaltenkopf sortiert. Je Zeile gibt es ✎, ⧉ und ×. Geräte mit mehreren Anschlüssen werden im Gerätedialog bearbeitet.
+Der Reiter **Geräte** unter dem Blatt zeigt alle Geräte als Tabelle. Name, Typ, Hostname, IP, DHCP, Zone und Bemerkung lassen sich direkt ändern, mit Tab geht es zum nächsten Feld. Felder mit einem kleinen Pfeil (Typ, Zone, Port, Verwendung) klappen beim Anklicken eine Liste mit allen vorhandenen Werten auf, auch wenn schon etwas im Feld steht. Beim Tippen rücken passende Werte nach oben; mit ↑ ↓ und Enter geht die Wahl ohne Maus. Freier Text bleibt immer möglich; ein neuer Wert steht danach auch in den anderen Feldern zur Auswahl. Ein Klick auf einen Spaltenkopf sortiert. Je Zeile gibt es ✎, ⧉ und ×. Geräte mit mehreren Anschlüssen werden im Gerätedialog bearbeitet.
 
 ## Verbindungen
 

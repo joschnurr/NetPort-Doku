@@ -1,7 +1,8 @@
 // Aufklappliste für Felder mit Vorschlägen (Typ, Zone, Port, Zweck). Die Liste des Browsers
 // (input list=…) zeigt nur Werte, die zum Feldinhalt passen – in einem ausgefüllten Feld also
 // fast nichts, und abschalten lässt sich das nicht. Diese hier zeigt immer alle: beim Tippen
-// rücken Treffer nach oben, der Rest bleibt darunter stehen. Freier Text geht weiterhin.
+// rücken Treffer nach oben, der Rest bleibt darunter stehen. Freier Text geht weiterhin; passt
+// er zu keinem Wert, schließt sich die Liste, statt die Felder darunter zu verdecken.
 // Die Werte kommen aus einem <datalist>, auf das das Feld mit data-liste verweist.
 import { esc } from './texte.js';
 
@@ -52,6 +53,23 @@ export function mountVorschlaege(doc = document) {
     liste.style.bottom = nachOben ? `${innerHeight - r.top + 2}px` : 'auto';
   };
 
+  // Werte aus dem <datalist>, dazu was in gleichartigen Feldern steht, aber noch nicht im Projekt
+  // ist: die Zeile für eine neue Verbindung, andere Anschlüsse im offenen Gerätedialog. Ports
+  // nicht – deren Vorschläge gelten nur für das jeweilige Gerätepaar.
+  const sammle = (f) => {
+    const quelle = f.dataset.liste && doc.getElementById(f.dataset.liste);
+    const optionen = [...(quelle?.options ?? [])].map((o) => ({ wert: o.value, zusatz: o.getAttribute('label') ?? '' }));
+    if (f.name === 'port') return optionen;
+    const bekannt = new Set(optionen.map((o) => o.wert));
+    for (const g of doc.querySelectorAll(FELD)) {
+      const wert = g.value.trim();
+      if (g === f || g.name !== f.name || !wert || bekannt.has(wert)) continue;
+      bekannt.add(wert);
+      optionen.push({ wert, zusatz: '' });
+    }
+    return optionen;
+  };
+
   const markiere = (nr) => {
     aktiv = nr;
     eintraege().forEach((o, i) => {
@@ -67,10 +85,9 @@ export function mountVorschlaege(doc = document) {
   const zeige = (f, suche = '') => {
     schliesse();
     if (f.readOnly || f.disabled) return;
-    const quelle = f.dataset.liste && doc.getElementById(f.dataset.liste);
-    const optionen = [...(quelle?.options ?? [])].map((o) => ({ wert: o.value, zusatz: o.getAttribute('label') ?? '' }));
-    if (!optionen.length) return;
+    const optionen = sammle(f);
     const s = suche.trim().toLowerCase();
+    if (!optionen.some((o) => rang(o, s) < 2)) return;
     const sortiert = optionen.map((o) => [rang(o, s), o]).sort((a, b) => a[0] - b[0]).map(([, o]) => o);
     feld = f;
     liste = doc.createElement('div');
