@@ -247,6 +247,8 @@ input[data-liste]:not([data-liste=""]):not([readonly]) { padding-right: 18px; ba
 .vorschlaege [role="option"] { padding: 4px 10px; min-height: 1.4em; cursor: pointer; overflow-wrap: anywhere; }
 .vorschlaege .aktuell { font-weight: 600; }
 .vorschlaege .aktuell::after { content: " ✓"; color: var(--akzent); }
-.vorschlaege [role="option"]:hover, .vorschlaege .aktiv { background: var(--auswahl-hg); }
+.vorschlaege .aktiv { background: var(--auswahl-hg); }
+@media (hover: hover) { .vorschlaege [role="option"]:hover { background: var(--auswahl-hg); } }
+@media (pointer: coarse) { .vorschlaege [role="option"] { padding: 10px 12px; } }
 .vorschlaege .zusatz { margin-left: 8px; font-weight: 400; color: var(--text-2); }
 @media print { .vorschlaege { display: none; } }

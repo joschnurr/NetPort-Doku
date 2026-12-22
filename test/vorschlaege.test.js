@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ladeSeite } from './helfer-ui.js';
+import { lage } from '../src/ui/vorschlaege.js';
 
 const offen = (s) => s.$$('.vorschlaege [role="option"]').map((o) => o.dataset.wert);
 const zeile = (s, name) => s.$$('#tab-geraete tr[data-device]').find((tr) => tr.querySelector('[name="name"]').value === name);
@@ -17,8 +18,8 @@ const tippe = (s, el, text) => {
 };
 const oeffne = (s, el) => { el.focus(); s.klick(el); };
 
-async function mitZonen() {
-  const s = await ladeSeite();
+async function mitZonen(opt) {
+  const s = await ladeSeite(opt);
   for (const typ of ['Server', 'SPS', 'Webcam']) s.klick(s.$(`[data-typ="${typ}"]`));
   s.klick(s.$('[data-reiter="geraete"]'));
   s.setze(zeile(s, 'Server').querySelector('[name="zone"]'), 'Büro');
@@ -152,4 +153,50 @@ test('Gerätedialog: neue Zone am ersten Anschluss steht beim zweiten zur Auswah
   oeffne(s, zweite);
   assert.ok(offen(s).includes('Lager'));
   assert.equal(offen(s).filter((w) => w === 'Büro').length, 1, 'keine Doppelten');
+});
+
+// Tablet: Die Bildschirmtastatur verkleinert nur den sichtbaren Bereich, nicht das Fenster.
+test('Lage: über der Bildschirmtastatur statt dahinter', () => {
+  const feld = { left: 700, top: 580, bottom: 610, width: 110 };
+  const ohne = lage(feld, { breite: 110, hoehe: 200 }, { oben: 0, links: 0, breite: 1180, hoehe: 820 });
+  assert.equal(ohne.top, 612, 'genug Platz: unter dem Feld');
+  const mit = lage(feld, { breite: 110, hoehe: 200 }, { oben: 195, links: 0, breite: 1180, hoehe: 459 });
+  assert.ok(mit.top >= 195 && mit.top + Math.min(200, mit.maxHeight) <= 580, `über dem Feld: ${JSON.stringify(mit)}`);
+});
+
+test('Lage: lange Liste wird auf den sichtbaren Platz begrenzt und bleibt seitlich im Bild', () => {
+  const l = lage({ left: 1100, top: 400, bottom: 430, width: 110 }, { breite: 300, hoehe: 900 }, { oben: 0, links: 0, breite: 1180, hoehe: 600 });
+  assert.ok(l.top >= 0 && l.top + l.maxHeight <= 400);
+  assert.ok(l.left + 300 <= 1180);
+});
+
+test('Tastatur klappt auf und die Seite verschiebt sich: Liste bleibt offen und rückt nach', async () => {
+  let sicht;
+  const s = await mitZonen({ vorher(w) {
+    sicht = new w.EventTarget();
+    Object.assign(sicht, { offsetTop: 0, offsetLeft: 0, width: 1024, height: 768 });
+    Object.defineProperty(w, 'visualViewport', { value: sicht, configurable: true });
+    w.document.elementFromPoint = () => null; // Safari: Punkt liegt außerhalb des Fensters
+  } });
+  const feld = zeile(s, 'SPS').querySelector('[name="zone"]');
+  oeffne(s, feld);
+  feld.getBoundingClientRect = () => ({ left: 10, top: 300, bottom: 330, right: 120, width: 110, height: 30 });
+  s.$('#tabelle').getBoundingClientRect = () => ({ left: 0, top: 250, bottom: 768, right: 1024, width: 1024, height: 518 });
+  s.w.document.dispatchEvent(new s.w.Event('scroll'));
+  assert.ok(s.$('.vorschlaege'), 'Scrollen der Seite schließt nicht');
+  sicht.height = 400;
+  sicht.dispatchEvent(new s.w.Event('resize'));
+  assert.equal(s.$('.vorschlaege').style.top, '332px');
+});
+
+test('Antippen: Verliert das Feld dabei den Fokus, wird der Wert trotzdem übernommen', async () => {
+  const s = await mitZonen();
+  const feld = zeile(s, 'SPS').querySelector('[name="zone"]');
+  oeffne(s, feld);
+  const option = s.$('.vorschlaege [data-wert="Büro"]');
+  option.dispatchEvent(new s.w.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+  feld.blur();
+  s.klick(option);
+  assert.equal(feld.value, 'Büro');
+  assert.equal(s.$('.vorschlaege'), null);
 });
