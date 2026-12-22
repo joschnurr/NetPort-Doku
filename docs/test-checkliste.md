@@ -313,3 +313,8 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 4. Ausgefüllte Vorlage importieren → Geräte mit IP/Zone aus der Geräteliste, Verbindungen am richtigen Anschluss.
 5. Export → Excel-Mappe: In „Regel-Freigaben“ sind Quell-/Ziel-IP, -Maske, -Gateway, -Zone und -Typ Formeln. IP in der Geräteliste ändern → Regel-Freigaben zeigen sofort die neue IP. Speichern, wieder importieren → neue IP übernommen.
 6. Dieselbe Mappe in LibreOffice öffnen → Werte und Aufklapplisten ebenso.
+
+## Notfallkopie je Tab (0.12.2)
+
+1. Zwei Tabs öffnen, in beiden ein Gerät anlegen, in Tab B speichern, Tab A schließen (Warnung bestätigen) → beim nächsten Öffnen wird der Stand von Tab A angeboten.
+2. Nach „OK“ und Speichern erscheint beim nächsten Öffnen keine Frage mehr.

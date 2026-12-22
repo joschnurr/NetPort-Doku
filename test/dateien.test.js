@@ -216,6 +216,12 @@ test('Notfallkopie beim Start: Nein verwirft sie', async () => {
   assert.equal(s.w.localStorage.getItem('netzplan.notfall'), null);
 });
 
+test('Speicher voll: Hinweis, dass es keine Notfallkopie gibt', async () => {
+  const s = await ladeSeite({ vorher: (w) => { w.Storage.prototype.setItem = () => { throw new Error('QuotaExceeded'); }; } });
+  s.klick(s.$('[data-typ="Server"]'));
+  assert.match(s.$('#meldung').textContent, /Notfallkopie/);
+});
+
 test('Ohne Notfallkopie keine Frage beim Start', async () => {
   const a = attrappen();
   await ladeSeite({ vorher: a.vorher });

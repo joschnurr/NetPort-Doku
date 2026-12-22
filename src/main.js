@@ -11,7 +11,7 @@ import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
 import { mountLeiste } from './ui/leiste.js';
 import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung } from './core/anordnung.js';
-import { zeigeHinweis, bearbeiteGruppen, bearbeiteLinien, bearbeiteDarstellung, verwalteBilder } from './ui/dialogs.js';
+import { zeigeHinweis, zeigeFehler, bearbeiteGruppen, bearbeiteLinien, bearbeiteDarstellung, verwalteBilder } from './ui/dialogs.js';
 import { STAND, standKurz } from './ui/stand.js';
 import { gewaehlteGeraete } from './core/store.js';
 import { mountKopieren, dupliziereAuswahl, loescheGeraete, waehleGeraete } from './ui/kopieren.js';
@@ -41,7 +41,8 @@ document.getElementById('app').innerHTML = `
   <div id="meldung" role="status" aria-live="polite"></div>`;
 
 const thema = mountThema();
-const store = createStore();
+const store = createStore({ beiKopieFehler: () => zeigeFehler(T.keineNotfallkopie) });
+window.addEventListener('storage', (e) => store.speicherGeaendert(e.key));
 mountPoolPanel(document.getElementById('pool'), store);
 mountTable(document.getElementById('tab-verbindungen'), store);
 mountGeraeteTabelle(document.getElementById('tab-geraete'), store);

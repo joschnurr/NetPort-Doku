@@ -5,6 +5,9 @@ import { serializeProject, parseProject } from './io.js';
 import { STANDARD_POOL, parsePool, serializePool } from './pool.js';
 
 const UNDO_TIEFE = 100;
+// Notfallkopie je Fenster/Tab unter eigenem Schlüssel „netzplan.notfall.<Startzeit>-<Zufall>“: Alle
+// Tabs teilen sich den Speicher, ein gemeinsamer Schlüssel ließ sie sich gegenseitig löschen. Der
+// Schlüssel ohne Zusatz stammt aus Versionen bis 0.12 und wird noch gelesen.
 const KEY_NOTFALL = 'netzplan.notfall';
 const KEY_POOL = 'netzplan.pool';
 
@@ -27,7 +30,15 @@ export const geraeteAuswahl = (ids, id = ids.at(-1)) => {
   return liste.length === 1 ? { art: 'device', id: liste[0] } : { art: 'device', id: liste.includes(id) ? id : liste.at(-1), ids: liste };
 };
 
-export function createStore({ storage = standardStorage(), project, pool } = {}) {
+// Schlüssel aller Notfallkopien, neueste zuerst.
+const kopieSchluesselAlle = (storage) => sicher(() => Array.from({ length: storage?.length ?? 0 }, (_, i) => storage.key(i))
+  .filter((k) => k?.startsWith(KEY_NOTFALL)).sort().reverse(), []);
+
+// beiKopieFehler: wird gerufen, wenn sich die Notfallkopie nicht schreiben lässt (Speicher voll).
+export function createStore({ storage = standardStorage(), project, pool, beiKopieFehler = () => {} } = {}) {
+  const kopieSchluessel = `${KEY_NOTFALL}.${String(Date.now()).padStart(15, '0')}-${Math.random().toString(36).slice(2, 8)}`;
+  let angeboten = null; // Schlüssel der Kopie, die holeNotfallkopie() zuletzt geliefert hat
+  let fehlerGemeldet = false;
   const gemerkterPool = sicher(() => {
     const t = storage?.getItem(KEY_POOL);
     return t ? parsePool(t) : null;
@@ -55,9 +66,14 @@ export function createStore({ storage = standardStorage(), project, pool } = {})
   // Die Notfallkopie hält nur, was in keiner Datei steht: entspricht der Stand dem zuletzt
   // geöffneten/gespeicherten, wird sie gelöscht – sonst käme nach bloßem Öffnen beim nächsten
   // Start die Frage „Letzten Stand wiederherstellen?“.
-  const sichereNotfallkopie = () => sicher(() => (zustand.project === gespeichert
-    ? storage?.removeItem(KEY_NOTFALL)
-    : storage?.setItem(KEY_NOTFALL, serializeProject(zustand.project))));
+  // Ergebnis false = Kopie nötig, aber nicht geschrieben; gemeldet wird das einmal je Störung.
+  const sichereNotfallkopie = () => {
+    if (zustand.project === gespeichert) { sicher(() => storage?.removeItem(kopieSchluessel)); return true; }
+    const ok = sicher(() => { storage.setItem(kopieSchluessel, serializeProject(zustand.project)); return true; }, false);
+    if (!ok && !fehlerGemeldet) beiKopieFehler();
+    fehlerGemeldet = !ok;
+    return ok;
+  };
 
   const setzeProjekt = (p) => {
     zustand = { ...zustand, project: p, auswahl: auswahlNochGueltig(zustand.auswahl, p) };
@@ -130,14 +146,34 @@ export function createStore({ storage = standardStorage(), project, pool } = {})
       return () => hoerer.delete(h);
     },
 
+    kopieSchluessel,
+
+    // Neueste lesbare Kopie (auch aus anderen, geschlossenen Tabs).
     holeNotfallkopie() {
-      const t = sicher(() => storage?.getItem(KEY_NOTFALL));
-      if (!t) return null;
-      return parseProject(t).project ?? null;
+      for (const k of kopieSchluesselAlle(storage)) {
+        const p = sicher(() => parseProject(storage.getItem(k)).project ?? null);
+        if (p) { angeboten = k; return p; }
+      }
+      angeboten = null;
+      return null;
     },
 
+    // Die eigene und die gerade angebotene Kopie löschen – nie die der übrigen Tabs.
     verwerfeNotfallkopie() {
-      sicher(() => storage?.removeItem(KEY_NOTFALL));
+      for (const k of [kopieSchluessel, angeboten]) if (k) sicher(() => storage?.removeItem(k));
+      angeboten = null;
+    },
+
+    // Nach dem Wiederherstellen: Der Stand liegt jetzt unter dem eigenen Schlüssel, die Vorlage kann
+    // weg – aber nur, wenn die eigene Kopie wirklich geschrieben ist.
+    uebernehmeNotfallkopie() {
+      if (angeboten && angeboten !== kopieSchluessel && sichereNotfallkopie()) sicher(() => storage?.removeItem(angeboten));
+      angeboten = null;
+    },
+
+    // Aus dem storage-Ereignis: Hat ein anderer Tab unsere Kopie verworfen, neu schreiben.
+    speicherGeaendert(schluessel) {
+      if (schluessel === kopieSchluessel || schluessel === null) sichereNotfallkopie();
     },
   };
 }

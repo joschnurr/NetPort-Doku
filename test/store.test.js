@@ -6,7 +6,7 @@ import { STANDARD_POOL } from '../src/core/pool.js';
 
 function fakeStorage() {
   const m = new Map();
-  return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), get length() { return m.size; }, key: (i) => [...m.keys()][i] ?? null };
 }
 
 function mitZweiGeraeten(store) {
@@ -99,6 +99,57 @@ test('Notfallkopie gibt es nur bei ungespeicherten Änderungen', () => {
   s.redo();
   s.markSaved();
   assert.equal(s.holeNotfallkopie(), null);
+});
+
+test('Notfallkopie je Tab: Speichern in Tab B lässt die Kopie von Tab A stehen', () => {
+  const storage = fakeStorage();
+  const a = createStore({ storage }); const b = createStore({ storage });
+  mitZweiGeraeten(a);
+  b.apply((p) => addDevice(p, { name: 'Nur B' }));
+  b.markSaved(); b.verwerfeNotfallkopie();
+  assert.deepEqual(createStore({ storage }).holeNotfallkopie().devices.map((d) => d.name), ['A', 'B']);
+});
+
+test('Wiederherstellen übernimmt die Kopie: danach gibt es genau eine, die des neuen Tabs', () => {
+  const storage = fakeStorage();
+  mitZweiGeraeten(createStore({ storage }));
+  const neu = createStore({ storage });
+  const kopie = neu.holeNotfallkopie();
+  neu.apply(() => kopie); neu.uebernehmeNotfallkopie();
+  assert.equal([...storage.m.keys()].filter((k) => k.startsWith('netzplan.notfall')).length, 1);
+  neu.markSaved();
+  assert.equal(createStore({ storage }).holeNotfallkopie(), null);
+});
+
+test('Kopie der alten Version (ein Schlüssel für alle Tabs) wird noch angeboten und verworfen', () => {
+  const storage = fakeStorage(); const alt = createStore({ storage });
+  mitZweiGeraeten(alt);
+  const [k] = [...storage.m.keys()]; storage.setItem('netzplan.notfall', storage.getItem(k)); storage.removeItem(k);
+  const s = createStore({ storage });
+  assert.equal(s.holeNotfallkopie().devices.length, 2);
+  s.verwerfeNotfallkopie();
+  assert.equal(storage.getItem('netzplan.notfall'), null);
+});
+
+test('Verwirft ein anderer Tab die Kopie eines noch offenen, schreibt der offene sie neu', () => {
+  const storage = fakeStorage(); const a = createStore({ storage });
+  mitZweiGeraeten(a);
+  const b = createStore({ storage }); b.holeNotfallkopie(); b.verwerfeNotfallkopie();
+  const [k] = ['egal']; a.speicherGeaendert(k); // fremder Schlüssel: nichts
+  assert.equal(createStore({ storage }).holeNotfallkopie(), null);
+  a.speicherGeaendert(a.kopieSchluessel);
+  assert.equal(createStore({ storage }).holeNotfallkopie().devices.length, 2);
+  a.markSaved(); a.speicherGeaendert(a.kopieSchluessel);
+  assert.equal(createStore({ storage }).holeNotfallkopie(), null, 'gespeichert: keine Kopie');
+});
+
+test('Speicher voll: einmal melden, nach erfolgreicher Kopie erneut möglich', () => {
+  const storage = fakeStorage(); const setItem = storage.setItem; let n = 0; let voll = true;
+  storage.setItem = (k, v) => { if (voll) throw new Error('QuotaExceeded'); setItem(k, v); };
+  const s = createStore({ storage, beiKopieFehler: () => { n += 1; } });
+  mitZweiGeraeten(s); assert.equal(n, 1);
+  voll = false; s.apply((p) => addDevice(p, { name: 'C' })); assert.equal(n, 1);
+  voll = true; s.apply((p) => addDevice(p, { name: 'D' })); assert.equal(n, 2);
 });
 
 test('Storage, das wirft, bringt den Store nicht zum Absturz', () => {
