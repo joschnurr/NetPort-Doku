@@ -7,6 +7,7 @@ import { dienstName, portVorschlaege } from '../core/pool.js';
 import { anschluesseVon, hatMehrere, sicht, schlageAnschluesseVor } from '../core/anschluesse.js';
 import { zweckListe } from '../core/zwecke.js';
 import { zeigeFehler, bearbeiteVerbindung } from './dialogs.js';
+import { vorschlagAttribute } from './vorschlaege.js';
 
 const SPALTEN = [['von', T.quelle], ['nach', T.ziel], ['port', T.port], ['protokoll', T.protokoll], ['dienst', T.dienst], ['zweck', T.zweck], ['bemerkung', T.bemerkung]];
 // Anschluss-Spalten nur, wenn ein Gerät mehrere Anschlüsse hat (sonst sähe die Tabelle aus wie bisher).
@@ -62,9 +63,9 @@ export function mountTable(el, store) {
   const zeile = (c, g, auswahl, mit) => `<tr data-connection="${esc(c.id)}"${auswahl?.art === 'connection' && auswahl.id === c.id ? ' class="ausgewaehlt"' : ''}>
     <td>${geraeteAuswahl('von', c.von)}</td>${mit ? `<td>${anschlussAuswahl('vonAnschluss', g.get(c.von), c.vonAnschluss)}</td>` : ''}
     <td>${geraeteAuswahl('nach', c.nach)}</td>${mit ? `<td>${anschlussAuswahl('nachAnschluss', g.get(c.nach), c.nachAnschluss)}</td>` : ''}
-    <td><input name="port" inputmode="numeric" size="6" value="${c.port}" list="${listeFuer(c.von, c.nach, c.vonAnschluss, c.nachAnschluss)}"></td>
+    <td><input name="port" inputmode="numeric" size="6" value="${c.port}" ${vorschlagAttribute(listeFuer(c.von, c.nach, c.vonAnschluss, c.nachAnschluss))}></td>
     <td>${protokollAuswahl(c.protokoll)}</td><td><div class="dienst">${esc(dienst(c, g))}</div></td>
-    <td><input name="zweck" value="${esc(c.zweck)}" list="zwecke-liste"></td><td><input name="bemerkung" value="${esc(c.bemerkung)}"></td>
+    <td><input name="zweck" value="${esc(c.zweck)}" ${vorschlagAttribute('zwecke-liste')}></td><td><input name="bemerkung" value="${esc(c.bemerkung)}"></td>
     <td><button data-aktion="verbindung-loeschen" title="${T.loeschen}">×</button></td></tr>`;
 
   const baue = () => {
@@ -78,9 +79,9 @@ export function mountTable(el, store) {
       <tbody>${sortiert().map((c) => zeile(c, g, auswahl, mit)).join('')}</tbody>
       <tfoot><tr data-rolle="neue-verbindung">
         <td>${geraeteAuswahl('von', entwurf.von, true)}</td>${mit ? '<td></td>' : ''}<td>${geraeteAuswahl('nach', entwurf.nach, true)}</td>${mit ? '<td></td>' : ''}
-        <td><input name="port" inputmode="numeric" size="6" value="${esc(entwurf.port)}" list="${listeFuer(entwurf.von, entwurf.nach)}"></td>
+        <td><input name="port" inputmode="numeric" size="6" value="${esc(entwurf.port)}" ${vorschlagAttribute(listeFuer(entwurf.von, entwurf.nach))}></td>
         <td>${protokollAuswahl(entwurf.protokoll)}</td><td></td>
-        <td><input name="zweck" value="${esc(entwurf.zweck)}" list="zwecke-liste"></td><td><input name="bemerkung" value="${esc(entwurf.bemerkung)}"></td>
+        <td><input name="zweck" value="${esc(entwurf.zweck)}" ${vorschlagAttribute('zwecke-liste')}></td><td><input name="bemerkung" value="${esc(entwurf.bemerkung)}"></td>
         <td><button data-aktion="verbindung-hinzufuegen">${T.hinzufuegen}</button></td></tr></tfoot></table>`;
     for (const c of project.connections) stelleListeSicher(c.von, c.nach, c.vonAnschluss, c.nachAnschluss);
     stelleListeSicher(entwurf.von, entwurf.nach);
@@ -98,7 +99,7 @@ export function mountTable(el, store) {
         const f = tr.querySelector(`[name="${name}"]`);
         if (f && f !== document.activeElement && f.value !== String(c[name])) f.value = c[name];
       }
-      tr.querySelector('[name="port"]').setAttribute('list', stelleListeSicher(c.von, c.nach, c.vonAnschluss, c.nachAnschluss));
+      tr.querySelector('[name="port"]').setAttribute('data-liste', stelleListeSicher(c.von, c.nach, c.vonAnschluss, c.nachAnschluss));
       tr.querySelector('.dienst').textContent = dienst(c, g);
     }
   };
@@ -152,7 +153,7 @@ export function mountTable(el, store) {
     if (!f.name) return;
     if (f.closest('[data-rolle="neue-verbindung"]')) {
       entwurf = { ...entwurf, [f.name]: f.value };
-      if (f.name === 'nach' || f.name === 'von') f.closest('tr').querySelector('[name="port"]').setAttribute('list', stelleListeSicher(entwurf.von, entwurf.nach));
+      if (f.name === 'nach' || f.name === 'von') f.closest('tr').querySelector('[name="port"]').setAttribute('data-liste', stelleListeSicher(entwurf.von, entwurf.nach));
       return;
     }
     const id = f.closest('tr[data-connection]')?.dataset.connection;

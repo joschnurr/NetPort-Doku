@@ -13,6 +13,7 @@ import { SPRACHE, SPRACH_WAHL } from './core/sprache.js';
 import { pruefeAnlage } from './core/pruefung.js';
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
+import { mountVorschlaege } from './ui/vorschlaege.js';
 import { mountLeiste } from './ui/leiste.js';
 import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung } from './core/anordnung.js';
 import { zeigeHinweis, zeigeFehler, zeigePruefung, bearbeiteGruppen, bearbeiteLinien, bearbeiteDarstellung, verwalteBilder } from './ui/dialogs.js';
@@ -48,6 +49,7 @@ document.getElementById('app').innerHTML = `
 const thema = mountThema();
 const store = createStore({ beiKopieFehler: () => zeigeFehler(T.keineNotfallkopie) });
 window.addEventListener('storage', (e) => store.speicherGeaendert(e.key));
+mountVorschlaege();
 mountPoolPanel(document.getElementById('pool'), store);
 mountTable(document.getElementById('tab-verbindungen'), store);
 mountGeraeteTabelle(document.getElementById('tab-geraete'), store);

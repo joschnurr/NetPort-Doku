@@ -81,6 +81,14 @@ export function serializePool(pool) {
   return JSON.stringify(mitTypBildern, null, 2);
 }
 
+// Typen zur Auswahl: die der Bibliothek in ihrer Reihenfolge, danach im Projekt eingetragene,
+// die dort fehlen (frei getippt oder aus einer Datei mit anderer Bibliothek).
+export function typenListe(pool, project) {
+  const namen = pool.typen.map((t) => t.name);
+  const weitere = [...new Set(project.devices.map((d) => String(d.typ ?? '').trim()))].filter((t) => t && !namen.includes(t));
+  return [...namen, ...weitere.sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true }))];
+}
+
 export function symbolFuerTyp(pool, name) {
   return pool.typen.find((t) => t.name === name)?.symbol ?? '';
 }

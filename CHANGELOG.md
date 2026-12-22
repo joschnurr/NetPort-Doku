@@ -3,6 +3,10 @@
 Jede Version gibt es als Release mit der fertigen Datei `netport-doku.html`:
 https://github.com/joschnurr/NetPort-Doku/releases
 
+## 0.14.1 – 22.12.2026
+- Auswahlfelder (Typ, Zone, Port, Verwendung) zeigen beim Anklicken immer alle vorhandenen Werte, auch wenn schon etwas im Feld steht. Beim Tippen rücken passende Werte nach oben, die übrigen bleiben sichtbar.
+- „Typ“ bietet auch eingetragene Typen an, die nicht in der Bibliothek stehen.
+
 ## 0.14.0 – 22.12.2026
 - **Anlage prüfen:** Der Knopf „Prüfen“ findet doppelte und ungültige IP-Adressen, Gateways außerhalb des Netzes, doppelte Namen und fehlende Angaben. Ein Klick springt zur Stelle.
 - **Englisch:** Oberfläche, Excel, CSV, Druck und Handbuch auf Deutsch oder Englisch (Knopf DE/EN). Der Import versteht Spaltennamen beider Sprachen.
