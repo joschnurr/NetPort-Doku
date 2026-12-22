@@ -4,6 +4,7 @@
 import { FORMAT_VERSION, normalizePort, normalizeProtokoll } from './model.js';
 import { normalisiereSymbol, rateSymbol, istBild } from './symbole.js';
 import { sicht } from './anschluesse.js';
+import { tr } from './sprache.js';
 
 export const PORT_NAMEN = {
   22: 'SSH', 80: 'HTTP', 102: 'S7', 443: 'HTTPS', 3389: 'RDP', 5631: 'pcAnywhere', 5900: 'VNC',
@@ -21,14 +22,14 @@ export const STANDARD_POOL = Object.freeze({
   formatVersion: FORMAT_VERSION,
   typen: [
     standardTyp('Server', 'server', [[3389, 'RDP'], [445, 'SMB']]),
-    standardTyp('SPS', 'sps', [[102, 'S7']]),
-    standardTyp('SPS mit Webserver', 'sps', [[102, 'S7'], [443, 'HTTPS']]),
+    standardTyp(tr('SPS', 'PLC'), 'sps', [[102, 'S7']]),
+    standardTyp(tr('SPS mit Webserver', 'PLC with web server'), 'sps', [[102, 'S7'], [443, 'HTTPS']]),
     standardTyp('Router', 'router', [[80, 'HTTP'], [443, 'HTTPS']]),
-    standardTyp('Bedienpanel', 'panel', [[5900, 'VNC']]),
+    standardTyp(tr('Bedienpanel', 'Operator panel'), 'panel', [[5900, 'VNC']]),
     standardTyp('Webcam', 'kamera', [[80, 'HTTP']]),
-    standardTyp('Datenbank', 'datenbank', [[1521, 'Oracle TNS']]),
-    standardTyp('PC / Bediener', 'pc', [[443, 'Browser']]),
-    standardTyp('Extern/Internet', 'cloud', [[22, 'SSH']]),
+    standardTyp(tr('Datenbank', 'Database'), 'datenbank', [[1521, 'Oracle TNS']]),
+    standardTyp(tr('PC / Bediener', 'PC / operator'), 'pc', [[443, 'Browser']]),
+    standardTyp(tr('Extern/Internet', 'External/Internet'), 'cloud', [[22, 'SSH']]),
   ],
   // Eigene Bilder der Bibliothek (seit 0.7): [{ name, bild }], bild = data:-URL.
   bilder: [],
@@ -38,14 +39,14 @@ function leseJson(text) {
   try {
     return JSON.parse(String(text).replace(/^﻿/, ''));
   } catch {
-    throw new Error('Die Datei ist kein gültiges JSON.');
+    throw new Error(tr('Die Datei ist kein gültiges JSON.', 'The file is not valid JSON.'));
   }
 }
 
 function ausAutoRules(daten) {
   const ok = Array.isArray(daten) && daten.every((r) => r && typeof r.Name === 'string'
     && Array.isArray(r.Ports) && r.Ports.every((p) => normalizePort(p) !== null));
-  if (!ok) throw new Error('Die Datei hat nicht den Aufbau einer PortCheck-AutoRules-Datei (Name, Ports).');
+  if (!ok) throw new Error(tr('Die Datei hat nicht den Aufbau einer PortCheck-AutoRules-Datei (Name, Ports).', 'The file does not look like a PortCheck AutoRules file (name, ports).'));
   return { formatVersion: FORMAT_VERSION, typen: daten.map((r) => typ(r.Name, r.Ports.map(normalizePort))), bilder: [] };
 }
 
@@ -60,7 +61,7 @@ export function parsePool(text) {
     const typen = [];
     for (const t of daten.typen) {
       const r = setzeTyp({ formatVersion: FORMAT_VERSION, typen }, t);
-      if (r.error) throw new Error(`Gerätepool fehlerhaft (${t?.name ?? '?'}): ${r.error}`);
+      if (r.error) throw new Error(tr(`Gerätepool fehlerhaft (${t?.name ?? '?'}): ${r.error}`, `Faulty library (${t?.name ?? '?'}): ${r.error}`));
       typen.splice(0, typen.length, ...r.typen);
     }
     // bilder fehlt in Pools von vor 0.7; ungültige Einträge fallen still weg.
@@ -70,7 +71,7 @@ export function parsePool(text) {
     }
     return pool;
   }
-  throw new Error('Die Datei ist kein Gerätepool (weder NetPort-Doku-Pool noch PortCheck-AutoRules).');
+  throw new Error(tr('Die Datei ist kein Gerätepool (weder NetPort-Doku-Pool noch PortCheck-AutoRules).', 'The file is not a device library (neither NetPort Doku nor PortCheck AutoRules).'));
 }
 
 // Die Datei ist für sich vollständig: Bilder, die ein Typ als Symbol nutzt, stehen auch in bilder.
@@ -121,9 +122,9 @@ export function normalisierePorts(liste) {
   const ports = [];
   for (const p of liste) {
     const port = normalizePort(p?.port);
-    if (port === null) return { error: `Ungültiger Port „${p?.port ?? ''}“ – erlaubt sind 1 bis 65535.` };
+    if (port === null) return { error: tr(`Ungültiger Port „${p?.port ?? ''}“ – erlaubt sind 1 bis 65535.`, `Invalid port “${p?.port ?? ''}” – use 1 to 65535.`) };
     const protokoll = normalizeProtokoll(p.protokoll);
-    if (protokoll === null) return { error: `Ungültiges Protokoll „${p.protokoll}“ – erlaubt sind TCP und UDP.` };
+    if (protokoll === null) return { error: tr(`Ungültiges Protokoll „${p.protokoll}“ – erlaubt sind TCP und UDP.`, `Invalid protocol “${p.protokoll}” – use TCP or UDP.`) };
     ports.push({ port, protokoll, bezeichnung: String(p.bezeichnung || PORT_NAMEN[port] || '') });
   }
   return { ports };
@@ -138,9 +139,9 @@ export function dienstName(zielPorts, port, protokoll, quellAusgaenge = []) {
 
 export function setzeTyp(pool, eingabe, alterName) {
   const name = String(eingabe?.name ?? '').trim();
-  if (!name) return { error: 'Der Gerätetyp braucht einen Namen.' };
+  if (!name) return { error: tr('Der Gerätetyp braucht einen Namen.', 'The device type needs a name.') };
   if (pool.typen.some((t) => t.name === name && t.name !== alterName)) {
-    return { error: `Einen Gerätetyp „${name}“ gibt es schon.` };
+    return { error: tr(`Einen Gerätetyp „${name}“ gibt es schon.`, `A device type “${name}” already exists.`) };
   }
   // Anschlüsse (seit 0.8) – oder die alten Felder ports/ausgangsports als X1.
   const roh = Array.isArray(eingabe.anschluesse) && eingabe.anschluesse.length
@@ -169,8 +170,8 @@ export function dupliziereTyp(pool, name) {
   const i = pool.typen.findIndex((t) => t.name === name);
   if (i < 0) return pool;
   const namen = new Set(pool.typen.map((t) => t.name));
-  let neuName = `${name} (Kopie)`;
-  for (let n = 2; namen.has(neuName); n += 1) neuName = `${name} (Kopie ${n})`;
+  let neuName = tr(`${name} (Kopie)`, `${name} (copy)`);
+  for (let n = 2; namen.has(neuName); n += 1) neuName = tr(`${name} (Kopie ${n})`, `${name} (copy ${n})`);
   const typen = [...pool.typen];
   typen.splice(i + 1, 0, { ...structuredClone(pool.typen[i]), name: neuName });
   return { ...pool, typen };
@@ -193,15 +194,15 @@ const freierName = (name, vergeben) => {
 export function bildHinzufuegen(pool, { name, bild }) {
   const bilder = pool.bilder ?? [];
   if (!istBild(bild) || bilder.some((b) => b.bild === bild)) return pool;
-  const basis = String(name ?? '').trim() || 'Bild';
+  const basis = String(name ?? '').trim() || tr('Bild', 'Image');
   const neuerName = freierName(basis, (n) => bilder.some((b) => b.name === n));
   return { ...pool, bilder: [...bilder, { name: neuerName, bild }] };
 }
 
 export function bildUmbenennen(pool, alterName, neuerName) {
   const name = String(neuerName ?? '').trim();
-  if (!name) return { error: 'Das Bild braucht einen Namen.' };
-  if (name !== alterName && pool.bilder.some((b) => b.name === name)) return { error: `Ein Bild „${name}“ gibt es schon.` };
+  if (!name) return { error: tr('Das Bild braucht einen Namen.', 'The image needs a name.') };
+  if (name !== alterName && pool.bilder.some((b) => b.name === name)) return { error: tr(`Ein Bild „${name}“ gibt es schon.`, `An image “${name}” already exists.`) };
   return { ...pool, bilder: pool.bilder.map((b) => (b.name === alterName ? { ...b, name } : b)) };
 }
 

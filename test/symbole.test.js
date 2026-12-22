@@ -92,7 +92,7 @@ test('Duplizieren: Kopie mit Ports, Symbol und Verbindungen, ohne vergebene IP, 
   const p = addConnection(b.project, { von: b.id, nach: a.id, port: 102 }).project;
   const r = dupliziereGeraet(p, a.id);
   const kopie = r.project.devices.find((d) => d.id === r.id);
-  assert.deepEqual({ ...kopie, id: undefined, anschluesse: undefined }, { id: undefined, anschluesse: undefined, name: 'SPS 2', typ: 'SPS', ip: '', maske: null, gateway: '', zone: '', bemerkung: '', x: 130, y: 80, ports: [{ port: 102, protokoll: 'TCP', bezeichnung: 'S7' }], ausgangsports: [], symbol: 'sps' });
+  assert.deepEqual({ ...kopie, id: undefined, anschluesse: undefined }, { id: undefined, anschluesse: undefined, name: 'SPS 2', typ: 'SPS', hostname: '', ip: '', dhcp: false, maske: null, gateway: '', zone: '', bemerkung: '', x: 130, y: 80, ports: [{ port: 102, protokoll: 'TCP', bezeichnung: 'S7' }], ausgangsports: [], symbol: 'sps' });
   assert.deepEqual(kopie.anschluesse.map((x) => [x.name, x.ip]), [['X1', '']]);
   assert.deepEqual(r.project.connections.map((c) => [c.von, c.nach]), [[b.id, a.id], [b.id, r.id]]);
   assert.equal(dupliziereGeraet(r.project, r.id).project.devices.at(-1).name, 'SPS 3');

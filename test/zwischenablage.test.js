@@ -29,7 +29,7 @@ test('Zweiter Roboter in derselben Anlage: Verbindungen zu SPS und Kamera bleibe
   assert.deepEqual([neu.x, neu.y], [330, 70]);
   const c = r.project.connections.filter((x) => x.nach === neu.id);
   assert.deepEqual(c.map((x) => [x.von, x.port, x.nachAnschluss]).sort(), [[kamera, 502, neu.anschluesse[1].id], [sps, 102, neu.anschluesse[0].id]].sort());
-  assert.deepEqual(r.bericht, { geraete: 1, verbindungen: 2, weggelassen: 0, ipsGeleert: 2 });
+  assert.deepEqual(r.bericht, { geraete: 1, verbindungen: 2, weggelassen: 0, ipsGeleert: 2, hostnamenGeleert: 0 });
   // noch einmal einfügen: nicht auf denselben Platz, Name 3
   const r2 = fuegeEin(r.project, ueberText(kopiere(p, [robo])));
   assert.deepEqual([geraet(r2.project, 'Roboter 3').x, geraet(r2.project, 'Roboter 3').y], [360, 100]);
@@ -59,7 +59,7 @@ test('Partner in der anderen Anlage: Gerät gleichen Namens bekommt die Verbindu
   assert.deepEqual(kopie.partner.map((d) => d.name).sort(), ['Kamera', 'SPS']);
   const ziel = addDevice(createProject(), { name: 'SPS', ip: '10.9.9.9' });
   const r = fuegeEin(ziel.project, kopie);
-  assert.deepEqual(r.bericht, { geraete: 1, verbindungen: 1, weggelassen: 1, ipsGeleert: 0 });
+  assert.deepEqual(r.bericht, { geraete: 1, verbindungen: 1, weggelassen: 1, ipsGeleert: 0, hostnamenGeleert: 0 });
   assert.equal(r.project.connections[0].von, ziel.id);
   assert.deepEqual(Object.keys(r.project.zweckFarben), ['Steuerung'], 'Farbe der weggefallenen Verwendung nicht übernommen');
 });
@@ -77,5 +77,5 @@ test('leseKopie: fremder Text, leere Auswahl und kaputte Daten', () => {
 
 test('alsText: eine Zeile je Anschluss, Tab-getrennt', () => {
   const { p, robo } = zelle();
-  assert.equal(alsText(kopiere(p, [robo])), 'Name\tTyp\tAnschluss\tIP\tZone\tBemerkung\r\nRoboter\tKUKA\tX1\t10.0.0.2\t\t\r\nRoboter\tKUKA\tX2\t192.168.1.2\t\t');
+  assert.equal(alsText(kopiere(p, [robo])), 'Name\tTyp\tHostname\tAnschluss\tIP\tZone\tBemerkung\r\nRoboter\tKUKA\t\tX1\t10.0.0.2\t\t\r\nRoboter\tKUKA\t\tX2\t192.168.1.2\t\t');
 });

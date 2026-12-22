@@ -6,11 +6,13 @@ import { join } from 'node:path';
 import { build } from '../build.mjs';
 
 let html;
-export async function ladeSeite({ url = 'http://localhost/netzplan.html', vorher } = {}) {
+// sprache: Spracheinstellung des simulierten Browsers (jsdom meldet sonst en-US).
+export async function ladeSeite({ url = 'http://localhost/netzplan.html', vorher, sprache = 'de-DE' } = {}) {
   html ??= await build(join(mkdtempSync(join(tmpdir(), 'netzplan-ui-')), 'netzplan.html'));
   const dom = new JSDOM(html, {
     url, runScripts: 'dangerously', pretendToBeVisual: true,
     beforeParse(window) {
+      Object.defineProperty(window.navigator, 'language', { value: sprache, configurable: true });
       // jsdom fehlt structuredClone (Chrome/Edge haben es seit Version 98) – aus Node durchreichen.
       window.structuredClone ??= globalThis.structuredClone;
       // TextDecoder (Zeichensatz beim CSV-Import) haben alle Browser; jsdom reicht Node durch.

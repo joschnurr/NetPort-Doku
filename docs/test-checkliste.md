@@ -318,3 +318,12 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 
 1. Zwei Tabs öffnen, in beiden ein Gerät anlegen, in Tab B speichern, Tab A schließen (Warnung bestätigen) → beim nächsten Öffnen wird der Stand von Tab A angeboten.
 2. Nach „OK“ und Speichern erscheint beim nächsten Öffnen keine Frage mehr.
+
+## Prüfen, Englisch, zuletzt geöffnet, Hostname, DHCP (0.14)
+
+1. Zwei Geräte mit gleicher IP anlegen → „Prüfen“ meldet einen Fehler; Klick darauf → Gerät ist ausgewählt und in der Blattmitte.
+2. Datei öffnen, eine zweite öffnen → ▾ zeigt beide, neueste oben. Browser neu starten, Eintrag wählen → Browser fragt um Erlaubnis, danach schreibt Strg+S in dieselbe Datei.
+3. Datei im Explorer umbenennen → Eintrag wählen → Meldung, Eintrag ist weg.
+4. Knopf DE → English, mit ungespeicherter Änderung → keine Rückfrage, Stand und Dateiname bleiben, Oberfläche und Handbuch englisch. Strg+S schreibt weiter in die Datei.
+5. Auf Englisch exportierte Excel-Mappe auf Deutsch importieren und umgekehrt → gleiche Anlage.
+6. DHCP ankreuzen → Blatt zeigt „DHCP“; mit IP „… (DHCP)“. Druck der Freigabeliste: Hostname neben der IP, nichts läuft aus der Spalte.

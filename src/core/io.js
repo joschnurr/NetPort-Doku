@@ -7,8 +7,10 @@ import { leseAnordnung } from './anordnung.js';
 import { leseDarstellung } from './darstellung.js';
 import { praefixAusEingabe, normalisiereGateway } from './netz.js';
 import { neuerAnschluss, mitSpiegel } from './anschluesse.js';
+import { tr } from './sprache.js';
 
-const KEIN_PROJEKT = 'Das ist keine gültige NetPort-Doku-Datei.';
+const KEIN_PROJEKT = tr('Das ist keine gültige NetPort-Doku-Datei.', 'This is not a valid NetPort Doku file.');
+export const NEUERE_VERSION = tr('Die Datei stammt aus einer neueren Version von NetPort Doku und kann hier nicht geöffnet werden.', 'The file was made with a newer version of NetPort Doku and cannot be opened here.');
 const text = (v) => (v === undefined || v === null ? '' : String(v));
 const zahl = (v, standard) => (Number.isFinite(Number(v)) ? Number(v) : standard);
 
@@ -21,20 +23,20 @@ export function parseProject(eingabe) {
   try {
     daten = JSON.parse(String(eingabe).replace(/^﻿/, ''));
   } catch {
-    return { error: `${KEIN_PROJEKT} (Inhalt ist kein lesbares JSON.)` };
+    return { error: tr(`${KEIN_PROJEKT} (Inhalt ist kein lesbares JSON.)`, `${KEIN_PROJEKT} (The content is not readable JSON.)`) };
   }
   if (Array.isArray(daten) || (daten && Array.isArray(daten.typen))) {
-    return { error: 'Diese Datei ist ein Gerätepool, keine Anlage. Bitte über „Pool laden“ öffnen.' };
+    return { error: tr('Diese Datei ist ein Gerätepool, keine Anlage. Bitte über „Pool laden“ öffnen.', 'This file is a device library, not a plant. Please open it via the “Library” menu.') };
   }
   if (!daten || typeof daten !== 'object') return { error: KEIN_PROJEKT };
   if (typeof daten.formatVersion === 'number' && daten.formatVersion > FORMAT_VERSION) {
-    return { error: 'Die Datei stammt aus einer neueren Version von NetPort Doku und kann hier nicht geöffnet werden.' };
+    return { error: NEUERE_VERSION };
   }
   if (daten.formatVersion !== FORMAT_VERSION || !Array.isArray(daten.devices) || !Array.isArray(daten.connections)) {
     return { error: KEIN_PROJEKT };
   }
   if (!daten.devices.every((d) => d && typeof d.id === 'string' && d.id)) {
-    return { error: `${KEIN_PROJEKT} (Gerät ohne Kennung.)` };
+    return { error: tr(`${KEIN_PROJEKT} (Gerät ohne Kennung.)`, `${KEIN_PROJEKT} (Device without an ID.)`) };
   }
 
   let portsVerworfen = 0;
@@ -64,7 +66,7 @@ export function parseProject(eingabe) {
   // Anschlüsse (seit 0.8): aus der Liste – oder, bei älteren Dateien, aus den Gerätefeldern als X1.
   // Die Gerätefelder selbst sind ab 0.8 nur ein Spiegel des ersten Anschlusses (mitSpiegel).
   const anschluss = (a, name) => neuerAnschluss({
-    id: typeof a.id === 'string' ? a.id : undefined, name: text(a.name), ip: text(a.ip), maske: maske(a.maske),
+    id: typeof a.id === 'string' ? a.id : undefined, name: text(a.name), ip: text(a.ip), dhcp: a.dhcp === true, maske: maske(a.maske),
     gateway: gateway(a.gateway), zone: text(a.zone), ports: ports(a.ports), ausgangsports: ports(a.ausgangsports),
   }, name);
   const anschluesse = (d) => {
@@ -83,6 +85,7 @@ export function parseProject(eingabe) {
     id: d.id,
     name: text(d.name),
     typ: text(d.typ),
+    hostname: text(d.hostname).trim(),
     bemerkung: text(d.bemerkung),
     x: zahl(d.x, 40),
     y: zahl(d.y, 40),
@@ -108,9 +111,9 @@ export function parseProject(eingabe) {
   });
 
   const hinweise = [];
-  if (verbindungenVerworfen) hinweise.push(`${verbindungenVerworfen} Verbindung(en) waren unvollständig oder zeigten auf fehlende Geräte und wurden weggelassen.`);
-  if (netzVerworfen) hinweise.push(`${netzVerworfen} ungültige Subnetzmaske(n) bzw. Gateway(s) wurde(n) weggelassen.`);
-  if (portsVerworfen) hinweise.push(`${portsVerworfen} ungültige(r) Port-Eintrag/Einträge an Geräten wurde(n) weggelassen.`);
+  if (verbindungenVerworfen) hinweise.push(tr(`${verbindungenVerworfen} Verbindung(en) waren unvollständig oder zeigten auf fehlende Geräte und wurden weggelassen.`, `${verbindungenVerworfen} connection(s) were incomplete or pointed to missing devices and were left out.`));
+  if (netzVerworfen) hinweise.push(tr(`${netzVerworfen} ungültige Subnetzmaske(n) bzw. Gateway(s) wurde(n) weggelassen.`, `${netzVerworfen} invalid subnet mask(s) or gateway(s) were left out.`));
+  if (portsVerworfen) hinweise.push(tr(`${portsVerworfen} ungültige(r) Port-Eintrag/Einträge an Geräten wurde(n) weggelassen.`, `${portsVerworfen} invalid port entries of devices were left out.`));
 
   // zweckFarben ist ein Zusatzfeld (gleiche formatVersion): ältere Dateien bekommen hier Farben.
   const project = mitZweckFarben({ formatVersion: FORMAT_VERSION, meta, devices, connections, zweckFarben: leseZweckFarben(daten.zweckFarben) });
@@ -124,6 +127,6 @@ export function parseProject(eingabe) {
 }
 
 export function dateiname(project) {
-  const name = text(project?.meta?.name).trim() || 'Anlage';
+  const name = text(project?.meta?.name).trim() || tr('Anlage', 'Plant');
   return `${name.replace(/[\\/:*?"<>|]/g, '_')}.netport.json`;
 }

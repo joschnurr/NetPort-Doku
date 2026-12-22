@@ -1,6 +1,9 @@
-// Alle sichtbaren Texte an einer Stelle – falls die Oberfläche später mehrsprachig wird
-// (wie bei PortCheck), muss nur diese Tabelle wachsen.
-export const T = {
+// Alle sichtbaren Texte der Oberfläche: hier Deutsch, in texte-en.js Englisch. T ist die Tabelle der
+// aktiven Sprache. Texte aus dem Kern (Fehlermeldungen, Spaltennamen) übersetzt tr() dort selbst.
+import { SPRACHE } from '../core/sprache.js';
+import { EN } from './texte-en.js';
+
+export const DE = {
   anlage: 'Anlage', kunde: 'Kunde', bearbeiter: 'Bearbeiter', datum: 'Datum',
   verbindungZiehen: 'Ziehen = Verbindung', verbindungVon: (a) => `Ziehen = Verbindung von ${a}`,
   zielZiehen: 'Ziehen = Pfeil auf ein anderes Gerät umhängen', zielIstQuelle: 'Das neue Ziel kann nicht die Quelle selbst sein.',
@@ -36,6 +39,7 @@ export const T = {
   eingefuegt: (b) => [`${b.geraete === 1 ? '1 Gerät' : `${b.geraete} Geräte`} und ${b.verbindungen === 1 ? '1 Verbindung' : `${b.verbindungen} Verbindungen`} eingefügt.`,
     b.weggelassen ? `${b.weggelassen === 1 ? '1 Verbindung' : `${b.weggelassen} Verbindungen`} ohne Gegenstück in dieser Anlage weggelassen.` : '',
     b.ipsGeleert ? `${b.ipsGeleert === 1 ? '1 IP war' : `${b.ipsGeleert} IPs waren`} schon vergeben und ${b.ipsGeleert === 1 ? 'ist' : 'sind'} leer.` : '',
+    b.hostnamenGeleert ? `${b.hostnamenGeleert === 1 ? '1 Hostname war' : `${b.hostnamenGeleert} Hostnamen waren`} schon vergeben und ${b.hostnamenGeleert === 1 ? 'ist' : 'sind'} leer.` : '',
     'Strg+Z nimmt es zurück.'].filter(Boolean).join(' '), geraetLoeschen: 'Gerät löschen (Strg+Z holt es zurück)', umbenennenTitel: 'Doppelklick = umbenennen',
   bearbeitenPorts: 'Bearbeiten (Ports, Symbol)', typWaehlen: '– Typ wählen –', geraetHinzufuegen: 'Gerät hinzufügen',
   typWaehlenFehler: 'Bitte zuerst einen Gerätetyp wählen.', nameLeer: 'Ein Gerät braucht einen Namen.',
@@ -47,7 +51,8 @@ export const T = {
   bearbeiten: 'Bearbeiten', loeschen: 'Löschen',
   verbindungen: 'Verbindungen', quelle: 'Quelle', ziel: 'Ziel', port: 'Port', protokoll: 'Protokoll',
   dienst: 'Dienst', zweck: 'Verwendung', bemerkung: 'Bemerkung', hinzufuegen: 'Hinzufügen', bitteWaehlen: '– wählen –',
-  name: 'Name', typ: 'Typ', ip: 'IP / Netz', maske: 'Subnetzmaske', gateway: 'Gateway', zone: 'Zone',
+  name: 'Name', typ: 'Typ', hostname: 'Hostname', hostnameHinweis: 'z. B. srv01 oder srv01.firma.local', ip: 'IP / Netz', dhcp: 'IP per DHCP', dhcpKurz: 'DHCP',
+  dhcpHinweis: 'Das Gerät bekommt seine Adresse vom DHCP-Server. Eine reservierte Adresse darf trotzdem eingetragen sein.', maske: 'Subnetzmaske', gateway: 'Gateway', zone: 'Zone',
   maskeHinweis: '/24, 24 oder 255.255.255.0', netz: 'Netz', gatewayAusserhalb: 'Gateway liegt nicht in diesem Netz',
   maskeAls: (m) => `= ${m}`, keineBemerkung: '(keine Bemerkung)', eingangsports: 'Eingangsports', ausgangsports: 'Ausgangsports (ausgehend)',
   ausgangsportsHinweis: 'Verbindungen, die das Gerät selbst aufbaut – z. B. 443 zu einem Update- oder Cloud-Server.', ausgangVonQuelle: 'Ausgang der Quelle', ausgang: 'Ausgang', bezeichnung: 'Bezeichnung',
@@ -66,7 +71,7 @@ export const T = {
   xlsx: 'Excel-Mappe (.xlsx): Regel-Freigaben + Geräteliste', csv: 'Regel-Freigabeliste als CSV', geraeteCsv: 'Geräteliste als CSV',
   import: 'Import', importDatei: 'Aus Excel (.xlsx) oder CSV importieren …', vorlageXlsx: 'Vorlage: Excel-Mappe mit beiden Listen (.xlsx)',
   vorlageFreigabe: 'Vorlage: Regel-Freigabeliste (CSV)', vorlageGeraete: 'Vorlage: Geräteliste (CSV)',
-  importHinweis: 'Regel-Freigabeliste und Geräteliste werden an den Spaltenköpfen erkannt, in einer Excel-Mappe auch beide zusammen – dann gelten die Gerätedaten nur aus der Geräteliste, die Freigaben brauchen nur Namen (Auswahlliste in der Vorlage). Neue Geräte erscheinen unter den vorhandenen – danach hilft „Anordnen“. Strg+Z nimmt den ganzen Import zurück.',
+  importHinweis: 'Regel-Freigabeliste und Geräteliste werden an den Spaltenköpfen erkannt (deutsch oder englisch), in einer Excel-Mappe auch beide zusammen – dann gelten die Gerätedaten nur aus der Geräteliste, die Freigaben brauchen nur Namen (Auswahlliste in der Vorlage). Neue Geräte erscheinen unter den vorhandenen – danach hilft „Anordnen“. Strg+Z nimmt den ganzen Import zurück.',
   dlgImport: 'Import',
   importBericht: (b) => [
     { freigabe: 'Regel-Freigabeliste importiert.', geraete: 'Geräteliste importiert.', beide: 'Geräteliste und Regel-Freigabeliste importiert.' }[b.art],
@@ -83,6 +88,13 @@ export const T = {
   speichernUnterFrage: 'Dateiname für die Anlage:',
   speichernUnterOrt: 'Gespeichert wird als Download (Download-Ordner). Damit der Browser jedes Mal nach dem Ort fragt: in den Browser-Einstellungen „Vor dem Herunterladen nach dem Speicherort fragen“ einschalten.',
   speichernUnterUnsicher: 'Den Speicherort-Dialog gibt es in Chrome/Edge nur, wenn netport-doku.html lokal (Doppelklick) oder über https geöffnet ist – nicht über http.',
+  zuletzt: 'Zuletzt geöffnet', zuletztLeer: 'Noch keine Dateien. Hier erscheinen Dateien, sobald du sie öffnest oder mit „Speichern unter …“ ablegst.', zuletztNicht: 'Dieser Browser kann Dateien nicht wieder öffnen. Das geht in Chrome und Edge, wenn NetPort Doku lokal oder über https geöffnet ist.',
+  zuletztLeeren: 'Liste leeren', zuletztWeg: (n) => `„${n}“ wurde nicht gefunden – verschoben, umbenannt oder gelöscht? Der Eintrag ist entfernt.`, zuletztVerweigert: (n) => `Der Browser darf „${n}“ nicht lesen. Bitte den Zugriff erlauben oder „Öffnen“ benutzen.`,
+  pruefen: 'Prüfen', dlgPruefung: 'Anlage prüfen', pruefungOk: 'Nichts gefunden – keine doppelten Adressen, keine fehlenden Angaben.',
+  pruefungHinweis: 'Ein Klick auf einen Eintrag springt zur Stelle.', pruefungStufe: { fehler: 'Fehler', warnung: 'Warnungen', hinweis: 'Hinweise' },
+  sprache: 'Sprache / Language', spracheAuto: 'Automatisch (Sprache des Browsers)', spracheWechselFehler: 'Die Sprache ließ sich nicht wechseln: Der Browserspeicher ist voll oder gesperrt.',
+  dateinamen: { geraeteliste: 'Geraeteliste', freigaben: 'Regel-Freigaben', vorlage: 'Vorlage-NetPort-Doku.xlsx', vorlageGeraete: 'Vorlage-Geraeteliste.csv', vorlageFreigaben: 'Vorlage-Regel-Freigaben.csv', bibliothek: 'Bibliothek.netport-bibliothek.json' },
+  dateiarten: { anlage: 'NetPort-Doku-Anlage', excel: 'Excel-Mappe', bibliothek: 'NetPort-Doku-Bibliothek', import: 'Excel oder CSV' },
   datei: 'Datei', keineDatei: 'noch nicht gespeichert',
   standTitel: (s) => `NetPort Doku ${s.version}${s.commit ? ` – Stand ${s.commit}${s.datum ? ` vom ${s.datum}` : ''}` : ''}`,
   dateinameLeer: 'Bitte einen Dateinamen eingeben.',
@@ -95,5 +107,7 @@ export const T = {
   pdfHinweis: 'Für ein PDF im Druckdialog „Als PDF speichern“ bzw. „Microsoft Print to PDF“ wählen.',
   typLoeschenFrage: (n) => `Gerätetyp „${n}“ aus dem Pool löschen? Vorhandene Geräte behalten ihre Ports.`,
 };
+
+export const T = SPRACHE === 'en' ? EN : DE;
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[z]));

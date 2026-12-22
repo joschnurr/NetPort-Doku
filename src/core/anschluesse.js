@@ -9,13 +9,14 @@
 import { newId } from './ids.js';
 import { ipZahl } from './netz.js';
 
-export const ALT_FELDER = ['ip', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports'];
+export const ALT_FELDER = ['ip', 'dhcp', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports'];
 
 export function neuerAnschluss(felder = {}, name = 'X1') {
   return {
     id: typeof felder.id === 'string' && felder.id ? felder.id : newId('a'),
     name: String(felder.name ?? '').trim() || name,
     ip: felder.ip ?? '',
+    dhcp: felder.dhcp === true, // IP kommt vom DHCP-Server; eine reservierte darf trotzdem dastehen
     maske: Number.isInteger(felder.maske) ? felder.maske : null, // Präfixlänge, siehe netz.js
     gateway: felder.gateway ?? '',
     zone: felder.zone ?? '',

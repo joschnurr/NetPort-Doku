@@ -3,16 +3,17 @@
 import { newId } from './ids.js';
 import { mitZweckFarben } from './zwecke.js';
 import { ALT_FELDER, neuerAnschluss, anschluesseVon, mitSpiegel } from './anschluesse.js';
+import { tr } from './sprache.js';
 
 export const FORMAT_VERSION = 1;
 export const PROTOKOLLE = ['TCP', 'UDP'];
 
 export const FEHLER = {
-  PORT_UNGUELTIG: 'Ungültiger Port – erlaubt sind ganze Zahlen von 1 bis 65535.',
-  PROTOKOLL_UNGUELTIG: 'Ungültiges Protokoll – erlaubt sind TCP und UDP.',
-  DOPPELT: 'Diese Verbindung gibt es schon (gleiche Quelle, gleiches Ziel, gleicher Port und gleiches Protokoll).',
-  GERAET_FEHLT: 'Quelle oder Ziel ist kein Gerät dieser Anlage.',
-  SELBST: 'Quelle und Ziel dürfen nicht dasselbe Gerät sein.',
+  PORT_UNGUELTIG: tr('Ungültiger Port – erlaubt sind ganze Zahlen von 1 bis 65535.', 'Invalid port – use a whole number from 1 to 65535.'),
+  PROTOKOLL_UNGUELTIG: tr('Ungültiges Protokoll – erlaubt sind TCP und UDP.', 'Invalid protocol – use TCP or UDP.'),
+  DOPPELT: tr('Diese Verbindung gibt es schon (gleiche Quelle, gleiches Ziel, gleicher Port und gleiches Protokoll).', 'This connection already exists (same source, destination, port and protocol).'),
+  GERAET_FEHLT: tr('Quelle oder Ziel ist kein Gerät dieser Anlage.', 'Source or destination is not a device of this plant.'),
+  SELBST: tr('Quelle und Ziel dürfen nicht dasselbe Gerät sein.', 'Source and destination must not be the same device.'),
 };
 
 const heute = () => new Date().toISOString().slice(0, 10);
@@ -56,6 +57,7 @@ export function addDevice(project, felder) {
     id,
     name: felder.name ?? '',
     typ: felder.typ ?? '',
+    hostname: felder.hostname ?? '',
     bemerkung: felder.bemerkung ?? '',
     x: felder.x ?? 40,
     y: felder.y ?? 40,

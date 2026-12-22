@@ -97,7 +97,7 @@ test('Strg+C / Strg+V: Geräte mit Verbindung in eine zweite Seite (anderes Fens
   assert.equal(zw.kopieren(s.$('[data-meta="name"]')).defaultPrevented, false, 'im Eingabefeld normales Kopieren');
   assert.equal(zw.kopieren().defaultPrevented, true);
   assert.match(s.$('#meldung').textContent, /2 Geräte kopiert/);
-  assert.match(zw.inhalt.get('text/plain'), /^Name\tTyp\tAnschluss/);
+  assert.match(zw.inhalt.get('text/plain'), /^Name\tTyp\tHostname\tAnschluss/);
   assert.match(zw.inhalt.get('text/html'), /^<table data-netport-doku="\{&quot;kennung/);
 
   const t = await ladeSeite();

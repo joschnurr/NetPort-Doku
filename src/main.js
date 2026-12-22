@@ -6,12 +6,16 @@ import { mountPoolPanel } from './ui/pool-panel.js';
 import { mountTable } from './ui/table.js';
 import { mountGeraeteTabelle } from './ui/geraete-tabelle.js';
 import { mountCanvas } from './ui/canvas.js';
-import { speichere, speichereUnter, aktuelleDatei, importiere, exportGeraeteCsv, vorlageCsv, exportXlsx, vorlageXlsx, oeffne, neu, bibliothekSpeichern, bibliothekHinzuladen, bibliothekErsetzen, bilderAusAnlage, standardTypen, exportCsv, exportPng, notfallkopieAnbieten } from './ui/files.js';
+import { speichere, speichereUnter, aktuelleDatei, importiere, exportGeraeteCsv, vorlageCsv, exportXlsx, vorlageXlsx, oeffne, neu, bibliothekSpeichern, bibliothekHinzuladen, bibliothekErsetzen, bilderAusAnlage, standardTypen, exportCsv, exportPng, notfallkopieAnbieten, oeffneZuletzt, stelleNachNeuladenHer } from './ui/files.js';
+import { kannZuletzt, ladeZuletzt, leereZuletzt } from './ui/zuletzt.js';
+import { NAMEN as SPRACHNAMEN, KEY_NEULADEN, sprachWahl, spracheKurz, setzeSprache, wechseltSprache } from './ui/sprachwahl.js';
+import { SPRACHE, SPRACH_WAHL } from './core/sprache.js';
+import { pruefeAnlage } from './core/pruefung.js';
 import { druckansicht } from './ui/print.js';
 import { mountThema } from './ui/thema.js';
 import { mountLeiste } from './ui/leiste.js';
 import { ANORDNUNGEN, GRUPPIERUNGEN, anordnungsWahl, waehleAnordnung } from './core/anordnung.js';
-import { zeigeHinweis, zeigeFehler, bearbeiteGruppen, bearbeiteLinien, bearbeiteDarstellung, verwalteBilder } from './ui/dialogs.js';
+import { zeigeHinweis, zeigeFehler, zeigePruefung, bearbeiteGruppen, bearbeiteLinien, bearbeiteDarstellung, verwalteBilder } from './ui/dialogs.js';
 import { STAND, standKurz } from './ui/stand.js';
 import { gewaehlteGeraete } from './core/store.js';
 import { mountKopieren, dupliziereAuswahl, loescheGeraete, waehleGeraete } from './ui/kopieren.js';
@@ -19,14 +23,15 @@ import { zeigeHilfe } from './ui/hilfe.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
 const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete]];
-const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['speichern', T.speichern], ['speichernUnter', T.speichernUnter], ['import', T.import], ['bibliothek', T.bibliothek], ['anordnen', T.anordnen], ['export', T.export]];
+const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['zuletzt', '▾'], ['speichern', T.speichern], ['speichernUnter', T.speichernUnter], ['import', T.import], ['bibliothek', T.bibliothek], ['anordnen', T.anordnen], ['pruefen', T.pruefen], ['export', T.export]];
 
+document.documentElement.lang = SPRACHE;
 document.getElementById('app').innerHTML = `
   <header class="kopf">
     <div class="meta">${META.map(([k, l]) => `<label>${l}<input data-meta="${k}"${k === 'datum' ? ' type="date"' : ''}></label>`).join('')}</div>
-    <div class="aktionen">${KNOEPFE.map(([k, l]) => `<button data-aktion="${k}">${esc(l)}</button>`).join('')}
+    <div class="aktionen">${KNOEPFE.map(([k, l]) => `<button data-aktion="${k}"${k === 'zuletzt' ? ` title="${T.zuletzt}" aria-label="${T.zuletzt}"` : ''}>${esc(l)}</button>`).join('')}
       <button data-aktion="undo" title="${T.rueckgaengig}">↶</button><button data-aktion="redo" title="${T.wiederholen}">↷</button>
-      <button data-aktion="thema" title="${T.thema}"></button><button data-aktion="hilfe" title="${T.hilfeTitel}">?</button>
+      <button data-aktion="thema" title="${T.thema}"></button><button data-aktion="sprache" title="${T.sprache}">${spracheKurz}</button><button data-aktion="hilfe" title="${T.hilfeTitel}">?</button>
       <span class="stand"><span class="datei" title="${T.datei}"></span><span class="version" title="${esc(T.standTitel(STAND))}">${esc(standKurz)}</span></span></div>
   </header>
   <div class="leiste">
@@ -106,6 +111,14 @@ const AKTIONEN = {
   redo: () => store.redo(),
   neu: () => neu(store),
   oeffnen: () => oeffne(store),
+  zuletzt: async (k) => {
+    const liste = await ladeZuletzt();
+    zeigeMenue(k, [...liste.map((e, i) => [`datei-${i}`, e.anlage && !e.name.startsWith(e.anlage) ? `${e.name} – ${e.anlage}` : e.name, () => oeffneZuletzt(store, e)]),
+      ...(liste.length ? [['-'], ['leeren', T.zuletztLeeren, () => leereZuletzt()]] : [])]);
+    if (!liste.length) document.querySelector('.menue')?.insertAdjacentHTML('beforeend', `<p class="menue-hinweis">${esc(kannZuletzt() ? T.zuletztLeer : T.zuletztNicht)}</p>`);
+  },
+  pruefen: () => zeigePruefung(pruefeAnlage(store.get().project), blatt.springeZu),
+  sprache: (k) => zeigeMenue(k, SPRACH_WAHL.map((w) => [w, SPRACHNAMEN[w], () => setzeSprache(store, w), sprachWahl() === w])),
   speichern: () => speichere(store),
   speichernUnter: () => speichereUnter(store),
   bibliothek: (k) => zeigeMenue(k, [['speichern', T.bibliothekSpeichern, () => bibliothekSpeichern(store)],
@@ -186,12 +199,14 @@ document.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('beforeunload', (e) => {
-  if (!store.isDirty()) return;
+  if (!store.isDirty() || wechseltSprache()) return;
   e.preventDefault();
   e.returnValue = '';
 });
 
 mountKopieren(store);
-notfallkopieAnbieten(store);
+// Nach einem Sprachwechsel ist der Stand schon da; sonst eine Notfallkopie anbieten.
+if (window.sessionStorage?.getItem(KEY_NEULADEN)) stelleNachNeuladenHer(store, KEY_NEULADEN);
+else notfallkopieAnbieten(store);
 
 export { store, blatt };

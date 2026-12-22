@@ -8,18 +8,20 @@
 // - Verbindungen zu einem Gerät außerhalb der Kopie („Partner“) hängen an diesem Gerät, wenn es
 //   die Anlage hat (dieselbe Anlage: dasselbe Gerät; andere Anlage: Gerät gleichen Namens);
 //   sonst fallen sie weg und werden gezählt.
-// - Ein vergebener Name wird nummeriert („Roboter 2“), eine schon vergebene IP geleert – eine
-//   doppelte IP wäre in der Freigabeliste ein stiller Fehler.
+// - Ein vergebener Name wird nummeriert („Roboter 2“), eine schon vergebene IP (und ein
+//   vergebener Hostname) geleert – doppelt wäre das in der Freigabeliste ein stiller Fehler.
 import { FORMAT_VERSION, addConnection, freierName } from './model.js';
-import { parseProject } from './io.js';
+import { parseProject, NEUERE_VERSION } from './io.js';
+import { ipMitPraefix } from './netz.js';
 import { newId } from './ids.js';
 import { anschluesseVon, mitSpiegel } from './anschluesse.js';
 import { geraetRechteck } from './geometry.js';
 import { zeigtBemerkung } from './darstellung.js';
+import { tr } from './sprache.js';
 
 export const KENNUNG = 'netport-doku-auswahl';
 const VERSATZ = 30;
-const KEINE_KOPIE = 'Die Zwischenablage enthält keine kopierten NetPort-Doku-Geräte.';
+const KEINE_KOPIE = tr('Die Zwischenablage enthält keine kopierten NetPort-Doku-Geräte.', 'The clipboard does not contain copied NetPort Doku devices.');
 
 const schluessel = (z) => String(z ?? '').trim();
 
@@ -47,7 +49,7 @@ export function leseKopie(text) {
     formatVersion: daten.formatVersion, meta: {}, devices: [...daten.devices, ...partner],
     connections: Array.isArray(daten.connections) ? daten.connections : [], zweckFarben: daten.zweckFarben,
   }));
-  if (r.error) return { error: r.error.includes('neueren Version') ? r.error : KEINE_KOPIE };
+  if (r.error) return { error: r.error === NEUERE_VERSION ? r.error : KEINE_KOPIE };
   const n = daten.devices.length;
   return { devices: r.project.devices.slice(0, n), partner: r.project.devices.slice(n), connections: r.project.connections, zweckFarben: r.project.zweckFarben };
 }
@@ -74,7 +76,8 @@ export function fuegeEin(project, kopie) {
   const gleicheAnlage = kopie.devices.some((d) => vorhanden.has(d.id));
   const { dx, dy } = versatz(project, kopie.devices, gleicheAnlage);
   const ips = new Set(project.devices.flatMap((d) => anschluesseVon(d).map((a) => schluessel(a.ip))).filter(Boolean));
-  const bericht = { geraete: 0, verbindungen: 0, weggelassen: 0, ipsGeleert: 0 };
+  const bericht = { geraete: 0, verbindungen: 0, weggelassen: 0, ipsGeleert: 0, hostnamenGeleert: 0 };
+  const hostnamen = new Set(project.devices.map((d) => schluessel(d.hostname).toLowerCase()).filter(Boolean));
 
   // Geräte mit neuen IDs (auch für die Anschlüsse); Zuordnung alt → neu.
   const neuesGeraet = new Map(); const neuerAnschluss = new Map();
@@ -89,8 +92,11 @@ export function fuegeEin(project, kopie) {
       if (ip) ips.add(ip);
       return { ...a, id: neu };
     });
-    const name = devices.some((x) => x.name === d.name) ? freierName(devices, d.name.replace(/ \d+$/, '') || d.typ || 'Gerät') : d.name;
-    devices = [...devices, mitSpiegel({ ...d, id, name, x: d.x + dx, y: d.y + dy, anschluesse })];
+    const host = schluessel(d.hostname).toLowerCase();
+    const hostname = host && hostnamen.has(host) ? '' : (d.hostname ?? '');
+    if (host && !hostname) bericht.hostnamenGeleert += 1; else if (host) hostnamen.add(host);
+    const name = devices.some((x) => x.name === d.name) ? freierName(devices, d.name.replace(/ \d+$/, '') || d.typ || tr('Gerät', 'Device')) : d.name;
+    devices = [...devices, mitSpiegel({ ...d, id, name, hostname, x: d.x + dx, y: d.y + dy, anschluesse })];
     neuesGeraet.set(d.id, id);
     bericht.geraete += 1;
   }
@@ -130,12 +136,12 @@ export function fuegeEin(project, kopie) {
 // Duplizieren = kopieren und sofort einfügen (gleiche Regeln, ein Schritt).
 export const dupliziere = (project, ids) => {
   const kopie = kopiere(project, ids);
-  return kopie ? fuegeEin(project, leseKopie(JSON.stringify(kopie))) : { error: 'Das Gerät gibt es nicht mehr.' };
+  return kopie ? fuegeEin(project, leseKopie(JSON.stringify(kopie))) : { error: tr('Das Gerät gibt es nicht mehr.', 'The device no longer exists.') };
 };
 
 // Kurzer lesbarer Text derselben Geräte – für Excel, Editor, Mail (Tab-getrennt).
 export function alsText(kopie) {
-  const zeilen = [['Name', 'Typ', 'Anschluss', 'IP', 'Zone', 'Bemerkung']];
-  for (const d of kopie.devices) for (const a of anschluesseVon(d)) zeilen.push([d.name, d.typ, a.name, a.ip, a.zone, d.bemerkung]);
+  const zeilen = [tr(['Name', 'Typ', 'Hostname', 'Anschluss', 'IP', 'Zone', 'Bemerkung'], ['Name', 'Type', 'Host name', 'Interface', 'IP', 'Zone', 'Comment'])];
+  for (const d of kopie.devices) for (const a of anschluesseVon(d)) zeilen.push([d.name, d.typ, d.hostname, a.name, ipMitPraefix({ ...a, maske: null }), a.zone, d.bemerkung]);
   return zeilen.map((z) => z.map((f) => String(f ?? '').replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\r\n');
 }

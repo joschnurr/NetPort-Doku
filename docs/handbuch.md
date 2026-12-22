@@ -14,16 +14,21 @@ Das Programm ist **eine einzige HTML-Datei** (`netport-doku.html`). Sie läuft p
 4. Gerät doppelt anklicken und IP-Adresse, Subnetzmaske und Zone eintragen.
 5. Vom **Kreis rechts am Gerät** auf ein anderes Gerät ziehen, im Dialog die Ports ankreuzen und eine **Verwendung** eintragen (z. B. „Fernwartung“).
 6. **Anordnen** → „Datenfluss links → rechts“ ordnet alles übersichtlich an.
-7. **Speichern** (Strg+S) sichert die Anlage als Datei `*.netport.json`.
-8. **Export** erzeugt Excel-Mappe, CSV, PNG oder die Druckansichten.
+7. **Prüfen** zeigt doppelte Adressen und fehlende Angaben.
+8. **Speichern** (Strg+S) sichert die Anlage als Datei `*.netport.json`.
+9. **Export** erzeugt Excel-Mappe, CSV, PNG oder die Druckansichten.
 
 ## Die Oberfläche
 
-- **Kopfzeile:** Felder für Anlage, Kunde, Bearbeiter und Datum; daneben die Knöpfe Neu, Öffnen, Speichern, Speichern unter …, Import, Bibliothek, Anordnen und Export, dann ↶/↷ (Rückgängig/Wiederholen), ◐ (Hell/Dunkel) und **?** (dieses Handbuch). Ganz rechts stehen der Dateiname der Anlage und die Programmversion.
+- **Kopfzeile:** Felder für Anlage, Kunde, Bearbeiter und Datum; daneben die Knöpfe Neu, Öffnen (mit ▾ für die zuletzt geöffneten Dateien), Speichern, Speichern unter …, Import, Bibliothek, Anordnen, Prüfen und Export, dann ↶/↷ (Rückgängig/Wiederholen), ◐ (Hell/Dunkel), DE/EN (Sprache) und **?** (dieses Handbuch). Ganz rechts stehen der Dateiname der Anlage und die Programmversion.
 - **Linke Leiste:** oben der **Gerätepool** (die Gerätetypen), darunter die **Geräte** der Anlage. Mit ⇤ wird die Leiste ausgeblendet, das Blatt bekommt den Platz; ein schmaler Streifen bleibt am Rand und klappt die Leiste beim Darüberfahren wieder auf. 📌 pinnt sie wieder an.
 - **Blatt:** die Grafik mit Geräten und Pfeilen. Unten links die Legende der Verwendungen, unten rechts die Zoomleiste.
 - **Tabellen unter dem Blatt:** Reiter **Verbindungen** (jede Verbindung eine Zeile) und **Geräte** (alle Geräte zum direkten Bearbeiten).
 - **Meldungen** erscheinen kurz unten in der Mitte: blau als Hinweis, rot als Fehler.
+
+### Sprache
+
+Der Knopf **DE/EN** wechselt zwischen Deutsch und Englisch. „Automatisch“ folgt der Sprache des Browsers. Die Umstellung gilt für Oberfläche, Excel, CSV, Druck und dieses Handbuch; die Seite lädt dabei kurz neu, dein Stand bleibt erhalten. Die Anlage-Datei selbst hat keine Sprache: Kollegen können dieselbe Datei auf Deutsch oder Englisch öffnen. Eigene Texte (Namen, Verwendungen, Bemerkungen, Gerätetypen) werden nicht übersetzt.
 
 ## Geräte
 
@@ -40,7 +45,9 @@ Ein neues Gerät übernimmt die Ports und das Symbol seines Typs.
 Doppelklick auf das Gerät (Blatt oder Liste) oder ✎ öffnet den **Gerätedialog**:
 
 - **Name** und **Typ**.
+- **Hostname:** der Name des Geräts im Netz, z. B. `srv01` oder `srv01.firma.local`. Er steht auf dem Blatt, in den Exporten und in der gedruckten Freigabeliste.
 - **IP**, **Subnetzmaske** und **Gateway**. Die Maske darf als `/24`, `24` oder `255.255.255.0` eingegeben werden; darunter stehen die andere Schreibweise und die Netzadresse. Liegt das Gateway nicht im Netz, erscheint eine Warnung.
+- **IP per DHCP:** ankreuzen, wenn das Gerät seine Adresse vom DHCP-Server bekommt. Blatt und Listen zeigen dann „DHCP“. Vergibt der Server immer dieselbe Adresse (Reservierung), trag sie zusätzlich ein: „192.168.1.50/24 (DHCP)“. Ohne feste Adresse gehört ein Hostname dazu, damit die Firewall-Regel ein Ziel hat.
 - **Zone** (z. B. „Büro-LAN“, „Maschinennetz“). Schon verwendete Zonen werden vorgeschlagen.
 - **Symbol:** eines der 22 eingebauten Symbole (u. a. Server, SPS / Steuerung, Bedienpanel, Maschine, Router, Switch, Firewall, Fernwartung / VPN, Kamera, Industrieroboter, NAS, USV, Drucker, WLAN-Access-Point, Barcode-/RFID-Leser, Antrieb / Umrichter) oder ein **eigenes Bild** (PNG/JPG wird auf 64 px verkleinert, SVG bis 100 KB). Eigene Bilder landen in der Bibliothek und stehen danach bei jedem Gerät zur Auswahl.
 - **Eingangsports:** Ports, auf die andere Geräte zugreifen (z. B. 3389 RDP, 102 S7). Ohne Bezeichnung trägt das Programm bekannte Dienste selbst ein.
@@ -52,7 +59,7 @@ In der Geräteliste links gilt außerdem: **Doppelklick auf den Namen** benennt 
 
 ### Mehrere Anschlüsse
 
-Hat ein Gerät mehrere Netzwerkanschlüsse (z. B. X1 = Büro-LAN, X2 = Roboternetz, X3 = Feldbus), legt **+ Anschluss** im Gerätedialog je Anschluss einen eigenen Block an: Bezeichnung, IP, Maske, Gateway, Zone sowie Eingangs- und Ausgangsports.
+Hat ein Gerät mehrere Netzwerkanschlüsse (z. B. X1 = Büro-LAN, X2 = Roboternetz, X3 = Feldbus), legt **+ Anschluss** im Gerätedialog je Anschluss einen eigenen Block an: Bezeichnung, IP, DHCP, Maske, Gateway, Zone sowie Eingangs- und Ausgangsports. Der Hostname gilt für das ganze Gerät.
 
 - Auf dem Blatt zeigt der Kasten je Anschluss eine Zeile, z. B. „X2 192.168.125.2/24“. Pfeile setzen an der Zeile ihres Anschlusses an.
 - Wird ein Anschluss entfernt, wandern seine Verbindungen auf einen verbleibenden Anschluss; der Dialog sagt vorher, wohin.
@@ -60,7 +67,7 @@ Hat ein Gerät mehrere Netzwerkanschlüsse (z. B. X1 = Büro-LAN, X2 = Roboterne
 
 ### Gerätetabelle
 
-Der Reiter **Geräte** unter dem Blatt zeigt alle Geräte als Tabelle. Name, Typ, IP, Zone und Bemerkung lassen sich direkt ändern, mit Tab geht es zum nächsten Feld. Ein Klick auf einen Spaltenkopf sortiert. Je Zeile gibt es ✎, ⧉ und ×. Geräte mit mehreren Anschlüssen werden im Gerätedialog bearbeitet.
+Der Reiter **Geräte** unter dem Blatt zeigt alle Geräte als Tabelle. Name, Typ, Hostname, IP, DHCP, Zone und Bemerkung lassen sich direkt ändern, mit Tab geht es zum nächsten Feld. Ein Klick auf einen Spaltenkopf sortiert. Je Zeile gibt es ✎, ⧉ und ×. Geräte mit mehreren Anschlüssen werden im Gerätedialog bearbeitet.
 
 ## Verbindungen
 
@@ -90,6 +97,18 @@ Jede Verwendung bekommt eine eigene Farbe. Die Legende unten links auf dem Blatt
 
 Im Reiter **Verbindungen** lassen sich alle Felder direkt ändern. Ein Klick auf einen Spaltenkopf sortiert (▲/▼). Eine geänderte Zeile springt erst an ihren neuen Platz, wenn das Feld verlassen wird, damit der Cursor nicht verloren geht. Ein Klick in eine Zeile markiert den passenden Pfeil auf dem Blatt und umgekehrt.
 
+## Anlage prüfen
+
+Der Knopf **Prüfen** sucht in der Anlage nach Fehlern, die sonst unbemerkt in der Freigabeliste für die Firewall landen. Ein Klick auf einen Eintrag springt zum Gerät oder zur Verbindung.
+
+| Gruppe | Was gemeldet wird |
+|---|---|
+| Fehler | IP mehrfach vergeben, ungültige IP, Netz- oder Broadcast-Adresse als IP, Gateway außerhalb des Netzes, doppelte Geräte- oder Hostnamen, ungültiger Hostname |
+| Warnungen | Verbindung ohne Verwendung, verbundenes Gerät ohne IP, DHCP ohne Hostname, Ziel in einem anderen Netz, aber die Quelle hat kein Gateway |
+| Hinweise | Gerät ohne Verbindung, fehlende Subnetzmaske, gleiche IP in verschiedenen Zonen, „DHCP“ als Text im IP-Feld, IP gleich Gateway |
+
+Gleiche IP in verschiedenen Zonen ist nur ein Hinweis, weil baugleiche Maschinenzellen hinter NAT oft dieselben Adressen nutzen. Die Prüfung ändert nichts.
+
 ## Auswählen, Kopieren, Rückgängig
 
 - **Auswählen:** Klick auf Gerät, Pfeil oder Tabellenzeile. Klick auf leere Fläche hebt die Auswahl auf.
@@ -102,8 +121,8 @@ Beim Einfügen gilt:
 
 - Verbindungen zwischen den kopierten Geräten kommen immer mit.
 - Verbindungen zu anderen Geräten hängen in derselben Anlage am selben Gerät, in einer anderen Anlage an einem Gerät gleichen Namens. Gibt es das nicht, entfallen sie; die Meldung nennt die Anzahl.
-- Schon vergebene Namen werden nummeriert („Roboter 2“), schon vergebene IP-Adressen bleiben leer.
-- In Excel eingefügt ergibt die Kopie eine Tabelle mit Name, Typ, Anschluss, IP, Zone und Bemerkung.
+- Schon vergebene Namen werden nummeriert („Roboter 2“), schon vergebene IP-Adressen und Hostnamen bleiben leer.
+- In Excel eingefügt ergibt die Kopie eine Tabelle mit Name, Typ, Hostname, Anschluss, IP, Zone und Bemerkung.
 
 **Rückgängig/Wiederholen:** Strg+Z und Strg+Y (oder ↶/↷). Das gilt für fast alles: Geräte, Verbindungen, Verschieben, Anordnen, Import, Farben und die Felder der Kopfzeile.
 
@@ -165,6 +184,7 @@ Eine Anlage wird als Datei `Name.netport.json` gespeichert. Ältere Dateien `*.n
 - **Speichern** (Strg+S) und **Speichern unter …** (Strg+Umschalt+S).
 - In **Chrome und Edge** öffnet „Speichern unter …“ den Dateidialog des Systems. Danach, und nach „Öffnen“, schreibt „Speichern“ direkt wieder in dieselbe Datei.
 - In **Firefox**, oder wenn die Datei in Chrome/Edge über `http://` statt lokal bzw. über `https://` geöffnet wurde, ist Speichern ein **Download**. „Speichern unter …“ fragt dann nur nach dem Dateinamen. Damit der Browser auch nach dem Ort fragt, in seinen Einstellungen „Vor dem Herunterladen nach dem Speicherort fragen“ einschalten.
+- **Zuletzt geöffnet:** Das **▾** neben „Öffnen“ listet die letzten fünf Dateien. Der Browser merkt sich nur, wo die Datei liegt, nicht ihren Inhalt; du bekommst also immer den aktuellen Stand von der Platte. Eventuell fragt der Browser vorher um Erlaubnis. Wurde die Datei verschoben oder gelöscht, verschwindet der Eintrag. Das geht in Chrome und Edge, lokal oder über `https://`. „Liste leeren“ entfernt alle Einträge.
 - Der Dateiname steht oben rechts in der Kopfzeile.
 - Kennt das Programm den Ordner der Anlage, öffnen auch Import, Export, Vorlagen und Bibliothek ihren Dialog dort; sonst landen Exporte im Download-Ordner.
 - **Neu** beginnt eine leere Anlage, **Öffnen** lädt eine Datei. Bei ungespeicherten Änderungen fragt das Programm vorher.
@@ -180,18 +200,19 @@ Eine Anlage wird als Datei `Name.netport.json` gespeichert. Ältere Dateien `*.n
 
 Am einfachsten geht es mit **Import → Vorlage: Excel-Mappe mit beiden Listen**:
 
-1. Im ersten Blatt **Geräteliste** jedes Gerät einmal eintragen: Name, Typ, Anschluss, IP, Subnetzmaske, Gateway, Zone, Ports. Ein Gerät mit mehreren Anschlüssen bekommt je Anschluss eine Zeile mit demselben Namen.
+1. Im ersten Blatt **Geräteliste** jedes Gerät einmal eintragen: Name, Typ, Hostname, Anschluss, IP, DHCP, Subnetzmaske, Gateway, Zone, Ports. Ein Gerät mit mehreren Anschlüssen bekommt je Anschluss eine Zeile mit demselben Namen.
 2. Im Blatt **Regel-Freigaben** je Verbindung nur **Quelle** und **Ziel** aus der Aufklappliste wählen (sie zeigt die Namen der Geräteliste), dazu Port, Protokoll und Verwendung. Den Anschluss nur angeben, wenn das Gerät mehrere hat; leer bedeutet den ersten.
 3. Die Mappe über **Import** einlesen.
 
-Enthält eine Mappe eine Geräteliste, ist sie **führend**: IP, Maske, Gateway, Zone und Typ kommen nur aus ihr. Entsprechende Spalten im Blatt „Regel-Freigaben“ werden dann nicht übernommen. Ein Name, der nicht in der Geräteliste steht, ist trotzdem erlaubt (Excel warnt nur); das Gerät wird dann ohne weitere Daten angelegt.
+Enthält eine Mappe eine Geräteliste, ist sie **führend**: IP, DHCP, Maske, Gateway, Zone, Typ und Hostname kommen nur aus ihr. Entsprechende Spalten im Blatt „Regel-Freigaben“ werden dann nicht übernommen. Ein Name, der nicht in der Geräteliste steht, ist trotzdem erlaubt (Excel warnt nur); das Gerät wird dann ohne weitere Daten angelegt.
 
 ### Allgemein
 
 
 - Eine Excel-Mappe darf beide Listen auf eigenen Blättern enthalten; andere Blätter werden ignoriert.
 - Bei CSV werden Trennzeichen (`;` `,` Tab) und Zeichensatz (UTF-8 oder Windows) selbst erkannt.
-- Die Listen werden an den Spaltenköpfen erkannt; es gelten dieselben Namen wie beim Export, dazu übliche Varianten wie „Source“, „Ziel IP“ oder „Netzmaske“.
+- Die Listen werden an den Spaltenköpfen erkannt, auf **Deutsch oder Englisch**, unabhängig von der Sprache des Programms; dazu übliche Varianten wie „Ziel IP“ oder „Netzmaske“.
+- In der Spalte **DHCP** heißt „ja“ DHCP und „nein“ feste Adresse. „DHCP“ in der IP-Spalte geht auch.
 - Geräte werden über den **Namen** zugeordnet. Neue Geräte erscheinen unter den vorhandenen; danach hilft „Anordnen“.
 - Zeilen mit gleichem Gerätenamen und verschiedenem **Anschluss** ergeben ein Gerät mit mehreren Anschlüssen.
 - Doppelte Verbindungen werden übersprungen, fehlerhafte Zeilen mit Blatt und Zeilennummer gemeldet.
@@ -203,15 +224,17 @@ Leere **Vorlagen** gibt es im selben Menü: eine Excel-Mappe mit beiden Listen o
 
 | Menüpunkt | Ergebnis |
 |---|---|
-| Excel-Mappe (.xlsx) | Blätter „Regel-Freigaben“ und „Geräteliste“; in den Regel-Freigaben holen Formeln Typ, IP, Maske, Gateway und Zone aus der Geräteliste, Quelle und Ziel sind Aufklapplisten |
-| Regel-Freigabeliste als CSV | je Verbindung eine Zeile mit Quelle und Ziel (Typ, Anschluss, IP, Maske, Gateway, Zone), Port, Protokoll, Dienst, Verwendung, Bemerkung |
-| Geräteliste als CSV | je Anschluss eine Zeile: Name, Typ, Anschluss, IP, Maske, Gateway, Zone, Eingangs- und Ausgangsports, Bemerkung; auch Geräte ohne Verbindung |
+| Excel-Mappe (.xlsx) | Blätter „Regel-Freigaben“ und „Geräteliste“; in den Regel-Freigaben holen Formeln Typ, Hostname, IP, DHCP, Maske, Gateway und Zone aus der Geräteliste, Quelle und Ziel sind Aufklapplisten |
+| Regel-Freigabeliste als CSV | je Verbindung eine Zeile mit Quelle und Ziel (Typ, Hostname, Anschluss, IP, DHCP, Maske, Gateway, Zone), Port, Protokoll, Dienst, Verwendung, Bemerkung |
+| Geräteliste als CSV | je Anschluss eine Zeile: Name, Typ, Hostname, Anschluss, IP, DHCP, Maske, Gateway, Zone, Eingangs- und Ausgangsports, Bemerkung; auch Geräte ohne Verbindung |
 | Grafik als PNG | das Blatt als Bild, mit Legende der Verwendungen |
 | Drucken/PDF: Übersicht | die Grafik auf einer Seite |
-| Drucken/PDF: Regel-Freigabeliste | die Tabelle, kompakt für A4 quer |
+| Drucken/PDF: Regel-Freigabeliste | die Tabelle, kompakt für A4 quer; der Hostname steht neben der IP |
 | Drucken/PDF: Dokumentation | Grafik und Tabelle zusammen |
 
 Die Excel-Mappe lässt sich in Excel weiterbearbeiten und wieder importieren. Eine IP wird dort nur in der **Geräteliste** geändert; die Regel-Freigaben zeigen die neue Adresse sofort mit an.
+
+Auf Deutsch trennen CSV-Dateien mit Semikolon, auf Englisch mit Komma. Landet in Excel alles in einer Spalte, nimm die Excel-Mappe.
 
 Für ein **PDF** im Druckdialog „Als PDF speichern“ bzw. „Microsoft Print to PDF“ wählen. Kopf- und Fußzeile des Browsers sind ausgeschaltet, als Dateiname wird der Anlagenname vorgeschlagen.
 
@@ -232,7 +255,7 @@ Im Gerätepool selbst: **+ Typ** legt einen Typ an, ✎ bearbeitet, ⧉ kopiert 
 
 > „Standard-Gerätetypen wiederherstellen“ ersetzt die eigenen Typen. Vorher die Bibliothek speichern. Wird der Browserspeicher knapp, meldet das Programm es; dann die Bibliothek als Datei sichern.
 
-Der eingebaute Standard enthält allgemeine Typen: Server, SPS, SPS mit Webserver, Router, Bedienpanel, Webcam, Datenbank, PC / Bediener und Extern/Internet. Eigene, firmenspezifische Typen pflegt man in der eigenen Bibliotheksdatei.
+Der eingebaute Standard enthält allgemeine Typen: Server, SPS, SPS mit Webserver, Router, Bedienpanel, Webcam, Datenbank, PC / Bediener und Extern/Internet. Eigene, firmenspezifische Typen pflegt man in der eigenen Bibliotheksdatei. Typen, die schon in deiner Bibliothek stehen, behalten beim Sprachwechsel ihren Namen.
 
 ## Tastenkürzel
 
@@ -256,13 +279,16 @@ Strg+Z, Strg+A, Strg+D und Entf wirken nicht, solange der Cursor in einem Eingab
 ## Fragen und Probleme
 
 **„Speichern unter …“ zeigt keinen Ordner-Dialog.**
-Der Dialog des Systems gibt es nur in Chrome und Edge, und nur, wenn die Datei lokal (Doppelklick) oder über `https://` geöffnet ist. Sonst wird als Download gespeichert.
+Den Dialog des Systems gibt es nur in Chrome und Edge, und nur, wenn die Datei lokal (Doppelklick) oder über `https://` geöffnet ist. Sonst wird als Download gespeichert.
+
+**Das ▾ neben „Öffnen“ zeigt keine Dateien.**
+Die Liste beginnt leer und füllt sich beim Öffnen und Speichern. In Firefox und über `http://` gibt es sie nicht.
 
 **Beim Einfügen fehlen Verbindungen.**
 Verbindungen zu Geräten außerhalb der Kopie brauchen in der Ziel-Anlage ein Gerät mit genau demselben Namen. Fehlt es, entfällt die Verbindung; die Meldung nennt die Anzahl.
 
 **Eingefügte Geräte haben keine IP-Adresse.**
-Die Adresse war in der Anlage schon vergeben und wurde deshalb leer gelassen, damit keine doppelten Adressen entstehen.
+Die Adresse war in der Anlage schon vergeben und wurde deshalb leer gelassen, damit keine doppelten Adressen entstehen. Dasselbe gilt für Hostnamen.
 
 **Ein Export lässt sich nicht schreiben.**
 Meist ist die Datei noch in Excel geöffnet. Excel schließen und erneut exportieren.

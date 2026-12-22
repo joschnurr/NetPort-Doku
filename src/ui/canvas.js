@@ -309,17 +309,19 @@ export function mountCanvas(el, store) {
   document.addEventListener('pointerup', fingerWeg);
   document.addEventListener('pointercancel', fingerWeg);
 
-  // Doppeltipp mit dem Finger = Doppelklick. Manche Browser melden zusätzlich ein dblclick –
-  // das wird kurz danach ignoriert, damit der Dialog nicht zweimal aufgeht.
+  // Doppeltipp bzw. Doppelklick selbst erkennen: Der erste Klick auf ein Gerät zeichnet das Blatt neu,
+  // das angeklickte Element verschwindet – dafür meldet der Browser dann kein dblclick. Wo er es doch
+  // meldet (Pfeile), wird es kurz danach ignoriert, damit der Dialog nicht zweimal aufgeht.
   let letzterTipp = null;
   let dblclickIgnorierenBis = 0;
   const tippStart = new Map(); // pointerId → { x, y, zeit }
   svg.addEventListener('pointerup', (e) => {
     const s = tippStart.get(e.pointerId);
     tippStart.delete(e.pointerId);
-    if (e.pointerType !== 'touch' || !s || Math.hypot(e.clientX - s.x, e.clientY - s.y) > SCHWELLE.touch) return;
+    const mitFinger = e.pointerType === 'touch';
+    if (!s || Math.hypot(e.clientX - s.x, e.clientY - s.y) > (mitFinger ? SCHWELLE.touch : 4)) { letzterTipp = null; return; }
     const jetzt = Date.now();
-    if (letzterTipp && jetzt - letzterTipp.zeit < 400 && Math.hypot(e.clientX - letzterTipp.x, e.clientY - letzterTipp.y) < 30) {
+    if (letzterTipp && jetzt - letzterTipp.zeit < 400 && Math.hypot(e.clientX - letzterTipp.x, e.clientY - letzterTipp.y) < (mitFinger ? 30 : 6)) {
       letzterTipp = null;
       dblclickIgnorierenBis = jetzt + 700;
       doppelt(e.target);
@@ -328,8 +330,8 @@ export function mountCanvas(el, store) {
 
   svg.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    tippStart.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (e.pointerType === 'touch') {
-      tippStart.set(e.pointerId, { x: e.clientX, y: e.clientY });
       finger.set(e.pointerId, relativ(e));
       if (finger.size >= 2) {
         e.preventDefault();
@@ -472,6 +474,21 @@ export function mountCanvas(el, store) {
     setzeAnsicht();
   };
 
+  // Gerät oder Verbindung auswählen und in die Blattmitte holen (Zoom bleibt).
+  const springeZu = ({ geraet, verbindung }) => {
+    const { project } = store.get();
+    const c = project.connections.find((x) => x.id === verbindung);
+    const mit = zeigtBemerkung(project);
+    const r = project.devices.filter((d) => (c ? d.id === c.von || d.id === c.nach : d.id === geraet)).map((d) => geraetRechteck(d, mit));
+    if (!r.length) return;
+    store.setAuswahl(c ? { art: 'connection', id: c.id } : { art: 'device', id: geraet });
+    const mx = (Math.min(...r.map((q) => q.x)) + Math.max(...r.map((q) => q.x + q.w))) / 2;
+    const my = (Math.min(...r.map((q) => q.y)) + Math.max(...r.map((q) => q.y + q.h))) / 2;
+    ansicht.x = svg.clientWidth / 2 - mx * ansicht.k;
+    ansicht.y = svg.clientHeight / 2 - my * ansicht.k;
+    setzeAnsicht();
+  };
+
   // Zoomleiste unten rechts: − / + um die Blattmitte, Klick auf die Prozentzahl = 100 %.
   zoomLeiste.addEventListener('click', (e) => {
     const art = e.target.closest('[data-zoom]')?.dataset.zoom;
@@ -510,5 +527,5 @@ export function mountCanvas(el, store) {
   store.subscribe(zeichne);
   zeichne();
   const setzeVorschau = (fn) => { vorschauFn = fn; zeichne(); };
-  return { svgElement: () => svg, einpassen, vorschau: setzeVorschau };
+  return { svgElement: () => svg, einpassen, springeZu, vorschau: setzeVorschau };
 }

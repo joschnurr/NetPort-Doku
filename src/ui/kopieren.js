@@ -7,6 +7,7 @@ import { T, esc } from './texte.js';
 import { removeDevice } from '../core/model.js';
 import { gewaehlteGeraete, geraeteAuswahl } from '../core/store.js';
 import { kopiere, leseKopie, fuegeEin, dupliziere, alsText } from '../core/zwischenablage.js';
+import { NEUERE_VERSION } from '../core/io.js';
 import { zeigeHinweis, zeigeFehler } from './dialogs.js';
 
 const TYP = 'application/x-netport-doku';
@@ -67,7 +68,7 @@ export function mountKopieren(store) {
     if (imText(e) || !e.clipboardData) return;
     const daten = e.clipboardData.getData(TYP) || ausHtml(e.clipboardData.getData('text/html')) || e.clipboardData.getData('text/plain');
     const kopie = leseKopie(daten);
-    if (kopie.error && !/neueren Version/.test(kopie.error)) return; // fremder Inhalt: nicht unsere Sache
+    if (kopie.error && kopie.error !== NEUERE_VERSION) return; // fremder Inhalt: nicht unsere Sache
     e.preventDefault();
     uebernimm(store, fuegeEin(store.get().project, kopie));
   });

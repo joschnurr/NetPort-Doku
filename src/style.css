@@ -226,3 +226,18 @@ table.verbindungen { border-collapse: collapse; width: 100%; }
 .hilfe-text .hinweis { margin: 10px 0; padding: 8px 12px; border-left: 4px solid var(--akzent); background: var(--auswahl-hg); border-radius: 0 4px 4px 0; }
 .hilfe-zu { position: absolute; top: 8px; right: 10px; font-size: 18px; line-height: 1; padding: 4px 9px; }
 @media (max-width: 700px) { .dialog.hilfe { grid-template-columns: 1fr; } .hilfe-inhalt { display: none; } }
+
+/* Prüfen, DHCP, zuletzt geöffnet (seit 0.14) */
+.dialog:has(.pruefung) { max-width: 760px; }
+.pruefung h3 { margin: 12px 0 4px; font-size: 14px; }
+.pruefung h3.stufe-fehler { color: var(--fehler); }
+.pruefung h3.stufe-warnung { color: #bc4c00; }
+.pruefung ul { list-style: none; margin: 0; padding: 0; }
+.pruefung li button { width: 100%; text-align: left; border: 0; background: none; padding: 4px 8px; border-radius: 4px; white-space: normal; }
+.pruefung li button:hover, .pruefung li button:focus-visible { background: var(--auswahl-hg); }
+.pruefung-ok { color: #1a7f37; font-weight: 600; }
+.dialog .felder .haken.dhcp { align-self: end; padding-bottom: 6px; }
+.geraete-tabelle .dhcpzelle { text-align: center; }
+.verbindungen .dhcpzelle input[type="checkbox"] { width: auto; min-width: 0; }
+button[data-aktion="oeffnen"] { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+button[data-aktion="zuletzt"] { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding-left: 6px; padding-right: 6px; }

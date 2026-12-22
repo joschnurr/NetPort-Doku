@@ -1,13 +1,24 @@
 // IPv4-Netzangaben der Geräte: Subnetzmaske und Gateway. Die Maske wird als Präfixlänge
 // (0–32) gespeichert und in beiden Schreibweisen angezeigt: „255.255.255.0 /24“. Eingaben
 // dürfen „/24“, „24“, „255.255.255.0“ oder beides zusammen sein. Rein und ohne DOM.
+import { tr } from './sprache.js';
 
 export const FEHLER_NETZ = {
-  MASKE: 'Ungültige Subnetzmaske – erlaubt sind /0 bis /32 (z. B. /24) oder eine Maske wie 255.255.255.0.',
-  MASKE_LUECKE: 'Ungültige Subnetzmaske – die Einsen müssen zusammenhängen (z. B. 255.255.255.0, nicht 255.0.255.0).',
-  MASKE_WIDERSPRUCH: 'Maske und Präfix passen nicht zusammen (z. B. 255.255.255.0 gehört zu /24).',
-  GATEWAY: 'Ungültiges Gateway – bitte eine IPv4-Adresse wie 192.168.1.1 eingeben.',
+  MASKE: tr('Ungültige Subnetzmaske – erlaubt sind /0 bis /32 (z. B. /24) oder eine Maske wie 255.255.255.0.', 'Invalid subnet mask – use /0 to /32 (e.g. /24) or a mask like 255.255.255.0.'),
+  MASKE_LUECKE: tr('Ungültige Subnetzmaske – die Einsen müssen zusammenhängen (z. B. 255.255.255.0, nicht 255.0.255.0).', 'Invalid subnet mask – the ones must be contiguous (e.g. 255.255.255.0, not 255.0.255.0).'),
+  MASKE_WIDERSPRUCH: tr('Maske und Präfix passen nicht zusammen (z. B. 255.255.255.0 gehört zu /24).', 'Mask and prefix do not match (e.g. 255.255.255.0 is /24).'),
+  GATEWAY: tr('Ungültiges Gateway – bitte eine IPv4-Adresse wie 192.168.1.1 eingeben.', 'Invalid gateway – please enter an IPv4 address like 192.168.1.1.'),
+  HOSTNAME: tr('Ungültiger Hostname – erlaubt sind Buchstaben, Ziffern, - und _ sowie Punkte dazwischen (z. B. srv01.firma.local).', 'Invalid host name – use letters, digits, - and _ with dots in between (e.g. srv01.company.local).'),
 };
+
+// Hostname oder vollständiger DNS-Name; leer ist erlaubt → { hostname } oder { error }.
+export const HOSTNAME_MAX = 253;
+export function normalisiereHostname(eingabe) {
+  const hostname = String(eingabe ?? '').trim();
+  if (!hostname) return { hostname: '' };
+  const ok = hostname.length <= HOSTNAME_MAX && hostname.split('.').every((t) => /^[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?$/.test(t));
+  return ok ? { hostname } : { error: FEHLER_NETZ.HOSTNAME };
+}
 
 const OKTETTE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
@@ -69,8 +80,13 @@ export const IP_MAX = 45;
 // Für Ausgaben (CSV, Druck): überlange IP aus älteren Dateien mit „…“ auf IP_MAX kürzen.
 export const ipKurz = (ip) => { const z = [...(ip ?? '')]; return z.length > IP_MAX ? `${z.slice(0, IP_MAX - 1).join('')}…` : z.join(''); };
 
-// IP mit Präfix zum Anzeigen („192.168.1.10/24“), sofern die IP nicht schon eins trägt.
-export const ipMitPraefix = (d) => (d.ip && Number.isInteger(d.maske) && !d.ip.includes('/') ? `${d.ip}/${d.maske}` : (d.ip ?? ''));
+// IP mit Präfix zum Anzeigen („192.168.1.10/24“), sofern die IP nicht schon eins trägt; bei DHCP
+// „DHCP“ bzw. „192.168.1.10/24 (DHCP)“, wenn eine reservierte Adresse eingetragen ist.
+export const ipMitPraefix = (d) => {
+  const ip = d.ip && Number.isInteger(d.maske) && !d.ip.includes('/') ? `${d.ip}/${d.maske}` : (d.ip ?? '');
+  if (!d.dhcp) return ip;
+  return ip && !/^dhcp\b/i.test(ip) ? `${ip} (DHCP)` : 'DHCP';
+};
 
 // Präfix aus der IP-Angabe selbst („192.168.1.10/24“), sonst null.
 const praefixInIp = (ip) => {

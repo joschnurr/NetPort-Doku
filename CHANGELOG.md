@@ -3,6 +3,16 @@
 Jede Version gibt es als Release mit der fertigen Datei `netport-doku.html`:
 https://github.com/joschnurr/NetPort-Doku/releases
 
+## 0.14.0 – 22.12.2026
+- **Anlage prüfen:** Der Knopf „Prüfen“ findet doppelte und ungültige IP-Adressen, Gateways außerhalb des Netzes, doppelte Namen und fehlende Angaben. Ein Klick springt zur Stelle.
+- **Englisch:** Oberfläche, Excel, CSV, Druck und Handbuch auf Deutsch oder Englisch (Knopf DE/EN). Der Import versteht Spaltennamen beider Sprachen.
+- **Zuletzt geöffnet:** ▾ neben „Öffnen“ zeigt die letzten fünf Dateien (Chrome und Edge).
+- **Hostname** je Gerät, auf dem Blatt, in den Tabellen, Exporten und im Druck.
+- **DHCP** je Anschluss ankreuzbar, auf Wunsch mit reservierter Adresse.
+- Excel und CSV haben dafür neue Spalten „Hostname“ und „DHCP“. Ältere Dateien und Listen lassen sich weiter öffnen und einlesen.
+- Behoben: Doppelklick auf ein Gerät im Blatt öffnet wieder den Gerätedialog.
+- Eine Version 0.13 gibt es nicht.
+
 ## 0.12.2 – 22.12.2026
 - Behoben: Speichern in einem zweiten Tab löschte die Notfallkopie des ersten. Jeder Tab hat jetzt seine eigene Kopie.
 - Neu: Hinweis, wenn der Browserspeicher voll oder gesperrt ist und es deshalb keine Notfallkopie gibt.
