@@ -335,3 +335,4 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 3. Dasselbe im Gerätedialog mit ↓ und Enter → Wert übernommen, Dialog bleibt offen. Esc schließt erst die Liste, dann den Dialog.
 4. Neue Verwendung in der Zeile für neue Verbindungen eintippen, dann das Verwendungsfeld einer vorhandenen Zeile anklicken → der neue Wert steht zur Auswahl (0.14.2).
 5. Neue Zone eintippen und gleich das Zonenfeld darunter anklicken → die Eingabe bleibt stehen und steht dort zur Auswahl.
+6. iPad: Zonenfeld einer unteren Zeile antippen → Tastatur klappt auf, Liste steht vollständig darüber; Wert antippen → übernommen (0.14.3).

@@ -20,12 +20,27 @@ function rang(option, suche) {
   return wert.includes(suche) || option.zusatz.toLowerCase().includes(suche) ? 1 : 2;
 }
 
+// Platz der Liste: unter dem Feld, bei zu wenig Platz darüber (die Tabellen liegen am unteren
+// Rand). sicht = sichtbarer Bereich, auf dem Tablet ohne die Bildschirmtastatur.
+export function lage(feld, { breite, hoehe }, sicht) {
+  const unten = sicht.oben + sicht.hoehe - feld.bottom - 8;
+  const oben = feld.top - sicht.oben - 8;
+  const nachOben = unten < Math.min(hoehe, 180) && oben > unten;
+  const maxHeight = Math.max(60, Math.min(280, nachOben ? oben : unten));
+  return {
+    maxHeight,
+    top: nachOben ? feld.top - 2 - Math.min(hoehe, maxHeight) : feld.bottom + 2,
+    left: Math.max(sicht.links + 4, Math.min(feld.left, sicht.links + sicht.breite - breite - 4)),
+  };
+}
+
 export function mountVorschlaege(doc = document) {
   let liste = null; // die offene Aufklappliste
   let feld = null; // das Feld, zu dem sie gehört
   let aktiv = -1;
   let bewegt = false; // mit den Pfeiltasten gewählt – erst dann gehören Enter und Tab der Liste
   let uebernimmt = false;
+  let imGriff = false; // Finger oder Maus gerade auf der Liste
 
   const eintraege = () => [...liste.children];
 
@@ -37,20 +52,17 @@ export function mountVorschlaege(doc = document) {
     feld.removeAttribute('aria-activedescendant');
     liste = null;
     feld = null;
+    imGriff = false;
   };
 
-  // Unter dem Feld, bei zu wenig Platz darüber (die Tabellen liegen am unteren Rand).
   const platziere = () => {
+    const w = doc.defaultView;
+    // visualViewport kennt die Bildschirmtastatur; innerHeight bleibt auf dem iPad unverändert.
+    const v = w.visualViewport ?? { offsetTop: 0, offsetLeft: 0, width: w.innerWidth, height: w.innerHeight };
     const r = feld.getBoundingClientRect();
-    const { innerHeight, innerWidth } = doc.defaultView;
-    const unten = innerHeight - r.bottom - 8;
-    const oben = r.top - 8;
-    const nachOben = unten < Math.min(liste.scrollHeight, 180) && oben > unten;
-    liste.style.maxHeight = `${Math.max(60, Math.min(280, nachOben ? oben : unten))}px`;
     liste.style.minWidth = `${r.width}px`;
-    liste.style.left = `${Math.max(4, Math.min(r.left, innerWidth - liste.offsetWidth - 4))}px`;
-    liste.style.top = nachOben ? 'auto' : `${r.bottom + 2}px`;
-    liste.style.bottom = nachOben ? `${innerHeight - r.top + 2}px` : 'auto';
+    const l = lage(r, { breite: liste.offsetWidth, hoehe: liste.scrollHeight + 2 }, { oben: v.offsetTop, links: v.offsetLeft, breite: v.width, hoehe: v.height });
+    for (const k of ['maxHeight', 'top', 'left']) liste.style[k] = `${l[k]}px`;
   };
 
   // Werte aus dem <datalist>, dazu was in gleichartigen Feldern steht, aber noch nicht im Projekt
@@ -104,6 +116,8 @@ export function mountVorschlaege(doc = document) {
     if (!s) eintraege()[aktiv]?.scrollIntoView?.({ block: 'nearest' });
     // Fokus im Feld lassen, sonst schlösse sich die Liste vor dem Klick.
     liste.addEventListener('mousedown', (e) => e.preventDefault());
+    liste.addEventListener('pointerdown', () => { imGriff = true; });
+    liste.addEventListener('pointercancel', () => { imGriff = false; });
     liste.addEventListener('click', (e) => {
       const o = e.target.closest('[role="option"]');
       if (o) uebernimm(o.dataset.wert);
@@ -128,7 +142,11 @@ export function mountVorschlaege(doc = document) {
   doc.addEventListener('input', (e) => {
     if (!uebernimmt && e.target.matches?.(FELD)) zeige(e.target, e.target.value);
   });
-  doc.addEventListener('focusout', (e) => { if (e.target === feld) schliesse(); });
+  // Daneben getippt – auch wenn das Feld den Fokus vorher schon verloren hat.
+  doc.addEventListener('pointerdown', (e) => {
+    if (liste && e.target !== feld && !liste.contains(e.target)) schliesse();
+  }, true);
+  doc.addEventListener('focusout', (e) => { if (e.target === feld && !imGriff) schliesse(); });
 
   // In der Capture-Phase: Esc und Enter sollen bei offener Liste nicht bis zum Dialog kommen.
   doc.addEventListener('keydown', (e) => {
@@ -160,13 +178,18 @@ export function mountVorschlaege(doc = document) {
     }
   }, true);
 
-  // Beim Scrollen mitgehen; ist das Feld nicht mehr zu sehen, schließen.
+  // Beim Scrollen mitgehen; ist das Feld aus Tabelle oder Dialog herausgescrollt, schließen.
+  // Verschiebt sich die ganze Seite (Tastatur auf dem Tablet), bleibt die Liste offen.
   const nachziehen = (e) => {
     if (!liste || e.target === liste) return;
+    if (!feld.isConnected) return void schliesse();
     const r = feld.getBoundingClientRect();
-    if (doc.elementFromPoint?.(r.left + Math.min(10, r.width / 2), r.top + r.height / 2) === feld) platziere();
-    else schliesse();
+    const rahmen = feld.closest('#tabelle, .dialog')?.getBoundingClientRect();
+    const mitte = (r.top + r.bottom) / 2;
+    if (rahmen && (mitte < rahmen.top || mitte > rahmen.bottom)) schliesse();
+    else platziere();
   };
   doc.addEventListener('scroll', nachziehen, true);
   doc.defaultView.addEventListener('resize', nachziehen);
+  for (const art of ['resize', 'scroll']) doc.defaultView.visualViewport?.addEventListener(art, nachziehen);
 }
