@@ -42,8 +42,6 @@ test('Beim Tippen rücken Treffer nach oben, die übrigen Werte bleiben sichtbar
   assert.deepEqual(offen(s), ['Halle Büro', 'Büro', 'Maschine']);
   tippe(s, feld, 'büro');
   assert.deepEqual(offen(s), ['Büro', 'Halle Büro', 'Maschine'], 'Anfang vor Mitte');
-  tippe(s, feld, 'xyz');
-  assert.deepEqual(offen(s), ['Büro', 'Halle Büro', 'Maschine']);
 });
 
 test('Anklicken übernimmt den Wert ins Projekt und schließt die Liste', async () => {
@@ -113,9 +111,45 @@ test('Port: Vorschlag zeigt Port und Dienst; die Liste des Browsers ist überall
   s.setze(neu.querySelector('[name="von"]'), id('Server'));
   s.setze(neu.querySelector('[name="nach"]'), id('SPS'));
   const port = neu.querySelector('[name="port"]');
-  tippe(s, port, '9');
+  tippe(s, port, '1');
   assert.ok(offen(s).includes('102'));
   assert.match(s.$('.vorschlaege [data-wert="102"]').textContent, /TCP/);
   assert.equal(s.$$('input[list]').length, 0);
   assert.ok(s.$$('input[data-liste]').every((f) => f.getAttribute('autocomplete') === 'off'));
+});
+
+test('Ein ganz neuer Wert schließt die Liste, damit sie die Felder darunter nicht verdeckt', async () => {
+  const s = await mitZonen();
+  const feld = zeile(s, 'SPS').querySelector('[name="zone"]');
+  oeffne(s, feld);
+  tippe(s, feld, 'Lager');
+  assert.equal(s.$('.vorschlaege'), null);
+  s.klick(feld);
+  assert.deepEqual(offen(s), ['Büro', 'Halle Büro', 'Maschine'], 'Klick zeigt wieder alle');
+});
+
+test('Verwendung aus der Zeile für neue Verbindungen steht sofort in den anderen Zeilen zur Auswahl', async () => {
+  const s = await mitZonen();
+  const id = (name) => zeile(s, name).dataset.device;
+  const [server, sps] = [id('Server'), id('SPS')];
+  s.klick(s.$('[data-reiter="verbindungen"]'));
+  const neu = (name) => s.$(`[data-rolle="neue-verbindung"] [name="${name}"]`);
+  for (const [name, wert] of [['von', server], ['nach', sps], ['port', '2001'], ['zweck', 'Backup']]) s.setze(neu(name), wert);
+  s.klick(s.$('[data-aktion="verbindung-hinzufuegen"]'));
+  s.setze(neu('zweck'), 'Fernwartung');
+  oeffne(s, s.$('tr[data-connection] [name="zweck"]'));
+  assert.deepEqual(offen(s), ['Backup', 'Fernwartung']);
+  oeffne(s, neu('zweck'));
+  assert.deepEqual(offen(s), ['Backup'], 'der eigene, noch nicht gespeicherte Text ist kein Vorschlag');
+});
+
+test('Gerätedialog: neue Zone am ersten Anschluss steht beim zweiten zur Auswahl', async () => {
+  const s = await mitZonen();
+  s.klick(zeile(s, 'SPS').querySelector('[data-aktion="bearbeiten"]'));
+  s.klick(s.$('.dialog [data-aktion="anschluss-plus"]'));
+  const [erste, zweite] = s.$$('.dialog [name="zone"]');
+  tippe(s, erste, 'Lager');
+  oeffne(s, zweite);
+  assert.ok(offen(s).includes('Lager'));
+  assert.equal(offen(s).filter((w) => w === 'Büro').length, 1, 'keine Doppelten');
 });
