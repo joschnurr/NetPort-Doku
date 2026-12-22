@@ -2,10 +2,11 @@
 // Fehler aus Modell/Pool erscheinen im Dialog, damit keine Eingabe verloren geht.
 import { T, esc } from './texte.js';
 import { PROTOKOLLE, updateDevice, updateConnection, addConnection, zonenListe } from '../core/model.js';
-import { normalisierePorts, setzeTyp, portVorschlaege, bildHinzufuegen, bildUmbenennen, bildEntfernen, anschluesseFuerTyp } from '../core/pool.js';
+import { normalisierePorts, setzeTyp, portVorschlaege, bildHinzufuegen, bildUmbenennen, bildEntfernen, anschluesseFuerTyp, typenListe } from '../core/pool.js';
 import { anschluesseVon, hatMehrere, schlageAnschluesseVor } from '../core/anschluesse.js';
 import { ipMitPraefix, IP_MAX } from '../core/netz.js';
 import { symbolIcon } from '../core/symbole.js';
+import { vorschlagAttribute } from './vorschlaege.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
 import { anordnungsWahl, gruppen, waehleAnordnung, setzeGruppenRahmen, setzeLinienWahl, ABSTAENDE, LINIEN_ARTEN, LINIEN_WERTE } from '../core/anordnung.js';
 import { praefixAusEingabe, normalisiereGateway, normalisiereHostname, maskeText, netzInfo } from '../core/netz.js';
@@ -69,7 +70,7 @@ const anschlussBlock = (a, mitNetz) => `<fieldset class="anschluss"${a.id ? ` da
   <button type="button" data-aktion="anschluss-weg" title="${T.anschlussWeg}">×</button></legend>
   ${mitNetz ? `<div class="felder">${feld('ip', T.ip, a.ip ?? '', `maxlength="${IP_MAX}"`)}${feld('maske', T.maske, maskeText(a.maske), `placeholder="${T.maskeHinweis}"`)}${feld('gateway', T.gateway, a.gateway ?? '', 'placeholder="192.168.1.1"')}
     <label class="haken dhcp" title="${T.dhcpHinweis}"><input type="checkbox" name="dhcp"${a.dhcp ? ' checked' : ''}> ${T.dhcp}</label>
-    <p class="netzinfo" aria-live="polite"></p>${feld('zone', T.zone, a.zone ?? '', 'list="dlg-zonen"')}</div>` : ''}
+    <p class="netzinfo" aria-live="polite"></p>${feld('zone', T.zone, a.zone ?? '', vorschlagAttribute('dlg-zonen'))}</div>` : ''}
   ${portListe(a.ports ?? [])}${portListe(a.ausgangsports ?? [], 'aus')}</fieldset>`;
 
 const anschlussEditor = (anschluesse, { mitNetz, zonen = [] }) => `<div class="anschluesse">${anschluesse.map((a) => anschlussBlock(a, mitNetz)).join('')}</div>
@@ -171,7 +172,7 @@ function oeffne(titel, inhalt, beiOk, extraKnoepfe = '', beimSchliessen = () => 
 const feld = (name, label, wert, extra = '') => `<label>${label}<input name="${name}" value="${esc(wert)}" ${extra}></label>`;
 const wert = (dlg, name) => dlg.querySelector(`[name="${name}"]`).value.trim();
 // Zweck-Feld mit den im Projekt schon verwendeten Zwecken als Auswahl (freier Text bleibt möglich).
-const zweckFeld = (project, wert0) => `${feld('zweck', T.zweck, wert0, 'list="dlg-zwecke"')}<datalist id="dlg-zwecke">${zweckListe(project)
+const zweckFeld = (project, wert0) => `${feld('zweck', T.zweck, wert0, vorschlagAttribute('dlg-zwecke'))}<datalist id="dlg-zwecke">${zweckListe(project)
   .map((z) => `<option value="${esc(z)}">`).join('')}</datalist>`;
 // Ergebnis eines Imports: Zusammenfassung und fehlerhafte Zeilen (nur OK).
 export function zeigeBericht(titel, bericht) {
@@ -229,10 +230,10 @@ function verdrahteNetzinfo(dlg) {
 export function bearbeiteGeraet(store, id) {
   const d = store.get().project.devices.find((x) => x.id === id);
   if (!d) return;
-  const typen = store.get().pool.typen.map((t) => `<option value="${esc(t.name)}">`).join('');
-  const { project } = store.get();
+  const { project, pool } = store.get();
+  const typen = typenListe(pool, project).map((t) => `<option value="${esc(t)}">`).join('');
   const belegt = new Set(project.connections.flatMap((c) => [c.von === id ? c.vonAnschluss : null, c.nach === id ? c.nachAnschluss : null]).filter(Boolean));
-  const dlg = oeffne(T.dlgGeraet, `<div class="felder">${feld('name', T.name, d.name)}${feld('typ', T.typ, d.typ, 'list="dlg-typen"')}<datalist id="dlg-typen">${typen}</datalist>
+  const dlg = oeffne(T.dlgGeraet, `<div class="felder">${feld('name', T.name, d.name)}${feld('typ', T.typ, d.typ, vorschlagAttribute('dlg-typen'))}<datalist id="dlg-typen">${typen}</datalist>
     ${feld('hostname', T.hostname, d.hostname ?? '', `placeholder="${T.hostnameHinweis}"`)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol, store.get().pool.bilder)}
     ${anschlussEditor(anschluesseVon(d), { mitNetz: true, zonen: zonenListe(project) })}`, (dlg) => {
     const r = leseAnschluesse(dlg, { mitNetz: true });

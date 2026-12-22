@@ -327,3 +327,9 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 4. Knopf DE → English, mit ungespeicherter Änderung → keine Rückfrage, Stand und Dateiname bleiben, Oberfläche und Handbuch englisch. Strg+S schreibt weiter in die Datei.
 5. Auf Englisch exportierte Excel-Mappe auf Deutsch importieren und umgekehrt → gleiche Anlage.
 6. DHCP ankreuzen → Blatt zeigt „DHCP“; mit IP „… (DHCP)“. Druck der Freigabeliste: Hostname neben der IP, nichts läuft aus der Spalte.
+
+## Auswahlfelder (0.14.1)
+
+1. Gerätetabelle: ausgefülltes Zonenfeld anklicken → alle Zonen stehen zur Auswahl, die eigene mit ✓. Eine andere wählen → übernommen, ein Strg+Z nimmt es zurück.
+2. Im Feld tippen → passende Werte oben, die übrigen darunter.
+3. Dasselbe im Gerätedialog mit ↓ und Enter → Wert übernommen, Dialog bleibt offen. Esc schließt erst die Liste, dann den Dialog.

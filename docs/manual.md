@@ -67,7 +67,7 @@ If a device has several network interfaces (e.g. X1 = office LAN, X2 = robot net
 
 ### Device table
 
-The **Devices** tab below the sheet shows all devices as a table. Name, type, host name, IP, DHCP, zone and comment can be changed directly; Tab moves to the next field. Click a column header to sort. Each row has ✎, ⧉ and ×. Devices with several interfaces are edited in the device dialog.
+The **Devices** tab below the sheet shows all devices as a table. Name, type, host name, IP, DHCP, zone and comment can be changed directly; Tab moves to the next field. Fields with a small arrow (type, zone, port, purpose) open a list of all existing values when clicked, even if the field is already filled in. While you type, matching values move to the top; ↑ ↓ and Enter select without the mouse. Free text is always possible. Click a column header to sort. Each row has ✎, ⧉ and ×. Devices with several interfaces are edited in the device dialog.
 
 ## Connections
 

@@ -9,6 +9,8 @@ import { updateDevice, removeDevice, zonenListe } from '../core/model.js';
 import { symbolIcon } from '../core/symbole.js';
 import { anschluesseVon } from '../core/anschluesse.js';
 import { praefixAusEingabe, normalisiereGateway, normalisiereHostname, maskeText, IP_MAX } from '../core/netz.js';
+import { typenListe } from '../core/pool.js';
+import { vorschlagAttribute } from './vorschlaege.js';
 import { legeGeraetAn } from './pool-panel.js';
 import { bearbeiteGeraet, zeigeFehler } from './dialogs.js';
 
@@ -53,14 +55,14 @@ export function mountGeraeteTabelle(el, store) {
 
   const zeile = (d, auswahl) => `<tr data-device="${esc(d.id)}"${gewaehlteGeraete(auswahl).includes(d.id) ? ' class="ausgewaehlt"' : ''}>
     <td class="symbolzelle" data-symbol="${esc(d.symbol)}">${symbolIcon(d.symbol, 18)}</td>
-    ${FELDER.map(([k]) => (k === 'dhcp' ? `<td class="dhcpzelle"><input type="checkbox" name="dhcp"${d.dhcp ? ' checked' : ''}${anzahl(d) > 1 ? ' disabled' : ''} title="${esc(sperrHinweis(d) || T.dhcpHinweis)}"></td>` : `<td><input name="${k}" value="${esc(anzeige(d, k))}"${k === 'maske' ? ` placeholder="${T.maskeHinweis}" title="${T.maskeHinweis}"` : ''}${k === 'typ' ? ' list="geraete-typen"' : ''}${k === 'zone' ? ' list="geraete-zonen"' : ''}${k === 'ip' ? ` maxlength="${IP_MAX}"` : ''}${NETZFELDER.includes(k) && anzahl(d) > 1 ? ` readonly title="${esc(sperrHinweis(d))}"` : ''}></td>`)).join('')}
+    ${FELDER.map(([k]) => (k === 'dhcp' ? `<td class="dhcpzelle"><input type="checkbox" name="dhcp"${d.dhcp ? ' checked' : ''}${anzahl(d) > 1 ? ' disabled' : ''} title="${esc(sperrHinweis(d) || T.dhcpHinweis)}"></td>` : `<td><input name="${k}" value="${esc(anzeige(d, k))}"${k === 'maske' ? ` placeholder="${T.maskeHinweis}" title="${T.maskeHinweis}"` : ''}${k === 'typ' ? ` ${vorschlagAttribute('geraete-typen')}` : ''}${k === 'zone' ? ` ${vorschlagAttribute('geraete-zonen')}` : ''}${k === 'ip' ? ` maxlength="${IP_MAX}"` : ''}${NETZFELDER.includes(k) && anzahl(d) > 1 ? ` readonly title="${esc(sperrHinweis(d))}"` : ''}></td>`)).join('')}
     <td><div class="ports">${esc(portsJeAnschluss(d, 'ports'))}</div></td><td><div class="ports aus">${esc(portsJeAnschluss(d, 'ausgangsports'))}</div></td>
     <td class="knoepfe-zelle"><button data-aktion="bearbeiten" title="${T.bearbeitenPorts}">✎</button><button data-aktion="duplizieren" title="${T.duplizieren}">⧉</button><button data-aktion="loeschen" title="${T.geraetLoeschen}">×</button></td></tr>`;
 
   const baue = () => {
     const { pool, auswahl } = store.get();
     const pfeil = (key) => (sortierung?.key === key ? (sortierung.richtung > 0 ? ' ▲' : ' ▼') : '');
-    el.innerHTML = `<datalist id="geraete-zonen"></datalist><datalist id="geraete-typen">${pool.typen.map((t) => `<option value="${esc(t.name)}">`).join('')}</datalist>
+    el.innerHTML = `<datalist id="geraete-zonen"></datalist><datalist id="geraete-typen"></datalist>
       <table class="verbindungen geraete-tabelle"><thead><tr><th></th>${SPALTEN.map(([k, l]) => `<th data-sort="${k}">${l}${pfeil(k)}</th>`).join('')}<th></th></tr></thead>
       <tbody>${sortiert().map((d) => zeile(d, auswahl)).join('')}</tbody>
       <tfoot><tr data-rolle="neues-geraet"><td></td><td colspan="2"><select name="neuer-typ"><option value="">${T.typWaehlen}</option>${pool.typen
@@ -95,16 +97,19 @@ export function mountGeraeteTabelle(el, store) {
 
   const bearbeitetGerade = () => el.contains(document.activeElement) && document.activeElement.closest('tbody');
 
-  // Schon verwendete Zonen als Vorschläge – nur die Liste nachziehen, damit der Fokus bleibt.
-  const zeigeZonen = () => {
-    const liste = el.querySelector('#geraete-zonen');
-    const html = zonenListe(store.get().project).map((z) => `<option value="${esc(z)}">`).join('');
-    if (liste && liste.innerHTML !== html) liste.innerHTML = html;
+  // Schon verwendete Zonen und Typen als Vorschläge – nur die Listen nachziehen, damit der Fokus bleibt.
+  const zeigeVorschlaege = () => {
+    const { project, pool } = store.get();
+    for (const [id, werte] of [['geraete-zonen', zonenListe(project)], ['geraete-typen', typenListe(pool, project)]]) {
+      const liste = el.querySelector(`#${id}`);
+      const html = werte.map((w) => `<option value="${esc(w)}">`).join('');
+      if (liste && liste.innerHTML !== html) liste.innerHTML = html;
+    }
   };
 
   const render = () => {
     zeichne();
-    zeigeZonen();
+    zeigeVorschlaege();
   };
 
   const zeichne = () => {

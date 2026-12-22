@@ -38,7 +38,7 @@ test('Neue Verbindung über die Tabelle, Port-Vorschläge vom Ziel', async () =>
   const s = await mitZweiGeraeten();
   const zeile = s.$('[data-rolle="neue-verbindung"]');
   s.setze(zeile.querySelector('[name="nach"]'), geraetId(s, 'SPS'));
-  const liste = s.w.document.getElementById(s.$('[data-rolle="neue-verbindung"] [name="port"]').getAttribute('list'));
+  const liste = s.w.document.getElementById(s.$('[data-rolle="neue-verbindung"] [name="port"]').getAttribute('data-liste'));
   assert.ok([...liste.options].map((o) => o.value).includes('102'));
   neueVerbindung(s, { von: geraetId(s, 'Server'), nach: geraetId(s, 'SPS'), port: '2001', zweck: 'Produktion' });
   const zeilen = s.$$('tr[data-connection]');
@@ -182,12 +182,12 @@ test('Zweck: bereits verwendete Zwecke werden in Tabelle und Dialog vorgeschlage
   neueVerbindung(s, { von: geraetId(s, 'Server'), nach: geraetId(s, 'SPS'), port: '2001', zweck: 'Fernwartung' });
   neueVerbindung(s, { von: geraetId(s, 'SPS'), nach: geraetId(s, 'Server'), port: '3389', zweck: 'Backup' });
   const feld = s.$('[data-rolle="neue-verbindung"] [name="zweck"]');
-  const liste = s.w.document.getElementById(feld.getAttribute('list'));
+  const liste = s.w.document.getElementById(feld.getAttribute('data-liste'));
   assert.deepEqual([...liste.options].map((o) => o.value), ['Backup', 'Fernwartung']);
   s.klick(s.$('tr[data-connection]'));
   s.$('tr[data-connection]').dispatchEvent(new s.w.MouseEvent('dblclick', { bubbles: true }));
   const dlgFeld = s.$('.dialog [name="zweck"]');
-  const dlgListe = s.$('.dialog').querySelector(`#${dlgFeld.getAttribute('list')}`);
+  const dlgListe = s.$('.dialog').querySelector(`#${dlgFeld.getAttribute('data-liste')}`);
   assert.deepEqual([...dlgListe.options].map((o) => o.value), ['Backup', 'Fernwartung']);
 });
 
@@ -331,11 +331,11 @@ test('Gerätetabelle: Reiter, Werte in Zellen ändern, sortieren, hinzufügen, l
   zoneFeld.focus();
   s.setze(zoneFeld, 'Produktion');
   assert.equal(s.w.document.activeElement, zoneFeld, 'Fokus bleibt im Zonenfeld');
-  assert.equal(zeile('Server').querySelector('[name="zone"]').getAttribute('list'), 'geraete-zonen');
+  assert.equal(zeile('Server').querySelector('[name="zone"]').getAttribute('data-liste'), 'geraete-zonen');
   assert.deepEqual(s.$$('#geraete-zonen option').map((o) => o.value), ['Produktion']);
   s.klick(zeile('Server').querySelector('[data-aktion="bearbeiten"]'));
   assert.deepEqual(s.$$('.dialog #dlg-zonen option').map((o) => o.value), ['Produktion']);
-  assert.equal(s.$('.dialog [name="zone"]').getAttribute('list'), 'dlg-zonen');
+  assert.equal(s.$('.dialog [name="zone"]').getAttribute('data-liste'), 'dlg-zonen');
   s.klick(s.$('.dialog [data-aktion="abbrechen"]'));
   s.klick(s.$('[data-reiter="verbindungen"]'));
   assert.equal(s.$('#tab-verbindungen').hidden, false);

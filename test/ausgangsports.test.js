@@ -65,7 +65,7 @@ test('Oberfläche: Ausgangsports im Gerätedialog und als Vorschlag beim Verbind
   const zeile = s.$('[data-rolle="neue-verbindung"]');
   s.setze(zeile.querySelector('[name="von"]'), ids[0]);
   s.setze(zeile.querySelector('[name="nach"]'), ids[1]);
-  const liste = s.w.document.getElementById(zeile.querySelector('[name="port"]').getAttribute('list'));
+  const liste = s.w.document.getElementById(zeile.querySelector('[name="port"]').getAttribute('data-liste'));
   assert.deepEqual([...liste.options].map((o) => o.value), ['22', '443'], 'erst Eingänge des Ziels, dann Ausgang der Quelle');
 
   s.klick(s.$('[data-reiter="geraete"]'));
