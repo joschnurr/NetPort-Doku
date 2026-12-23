@@ -107,7 +107,7 @@ for (const [art] of ANORDNUNGEN) {
       const neu = waehleAnordnung(p, { art, gruppe });
       const r = neu.devices.map(geraetRechteck);
       for (let i = 0; i < r.length; i += 1) for (let j = i + 1; j < r.length; j += 1) assert.ok(!ueberlappen(r[i], r[j]), `${neu.devices[i].name} / ${neu.devices[j].name}`);
-      assert.deepEqual(neu.anordnung, { art, gruppe, reihenfolge: { zone: [], zweck: [] }, rahmen: false, linien: 'gerade', knick: 24, radius: 10, auffaechern: false, seitlich: true, gruppenAbstand: 80, rahmenRand: 14 });
+      assert.deepEqual(neu.anordnung, { art, gruppe, reihenfolge: { zone: [], zweck: [] }, rahmen: false, linien: 'schwung', knick: 24, radius: 10, auffaechern: false, seitlich: true, gruppenAbstand: 80, rahmenRand: 14 });
       assert.equal(waehleAnordnung(neu, {}), neu);
     });
   }
@@ -134,10 +134,10 @@ test('Spalten nach Zone mit eigener Reihenfolge; Wahl wird gespeichert und wiede
   const x = (n) => neu.devices.find((d) => d.id === id[n]).x;
   assert.ok(x('Router') < x('Server') && x('Server') < x('SPS 1') && x('SPS 1') < x('Internet'));
   const gelesen = parseProject(serializeProject(neu)).project;
-  assert.deepEqual(anordnungsWahl(gelesen), { art: 'spalten', gruppe: 'zone', reihenfolge: { zone: ['DMZ', 'Büro'], zweck: [] }, rahmen: false, linien: 'gerade', knick: 24, radius: 10, auffaechern: false, seitlich: true, gruppenAbstand: 80, rahmenRand: 14 });
+  assert.deepEqual(anordnungsWahl(gelesen), { art: 'spalten', gruppe: 'zone', reihenfolge: { zone: ['DMZ', 'Büro'], zweck: [] }, rahmen: false, linien: 'schwung', knick: 24, radius: 10, auffaechern: false, seitlich: true, gruppenAbstand: 80, rahmenRand: 14 });
   const kaputt = JSON.parse(serializeProject(neu));
   kaputt.anordnung = { art: 'quer', gruppe: 7, reihenfolge: { zone: 'x', zweck: [1, 'A', 'A'] } };
-  assert.deepEqual(parseProject(JSON.stringify(kaputt)).project.anordnung, { art: 'fluss-lr', gruppe: 'keine', reihenfolge: { zone: [], zweck: ['A'] }, rahmen: false, linien: 'gerade', knick: 24, radius: 10, auffaechern: false, seitlich: true, gruppenAbstand: 80, rahmenRand: 14 });
+  assert.deepEqual(parseProject(JSON.stringify(kaputt)).project.anordnung, { art: 'fluss-lr', gruppe: 'keine', reihenfolge: { zone: [], zweck: ['A'] }, rahmen: false, linien: 'schwung', knick: 24, radius: 10, auffaechern: false, seitlich: true, gruppenAbstand: 80, rahmenRand: 14 });
   delete kaputt.anordnung;
   assert.equal('anordnung' in parseProject(JSON.stringify(kaputt)).project, false);
 });
@@ -320,7 +320,8 @@ const rechtwinklig = (p) => p.slice(1).every(([x, y], i) => x === p[i][0] || y =
 test('Oberfläche: Linienart im Dialog „Verbindungslinien“ – rechtwinklig, Strg+Z', async () => {
   const { s, menue, linien, punkte } = await zweiVerbunden();
   menue('fluss-ob'); // übereinander, seitlich etwas versetzt ist hier egal – die Linie hat 2 oder 4 Punkte
-  linien({ seitlich: false }); // ohne festes Andocken links/rechts: gerade Linie von Rand zu Rand
+  assert.match(s.$('#blatt .kante path.strich').getAttribute('d'), / C/, 'Standard: geschwungen');
+  linien({ linien: 'gerade', seitlich: false }); // ohne festes Andocken links/rechts: gerade Linie von Rand zu Rand
   assert.equal(punkte().length, 2);
   linien({ linien: 'eckig' });
   assert.ok(rechtwinklig(punkte()), JSON.stringify(punkte()));
@@ -423,10 +424,10 @@ test('Schalter „Pfeile links ein, rechts aus“: Standard an, aus und zurück,
 test('Linienwahl: vier Arten, Knickabstand und Eckenradius mit Grenzen, gespeichert', () => {
   const wahl = (anordnung) => anordnungsWahl({ anordnung });
   assert.deepEqual(LINIEN_ARTEN.map(([k]) => k), ['gerade', 'eckig', 'rund', 'schwung']);
-  assert.deepEqual([wahl({}).linien, wahl({}).knick, wahl({}).radius], ['gerade', 24, 10], 'Standard');
+  assert.deepEqual([wahl({}).linien, wahl({}).knick, wahl({}).radius], ['schwung', 24, 10], 'Standard');
   const r = wahl({ linien: 'rund', knick: 40, radius: 6 });
   assert.deepEqual([r.linien, r.knick, r.radius], ['rund', 40, 6]);
-  assert.equal(wahl({ linien: 'wellig' }).linien, 'gerade');
+  assert.equal(wahl({ linien: 'wellig' }).linien, 'schwung');
   for (const knick of [5, 81, 'x', 12.5]) assert.equal(wahl({ knick }).knick, 24, String(knick));
   assert.equal(wahl({ radius: 99 }).radius, 10);
   assert.equal(wahl({ linien: 'eckig' }).knick, 24, 'ältere Datei: knick fehlt → Standard');

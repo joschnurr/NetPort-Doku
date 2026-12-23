@@ -26,13 +26,14 @@ export const GRUPPIERUNGEN = [
   ['zweck', tr('Gruppen nach Verwendung', 'Groups by purpose')],
 ];
 
-// Linienarten der Pfeile; Unbekanntes gilt als 'gerade'.
+// Linienarten der Pfeile; ohne (oder mit unbekannter) Angabe gilt LINIEN_STANDARD.
 export const LINIEN_ARTEN = [
   ['gerade', tr('Gerade', 'Straight')],
   ['eckig', tr('Rechtwinklig', 'Right-angled')],
   ['rund', tr('Rechtwinklig, Ecken abgerundet', 'Right-angled, rounded corners')],
   ['schwung', tr('Geschwungen', 'Curved')],
 ];
+export const LINIEN_STANDARD = 'schwung'; // bis 0.16: 'gerade'
 // Knickabstand: so weit läuft eine Linie gerade aus dem Gerät, bevor sie abbiegt. Unter 12 läge
 // der Knick im Ausweichrand des eigenen Geräts (linienfuehrung.js ABSTAND). Radius: abgerundete Ecken.
 export const LINIEN_WERTE = {
@@ -70,7 +71,7 @@ export function anordnungsWahl(project) {
     gruppe: GRUPPIERUNGEN.some(([k]) => k === a.gruppe) ? a.gruppe : 'keine',
     reihenfolge: { zone: textListe(a.reihenfolge?.zone), zweck: textListe(a.reihenfolge?.zweck) },
     rahmen: a.rahmen === true,
-    linien: LINIEN_ARTEN.some(([k]) => k === a.linien) ? a.linien : 'gerade',
+    linien: LINIEN_ARTEN.some(([k]) => k === a.linien) ? a.linien : LINIEN_STANDARD,
     knick: linienWert(a.knick, 'knick'),
     radius: linienWert(a.radius, 'radius'),
     auffaechern: a.auffaechern === true,

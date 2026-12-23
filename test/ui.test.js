@@ -518,7 +518,7 @@ test('Mehrere Anschlüsse: Trennlinien, Ziehkreis je Anschluss, Pfeil dockt rech
   s.klick(vdlg.querySelector('input[type="checkbox"][value="102"]'));
   s.setze(vdlg.querySelector('[name="zweck"]'), 'Produktion');
   s.klick(vdlg.querySelector('[data-aktion="ok"]'));
-  const start = s.$('#blatt .kante .strich').getAttribute('points').trim().split(/\s+/)[0].split(',').map(Number);
+  const start = s.$('#blatt .kante .strich').getAttribute('d').match(/[\d.]+/g).slice(0, 2).map(Number);
   assert.deepEqual(start, [cx, cy], 'Pfeil beginnt rechts am Streifen von X2');
   const farbig = s.$$('#blatt g[data-device] tspan.port-farbig');
   assert.equal(farbig.length, 1);

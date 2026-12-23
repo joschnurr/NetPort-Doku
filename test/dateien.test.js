@@ -298,22 +298,25 @@ test('Speichern unter mit Dateidialog: schreibt in die gewählte Datei, danach s
   assert.equal(verlassenGewarnt(s), false);
 });
 
+// Auf ein Ergebnis warten statt auf eine feste Zeit (langsame Rechner); höchstens 2 s.
+const bis = async (fertig) => { for (let i = 0; i < 200 && !fertig(); i += 1) await warte(10); };
+
 test('Öffnen über den Dateidialog: Speichern schreibt zurück in dieselbe Datei; Neu löst die Verbindung', async () => {
   const a = attrappen();
   const s = await ladeSeite({ vorher: a.vorher });
   const projekt = { formatVersion: 1, meta: { name: 'Vorhanden' }, devices: [], connections: [] };
   const fs = dateisystem(s.w, { 'vorhanden.netport.json': JSON.stringify(projekt) });
   s.klick(s.$('.kopf [data-aktion="oeffnen"]'));
-  await warte(20);
+  await bis(() => s.$('[data-meta="name"]').value === 'Vorhanden');
   assert.equal(fs.log.oeffnenDialoge, 1);
   assert.equal(s.$('[data-meta="name"]').value, 'Vorhanden');
   s.setze(s.$('[data-meta="kunde"]'), 'K');
   s.klick(s.$('.kopf [data-aktion="speichern"]'));
-  await warte(20);
+  await bis(() => /"kunde": "K"/.test(fs.dateien['vorhanden.netport.json']));
   assert.match(fs.dateien['vorhanden.netport.json'], /"kunde": "K"/);
   s.klick(s.$('.kopf [data-aktion="neu"]'));
   s.klick(s.$('.kopf [data-aktion="speichern"]'));
-  await warte(20);
+  await bis(() => a.log.downloads.length > 0);
   assert.equal(a.log.downloads.length, 1, 'nach Neu wieder als Download');
 });
 
@@ -548,8 +551,7 @@ test('Blatt: Kasten zeigt die Anschlüsse, der Pfeil setzt im Streifen von X2 an
   const x2 = [...ipc.querySelectorAll('text.anschluss')].find((t) => t.textContent === 'X2 192.168.125.2/24');
   assert.ok(x2, 'Kopfzeile X2');
   assert.ok([...ipc.querySelectorAll('text.anschluss')].some((t) => t.textContent === 'X1 192.168.241.70/24'));
-  const punkte = s.$('#blatt [data-gruppe] .strich').getAttribute('points').trim().split(/\s+/).map((p) => p.split(',').map(Number));
-  const [, yEnde] = punkte.at(-1);
+  const yEnde = Number(s.$('#blatt [data-gruppe] .strich').getAttribute('d').split(',').at(-1));
   const grundlinie = Number(x2.getAttribute('y'));
   // X2-Streifen: von 12 px über der Grundlinie der X2-Zeile bis zum Ende ihrer zwei Zeilen.
   assert.ok(yEnde >= grundlinie - 12 && yEnde <= grundlinie + 20, `Pfeilende y=${yEnde}, X2-Zeile bei ${grundlinie}`);

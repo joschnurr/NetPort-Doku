@@ -273,6 +273,16 @@ test('geradePunkte: Ziel auf der Gegenseite → um den Kasten herum statt hindur
   assert.ok(punkte.at(-1)[0] <= -200, 'endet am Ziel');
 });
 
+test('andockPunkte: zwei Pfeile am einzeiligen Anschluss überdecken sich nicht (Spitze 12,8 px)', () => {
+  let p = createProject();
+  const neu = (f) => { const r = addDevice(p, f); p = r.project; return p.devices.at(-1); };
+  const q1 = neu({ name: 'Q1', y: 0 }); const q2 = neu({ name: 'Q2', y: 400 });
+  const z = neu({ name: 'Z', x: 400, y: 200, anschluesse: [{ name: 'X1', ip: '10.0.0.1' }, { name: 'X2', ip: '10.0.1.1' }] });
+  for (const [q, port] of [[q1, 1], [q2, 2]]) p = addConnection(p, { von: q.id, nach: z.id, nachAnschluss: z.anschluesse[0].id, port }).project;
+  const [a, b] = andockPunkte(gruppiereVerbindungen(p), new Map(p.devices.map((d) => [d.id, d]))).map((x) => x.nach.y);
+  assert.equal(b - a, 12);
+});
+
 test('andockPunkte: identische Pfeile (gleicher Schlüssel) teilen sich einen Platz am Anschluss', () => {
   let { p, ipc } = ipcMitZwei();
   const x1 = p.devices.find((d) => d.id === ipc).anschluesse[0];

@@ -23,19 +23,19 @@ test('schwungVerlauf: von der rechten Seite der Quelle zur linken Seite des Ziel
   const a = { x: 0, y: 0, w: 100, h: 50 }; const b = { x: 300, y: 150, w: 100, h: 50 };
   const v = schwungVerlauf(a, b, 0, 24);
   assert.match(v.pfad, /^M100,25 C/);
-  const [x0, y0, c1x, c1y, c2x, c2y, x3, y3] = zahlen(v.pfad);
-  assert.deepEqual([x0, y0, x3, y3], [100, 25, 300, 175]);
+  const [x0, y0, c1x, c1y, c2x, c2y, x3, y3, zx, zy] = zahlen(v.pfad);
+  assert.deepEqual([x0, y0, x3, y3, zx, zy], [100, 25, 284, 175, 300, 175], 'die letzten 16 px sind gerade (Pfeilspitze)');
   assert.ok(c1x > x0 && c1y === y0, 'erste Tangente waagerecht nach rechts');
   assert.ok(c2x < x3 && c2y === y3, 'letzte Tangente waagerecht ins Ziel');
   assert.deepEqual(v.punkte[0], [100, 25]);
   assert.deepEqual(v.punkte.at(-1), [300, 175]);
-  assert.equal(v.punkte.length, 25);
-  assert.deepEqual([v.lx, v.ly], [200, 100], 'Beschriftung in der Kurvenmitte');
+  assert.equal(v.punkte.length, 26);
+  assert.deepEqual([v.lx, v.ly], [192, 100], 'Beschriftung in der Kurvenmitte');
 });
 
 test('schwungVerlauf: übereinander → unten heraus, oben hinein; Andockpunkt wird genutzt', () => {
   const a = { x: 0, y: 0, w: 100, h: 50 }; const b = { x: 20, y: 300, w: 100, h: 50 };
-  const [x0, y0, , c1y, , c2y, , y3] = zahlen(schwungVerlauf(a, b).pfad);
+  const [x0, y0, , c1y, , c2y, , , , y3] = zahlen(schwungVerlauf(a, b).pfad);
   assert.deepEqual([x0, y0, y3], [50, 50, 300]);
   assert.ok(c1y > y0 && c2y < y3);
   const mitAndock = schwungVerlauf({ ...a, andock: { x: 100, y: 10, richtung: 0 } }, b, 0, 30);
@@ -44,13 +44,33 @@ test('schwungVerlauf: übereinander → unten heraus, oben hinein; Andockpunkt w
   assert.ok(z[2] >= 130 && z[3] === 10, 'mindestens knick weit waagerecht hinaus');
 });
 
-test('schwungVerlauf: Ziel hinter der Quelle (Andockpunkte) → endlich, Tangente zeigt ins Ziel', () => {
-  const a = { x: 300, y: 0, w: 100, h: 50, andock: { x: 400, y: 25, richtung: 0 } };
-  const b = { x: 0, y: 200, w: 100, h: 50, andock: { x: 0, y: 225, richtung: 2 } };
-  const z = zahlen(schwungVerlauf(a, b, 0, 24).pfad);
-  assert.ok(z.every(Number.isFinite));
-  assert.ok(z[2] > 400, 'rechts heraus');
-  assert.ok(z[4] < 0, 'von links ins Ziel');
+test('schwungVerlauf: großer Höhenunterschied, kleine Lücke → Kurve biegt nicht erst an der Pfeilspitze ab', () => {
+  const a = { x: 0, y: 0, w: 100, h: 50 }; const b = { x: 160, y: 500, w: 100, h: 50 };
+  const { punkte } = schwungVerlauf({ ...a, andock: { x: 100, y: 25, richtung: 0 } }, { ...b, andock: { x: 160, y: 525, richtung: 2 } });
+  assert.ok(punkte.every(([x]) => x >= 100 && x <= 160), 'bleibt in der Lücke');
+  assert.deepEqual(punkte.slice(-2), [[144, 525], [160, 525]]);
+  // Schon 30 px vor dem Ziel ist die Linie fast auf dessen Höhe.
+  assert.ok(Math.abs(punkte.filter(([x]) => x >= 134).at(0)[1] - 525) < 80);
+  // Sehr kleine Lücke: der gerade Anlauf ist höchstens halb so lang.
+  assert.equal(schwungVerlauf(a, { ...b, x: 110, y: 0 }).punkte.at(-2)[0], 105);
+});
+
+// Punkte, die in einem Kasten liegen (Rand zählt nicht).
+const innen = (punkte, q) => punkte.filter(([x, y]) => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h);
+
+test('schwungVerlauf: Ziel hinter der Quelle → Bogen um beide Kästen statt quer hindurch', () => {
+  for (const [name, a, b] of [
+    ['nebeneinander', { x: 400, y: 10, w: 100, h: 60 }, { x: 0, y: 0, w: 100, h: 80 }],
+    ['Ziel darunter', { x: 300, y: 0, w: 100, h: 50 }, { x: 0, y: 200, w: 100, h: 50 }],
+    ['Ziel darüber, gleiche Spalte', { x: 0, y: 200, w: 100, h: 50 }, { x: 0, y: 0, w: 100, h: 50 }],
+  ]) {
+    const s = [a.x + a.w, a.y + 20]; const z = [b.x, b.y + 20];
+    const v = schwungVerlauf({ ...a, andock: { x: s[0], y: s[1], richtung: 0 } }, { ...b, andock: { x: z[0], y: z[1], richtung: 2 } });
+    assert.ok(zahlen(v.pfad).every(Number.isFinite), name);
+    assert.deepEqual([v.punkte[0], v.punkte.at(-2), v.punkte.at(-1)], [s, [z[0] - 16, z[1]], z], name);
+    assert.deepEqual([innen(v.punkte, a), innen(v.punkte, b)], [[], []], name);
+    assert.ok(v.punkte.some(([x]) => x > s[0]) && v.punkte.some(([x]) => x < z[0] - 16), `${name}: rechts heraus, von links hinein`);
+  }
 });
 
 test('schwungVerlauf: Versatz trennt Hin- und Rückweg', () => {
