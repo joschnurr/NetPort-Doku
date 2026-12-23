@@ -15,7 +15,7 @@ import { praefixAusEingabe, normalisiereGateway, normalisiereHostname, IP_MAX } 
 import { geraetRechteck, GERAET_BREITE } from './geometry.js';
 import { zeigtBemerkung } from './darstellung.js';
 import { anschluesseVon, neuerAnschluss, ALT_FELDER } from './anschluesse.js';
-import { leseAussen, netzMitNamen, neuesNetz, aendereNetz } from './netze.js';
+import { netzMitNamen, neuesNetz, aendereNetz } from './netze.js';
 import { tr } from './sprache.js';
 
 // ---- CSV lesen -------------------------------------------------------------------------
@@ -95,15 +95,12 @@ const VARIANTEN = {
   ausgangsports: ['ausgangsports', 'ausgehend', 'outbound', 'outboundports'],
   symbol: ['symbol', 'icon'],
   netz: ['netz', 'netzname', 'network', 'networkname'],
-  ipAussen: ['ipaussen', 'aeussereip', 'natip', 'externalip'],
-  ipInnen: ['ipinnen', 'innereip', 'internalip'], // nur in der NAT-Liste – die ist keine Geräteliste
+  ipInnen: ['ipinnen', 'innereip', 'internalip'], // nur im Blatt „NAT-Liste“ aus 0.15 – das ist keine Geräteliste
   // Blatt „Netze“: hier sind VLAN und Zone zwei Dinge (in Gerätelisten steht das VLAN oft als Zone).
   netzName: ['name', 'netz', 'netzname', 'network'],
   bereich: ['bereich', 'adressbereich', 'range', 'addressrange'],
   netzVlan: ['vlan', 'vlanid'],
   netzZone: ['zone'],
-  lokal: ['lokal', 'local'],
-  hinter: ['hinter', 'behind'],
 };
 
 // Auch umgekehrte Wortstellung: „IP Ziel“, „Netzmaske Quelle“, „Gateway Ziel“ …
@@ -128,8 +125,8 @@ function spaltenVon(kopf, felder) {
 }
 
 const FREIGABE_FELDER = ['von', 'vonTyp', 'vonHostname', 'vonAnschluss', 'vonIp', 'vonDhcp', 'vonMaske', 'vonGateway', 'vonZone', 'nach', 'nachTyp', 'nachHostname', 'nachAnschluss', 'nachIp', 'nachDhcp', 'nachMaske', 'nachGateway', 'nachZone', 'port', 'protokoll', 'dienst', 'zweck', 'bemerkung'];
-const GERAETE_FELDER = ['name', 'typ', 'hostname', 'anschluss', 'ip', 'dhcp', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports', 'bemerkung', 'symbol', 'netz', 'ipAussen'];
-const NETZE_FELDER = ['netzName', 'bereich', 'gateway', 'netzVlan', 'netzZone', 'lokal', 'hinter'];
+const GERAETE_FELDER = ['name', 'typ', 'hostname', 'anschluss', 'ip', 'dhcp', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports', 'bemerkung', 'symbol', 'netz'];
+const NETZE_FELDER = ['netzName', 'bereich', 'gateway', 'netzVlan', 'netzZone'];
 
 export const FEHLER_IMPORT = {
   IP: tr(`IP-Feld ist zu lang (höchstens ${IP_MAX} Zeichen) oder gekürzt – bitte in der Tabelle korrigieren.`, `IP field is too long (at most ${IP_MAX} characters) or truncated – please correct it in the table.`),
@@ -161,8 +158,6 @@ function portListe(text) {
   return ports.includes(null) ? { error: `${FEHLER.PORT_UNGUELTIG} („${text}“)` } : { ports };
 }
 
-const JA = /^(ja|j|yes|y|x|1|true|wahr|dhcp)$/i;
-
 // Netzfelder eines Geräts aus der Zeile; Fehler mit Spaltenhinweis.
 function netzfelder(werte) {
   const aus = {};
@@ -178,13 +173,8 @@ function netzfelder(werte) {
     if (g.error) return { error: g.error };
     aus.gateway = g.gateway;
   }
-  if (werte.ipAussen) {
-    const x = leseAussen(werte.ipAussen);
-    if (x.error) return { error: x.error };
-    aus.ipAussen = x.ipAussen;
-  }
   // Leer = keine Angabe; „ja“, „yes“, „x“, „1“ … = DHCP, „nein“, „no“, „0“ … = feste IP.
-  if (JA.test(werte.dhcp ?? '')) aus.dhcp = true;
+  if (/^(ja|j|yes|y|x|1|true|wahr|dhcp)$/i.test(werte.dhcp ?? '')) aus.dhcp = true;
   else if (/^(nein|n|no|0|false|falsch|-)$/i.test(werte.dhcp ?? '')) aus.dhcp = false;
   return { felder: aus };
 }
@@ -229,7 +219,7 @@ export function importiereMappe(project, blaetter, pool) {
 // Welche Liste ist es? Nach den Spaltenköpfen: 'netze', 'freigabe', 'geraete' oder null.
 function artVon(kopf) {
   const ns = spaltenVon(kopf, [...NETZE_FELDER, 'ipInnen']);
-  if (ns.ipInnen !== undefined) return null; // NAT-Liste
+  if (ns.ipInnen !== undefined) return null; // NAT-Liste aus 0.15
   if (ns.netzName !== undefined && ns.bereich !== undefined) return 'netze';
   const fs = spaltenVon(kopf, FREIGABE_FELDER);
   if (fs.von !== undefined && fs.nach !== undefined && fs.port !== undefined) return 'freigabe';
@@ -241,21 +231,16 @@ function importiereNetze(project, zeilen) {
   const bericht = { art: 'netze', geraeteNeu: 0, geraeteGeaendert: 0, verbindungenNeu: 0, doppelt: 0, netzeNeu: 0, netzeGeaendert: 0, fehler: [] };
   const spalten = spaltenVon(zeilen[0].felder, NETZE_FELDER);
   let p = project;
-  const gelesen = zeilen.slice(1).map(({ nr, felder }) => ({ nr, w: Object.fromEntries(NETZE_FELDER.map((f) => [f, spalten[f] === undefined ? '' : String(felder[spalten[f]] ?? '').trim()])) }));
   const geaendert = new Set(); const neu = new Set();
-  const versuche = (nr, w, felder) => {
+  for (const { nr, felder } of zeilen.slice(1)) {
+    const w = Object.fromEntries(NETZE_FELDER.map((f) => [f, spalten[f] === undefined ? '' : String(felder[spalten[f]] ?? '').trim()]));
+    const patch = { ...(w.bereich ? { bereich: w.bereich } : {}), ...(w.gateway ? { gateway: w.gateway } : {}), ...(w.netzVlan ? { vlan: w.netzVlan } : {}), ...(w.netzZone ? { zone: w.netzZone } : {}) };
     const da = netzMitNamen(p, w.netzName);
-    const r = da ? aendereNetz(p, da.id, felder) : neuesNetz(p, { name: w.netzName, ...felder });
-    if (r.error) { bericht.fehler.push({ zeile: nr, text: r.error }); return false; }
-    if (!da) { p = r.project; neu.add(r.id); } else if (r !== p) { p = r; if (!neu.has(da.id)) geaendert.add(da.id); }
-    return true;
-  };
-  // „hinter“ erst im zweiten Durchgang, wenn alle Netze da sind.
-  const gut = gelesen.filter(({ nr, w }) => versuche(nr, w, {
-    ...(w.bereich ? { bereich: w.bereich } : {}), ...(w.gateway ? { gateway: w.gateway } : {}), ...(w.netzVlan ? { vlan: w.netzVlan } : {}), ...(w.netzZone ? { zone: w.netzZone } : {}),
-    ...(JA.test(w.lokal) ? { lokal: true } : /^(nein|n|no|0|false|falsch|-)$/i.test(w.lokal) ? { lokal: false } : {}),
-  }));
-  for (const { nr, w } of gut) if (w.hinter) versuche(nr, w, { hinter: netzMitNamen(p, w.hinter)?.id ?? '-' });
+    const r = da ? aendereNetz(p, da.id, patch) : neuesNetz(p, { name: w.netzName, ...patch });
+    if (r.error) bericht.fehler.push({ zeile: nr, text: r.error });
+    else if (!da) { p = r.project; neu.add(r.id); }
+    else if (r !== p) { p = r; if (!neu.has(da.id)) geaendert.add(da.id); }
+  }
   bericht.netzeNeu = neu.size; bericht.netzeGeaendert = geaendert.size;
   return { project: p, bericht };
 }

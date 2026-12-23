@@ -1,5 +1,7 @@
 # Netze verwalten, lokale Maschinennetze und 1:1-NAT (Schritt 1, v0.15.0)
 
+> Überholt seit 0.16.0: NAT, lokale Netze, „Hinter“ und die Überschneidungsprüfung sind auf Wunsch wieder entfernt.
+
 Stand: freigegeben am 23.12.2026.
 
 **Vorgaben vom 23.12.2026:**

@@ -6,7 +6,7 @@ import { T } from './texte.js';
 import { createProject } from '../core/model.js';
 import { serializeProject, parseProject, dateiname } from '../core/io.js';
 import { parsePool, serializePool, fuehreZusammen, bilderAusProjekt, standardTypenBehalteBilder } from '../core/pool.js';
-import { SPALTEN, freigabeSpalten, freigabeZeilen, GERAETE_SPALTEN, geraeteSpalten, geraeteZeilen, NAT_SPALTEN, natZeilen, toCsv, zuLangeIps, mappe, mappeVorlage } from '../core/exports.js';
+import { SPALTEN, freigabeSpalten, freigabeZeilen, GERAETE_SPALTEN, geraeteSpalten, geraeteZeilen, toCsv, zuLangeIps, mappe, mappeVorlage } from '../core/exports.js';
 import { importiereCsv, importiereMappe } from '../core/csvimport.js';
 import { schreibeXlsx, leseXlsx, istXlsx, istAltesExcel, FEHLER_XLSX } from '../core/xlsx.js';
 import { zeigeFehler, zeigeHinweis, zeigeBericht, speicherePool } from './dialogs.js';
@@ -275,14 +275,6 @@ const meldeZuLangeIps = (project) => {
 export async function exportGeraeteCsv(store) {
   const { project } = store.get();
   if (await legeAb(`${anlagenName(project)}-${T.dateinamen.geraeteliste}.csv`, csvBlob(geraeteSpalten(project), geraeteZeilen(project)), CSV_TYPEN)) meldeZuLangeIps(project);
-}
-
-// 1:1-NAT „außen → innen“, zum Einrichten der NAT-Router.
-export async function exportNatCsv(store) {
-  const { project } = store.get();
-  const zeilen = natZeilen(project);
-  if (!zeilen.length) return void zeigeHinweis(T.natListeLeer);
-  await legeAb(`${anlagenName(project)}-${T.dateinamen.nat}.csv`, csvBlob(NAT_SPALTEN, zeilen), CSV_TYPEN);
 }
 
 const csvBlob = (spalten, zeilen) => new Blob([toCsv(spalten, zeilen)], { type: 'text/csv;charset=utf-8' });

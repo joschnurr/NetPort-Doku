@@ -1,12 +1,8 @@
-// Netze einer Anlage (seit 0.15): project.netze = [{ id, name, adresse, praefix, gateway, vlan, zone,
-// lokal, hinter }]. Ein Anschluss wählt sein Netz über netz (ID). Das Netz ist führend: Maske und
-// Zone stehen am Anschluss nur als Kopie (gleicheNetzeAb) – so laufen alle Stellen, die nur
-// Anschlüsse kennen, unverändert, und ältere Versionen zeigen die Werte weiter an.
-//
-// lokal: Maschinennetz (z. B. Profinet); mehrere dürfen denselben Bereich haben. hinter: ID des
-// normalen Netzes, aus dem die Maschine über 1:1-NAT erreichbar ist. Dort liegt die äußere IP
-// eines Anschlusses (ipAussen). NAT gilt nur eingehend. Eine Anlage ohne Netze hat kein Feld netze.
-// Rein und ohne DOM.
+// Netze einer Anlage (seit 0.15): project.netze = [{ id, name, adresse, praefix, gateway, vlan, zone }].
+// Ein Anschluss wählt sein Netz über netz (ID). Das Netz ist führend: Maske und Zone stehen am
+// Anschluss nur als Kopie (gleicheNetzeAb) – so laufen alle Stellen, die nur Anschlüsse kennen,
+// unverändert, und ältere Versionen zeigen die Werte weiter an. Zwei Netze dürfen denselben Bereich
+// haben (baugleiche Maschinen). Eine Anlage ohne Netze hat kein Feld netze. Rein und ohne DOM.
 import { newId } from './ids.js';
 import { ipZahl, zahlAlsIp, maskeAusPraefix, praefixAusEingabe, normalisiereGateway, netzInfo } from './netz.js';
 import { anschluesseVon, mitSpiegel } from './anschluesse.js';
@@ -18,8 +14,6 @@ export const FEHLER_NETZE = {
   BEREICH: tr('Ungültiger Bereich – bitte mit Präfix oder Maske eingeben, z. B. 10.10.20.0/24.', 'Invalid range – please enter it with prefix or mask, e.g. 10.10.20.0/24.'),
   GATEWAY: tr('Das Gateway liegt nicht im Bereich des Netzes.', 'The gateway is not within the network range.'),
   VLAN: tr('Ungültiges VLAN – erlaubt sind ganze Zahlen von 1 bis 4094.', 'Invalid VLAN – use a whole number from 1 to 4094.'),
-  HINTER: tr('„Hinter“ muss ein normales (nicht lokales) Netz sein.', '“Behind” must be a regular (not local) network.'),
-  AUSSEN: tr('Ungültige IP außen – bitte eine IPv4-Adresse wie 10.10.20.51 eingeben.', 'Invalid external IP – please enter an IPv4 address like 10.10.20.51.'),
 };
 
 const sauber = (s) => String(s ?? '').trim();
@@ -34,7 +28,6 @@ export const imBereich = (netz, ip) => {
   const z = ipZahl(ip);
   return z !== null && netzInfo({ ip, maske: netz.praefix }).netz === bereichText(netz);
 };
-export const ueberschneiden = (a, b) => (a.praefix <= b.praefix ? imBereich(a, b.adresse) : imBereich(b, a.adresse));
 
 // „10.10.20.5/24“ oder „10.10.20.0 255.255.255.0“ → { adresse, praefix } oder { error }.
 export function leseBereich(text) {
@@ -43,14 +36,6 @@ export function leseBereich(text) {
   const p = m && praefixAusEingabe(m[2]);
   if (!m || z === null || p.error || !p.praefix) return { error: FEHLER_NETZE.BEREICH };
   return { adresse: zahlAlsIp((z & ipZahl(maskeAusPraefix(p.praefix))) >>> 0), praefix: p.praefix };
-}
-
-// Äußere IP: leer oder IPv4-Adresse → { ipAussen } oder { error }.
-export function leseAussen(text) {
-  const t = sauber(text);
-  if (!t) return { ipAussen: '' };
-  const z = ipZahl(t);
-  return z === null ? { error: FEHLER_NETZE.AUSSEN } : { ipAussen: zahlAlsIp(z) };
 }
 
 // Felder eines Netzes prüfen → fertiges Netz (ohne ID) oder { error }.
@@ -65,47 +50,29 @@ function pruefeNetz(project, f, id) {
   if (g.gateway && !imBereich(b, g.gateway)) return { error: FEHLER_NETZE.GATEWAY };
   const vlan = sauber(f.vlan);
   if (vlan && !(/^\d+$/.test(vlan) && Number(vlan) >= 1 && Number(vlan) <= 4094)) return { error: FEHLER_NETZE.VLAN };
-  const lokal = f.lokal === true;
-  const hinter = lokal ? sauber(f.hinter) : '';
-  if (hinter) {
-    const h = netzVon(project, hinter);
-    if (!h || h.lokal || h.id === id) return { error: FEHLER_NETZE.HINTER };
-  }
-  return { name, ...b, gateway: g.gateway, vlan: vlan ? Number(vlan) : null, zone: sauber(f.zone), lokal, hinter };
+  return { name, ...b, gateway: g.gateway, vlan: vlan ? Number(vlan) : null, zone: sauber(f.zone) };
 }
 
-// Anschlüsse und „hinter“ an die Netze angleichen: unbekannte Netze fallen weg, Maske und (falls
-// das Netz eine hat) Zone kommen vom Netz, eine äußere IP gibt es nur in lokalen Netzen mit
-// „hinter“. Unverändert → dasselbe Objekt.
+// Anschlüsse an die Netze angleichen: unbekannte Netze fallen weg, Maske und (falls das Netz eine
+// hat) Zone kommen vom Netz. Unverändert → dasselbe Objekt.
 export function gleicheNetzeAb(project) {
-  let netze = netzeVon(project);
-  const normal = new Set(netze.filter((n) => !n.lokal).map((n) => n.id));
-  if (netze.some((n) => n.hinter && (!n.lokal || !normal.has(n.hinter)))) {
-    netze = netze.map((n) => (n.hinter && (!n.lokal || !normal.has(n.hinter)) ? { ...n, hinter: '' } : n));
-  }
-  const nach = new Map(netze.map((n) => [n.id, n]));
-  let geaendert = netze !== netzeVon(project);
+  const nach = new Map(netzeVon(project).map((n) => [n.id, n]));
+  let geaendert = false;
   const devices = project.devices.map((d) => {
     let anders = false;
     const liste = anschluesseVon(d).map((a) => {
-      if (!('netz' in a) && !('ipAussen' in a)) return a;
+      if (!('netz' in a)) return a;
       const n = nach.get(a.netz);
-      const { netz, ipAussen, ...rest } = a;
-      const neu = { ...rest };
-      if (n) { neu.netz = n.id; neu.maske = n.praefix; if (n.zone) neu.zone = n.zone; }
-      if (n?.hinter && ipAussen) neu.ipAussen = ipAussen;
-      const gleich = Object.keys(neu).length === Object.keys(a).length && Object.keys(neu).every((k) => neu[k] === a[k]);
-      if (gleich) return a;
+      if (n && a.maske === n.praefix && (!n.zone || a.zone === n.zone)) return a;
       anders = true;
-      return neu;
+      const { netz, ...rest } = a;
+      return n ? { ...a, maske: n.praefix, zone: n.zone || a.zone } : rest;
     });
     if (!anders) return d;
     geaendert = true;
     return mitSpiegel({ ...d, anschluesse: liste });
   });
-  if (!geaendert) return project;
-  const { netze: _alt, ...rest } = project;
-  return { ...rest, devices, ...(netze.length ? { netze } : {}) };
+  return geaendert ? { ...project, devices } : project;
 }
 
 const mitNetzliste = (project, netze) => {
@@ -113,7 +80,7 @@ const mitNetzliste = (project, netze) => {
   return gleicheNetzeAb({ ...rest, ...(netze.length ? { netze } : {}) });
 };
 
-// felder: name, bereich (Text) oder adresse/praefix, gateway, vlan, zone, lokal, hinter.
+// felder: name, bereich (Text) oder adresse/praefix, gateway, vlan, zone.
 export function neuesNetz(project, felder) {
   const n = pruefeNetz(project, felder);
   if (n.error) return n;
@@ -157,16 +124,8 @@ export function ordneNetzZu(project, geraetId, anschlussId, netzId) {
 
 export const anzahlImNetz = (project, id) => project.devices.reduce((n, d) => n + anschluesseVon(d).filter((a) => a.netz === id).length, 0);
 
-// ---- Auswertung einer Verbindung (von, nach: sicht() der Anschlüsse) ------------------------
+// ---- Ausgaben und Vorschläge ----------------------------------------------------------------
 
-// Adresse des Ziels, wie die Firewall-Regel sie braucht. fehlt: Zugriff von außen auf ein lokales
-// Netz, aber keine äußere IP – dann keine Adresse statt der falschen internen.
-export function regelIp(project, von, nach) {
-  const ziel = netzVon(project, nach.netz);
-  if (!ziel?.lokal || von.netz === ziel.id) return { ip: nach.ip ?? '', nat: false, fehlt: false };
-  return { ip: nach.ipAussen ?? '', nat: true, fehlt: !nach.ipAussen };
-}
-export const NAT_FEHLT = tr('NAT-IP fehlt', 'NAT IP missing');
 export const INTERN = tr('intern', 'internal');
 
 // „Server → Maschine 1“, im selben Netz „intern“, leer ohne Netzangabe auf einer Seite.
@@ -176,20 +135,6 @@ export function netzuebergang(project, von, nach) {
   return a.id === b.id ? INTERN : `${a.name} → ${b.name}`;
 }
 
-// Netz, in dem das Ziel für diese Quelle erreichbar ist (bei NAT das äußere).
-export const erreichbarIn = (project, von, nach) => (regelIp(project, von, nach).nat ? netzVon(project, netzVon(project, nach.netz).hinter) : netzVon(project, nach.netz));
-
-// ---- Ausgaben und Vorschläge ----------------------------------------------------------------
-
-// Alle Anschlüsse in lokalen Netzen mit „hinter“, nach Netz und Gerät sortiert:
-// [{ netz, hinter, geraet, anschluss }] – auch ohne äußere IP (zum Eintragen).
-export function natListe(project) {
-  return project.devices.flatMap((geraet) => anschluesseVon(geraet).map((anschluss) => ({ geraet, anschluss, netz: netzVon(project, anschluss.netz) })))
-    .filter((z) => z.netz?.hinter)
-    .map((z) => ({ ...z, hinter: netzVon(project, z.netz.hinter) }))
-    .sort((x, y) => vergleich(x.netz.name, y.netz.name) || vergleich(x.geraet.name, y.geraet.name) || vergleich(x.anschluss.name, y.anschluss.name));
-}
-
 const haeufigstes = (werte) => {
   const n = new Map();
   for (const w of werte.filter(Boolean)) n.set(w, (n.get(w) ?? 0) + 1);
@@ -197,9 +142,8 @@ const haeufigstes = (werte) => {
 };
 
 // Netze aus den Adressen der Anschlüsse ohne Netz: je Bereich und Zone eines. Anschlüsse ohne Zone
-// kommen zur Zone ihres Bereichs, wenn es genau eine gibt. Mehrere Zonen im selben Bereich sind
-// vermutlich baugleiche Maschinen → lokal. Gibt es das normale Netz schon, wird nur zugeordnet.
-// Ergebnis: [{ name, bereich, gateway, zone, lokal, hinter, vorhanden?, anschluesse: [{ geraet, anschluss }] }]
+// kommen zur Zone ihres Bereichs, wenn es genau eine gibt. Gibt es das Netz schon, wird nur zugeordnet.
+// Ergebnis: [{ name, bereich, gateway, zone, vorhanden?, anschluesse: [{ geraet, anschluss }] }]
 export function schlageNetzeVor(project) {
   const bereiche = new Map();
   for (const d of project.devices) {
@@ -218,9 +162,11 @@ export function schlageNetzeVor(project) {
     const benannt = [...zonen.values()].filter((z) => z.zone);
     if (benannt.length === 1 && zonen.has('')) { benannt[0].liste.push(...zonen.get('').liste); zonen.delete(''); }
     for (const { zone, liste } of zonen.values()) {
-      const da = netzeVon(project).filter((n) => !n.lokal && bereichText(n) === bereich && (!zone || !n.zone || klein(n.zone) === klein(zone)))[0];
+      // Vorhandenes Netz: das mit derselben Zone, sonst eines ohne Widerspruch – wenn es eindeutig ist.
+      const passend = netzeVon(project).filter((n) => bereichText(n) === bereich && (!zone || !n.zone || klein(n.zone) === klein(zone)));
+      const da = passend.find((n) => klein(n.zone) === klein(zone)) ?? (passend.length === 1 ? passend[0] : undefined);
       vorschlaege.push({
-        name: da?.name ?? (zone || bereich), bereich, zone: da?.zone ?? zone, lokal: !da && benannt.length > 1, hinter: '',
+        name: da?.name ?? (zone || bereich), bereich, zone: da?.zone ?? zone,
         gateway: haeufigstes(liste.map(({ a }) => a.gateway).filter((g) => imBereich(leseBereich(bereich), g))),
         ...(da ? { vorhanden: da.id } : {}), anschluesse: liste.map(({ d, a }) => ({ geraet: d.id, anschluss: a.id })),
       });
@@ -231,20 +177,14 @@ export function schlageNetzeVor(project) {
   return vorschlaege.map((v) => (!v.vorhanden && vergeben(v.name, v) && v.name !== v.bereich ? { ...v, name: `${v.name} ${v.bereich}` } : v));
 }
 
-// hinter eines Vorschlags darf der NAME eines anderen (auch neuen) Netzes sein.
 export function uebernehmeVorschlaege(project, liste) {
   let p = project;
   const ids = [];
   for (const v of liste) {
     if (v.vorhanden) { ids.push(v.vorhanden); continue; }
-    const r = neuesNetz(p, { ...v, hinter: '' });
+    const r = neuesNetz(p, v);
     if (r.error) return { error: `${sauber(v.name) || v.bereich}: ${r.error}` };
     p = r.project; ids.push(r.id);
-  }
-  for (const [i, v] of liste.entries()) {
-    if (!v.lokal || !v.hinter) continue;
-    p = aendereNetz(p, ids[i], { hinter: netzMitNamen(p, v.hinter)?.id ?? '' });
-    if (p.error) return p;
   }
   for (const [i, v] of liste.entries()) for (const x of v.anschluesse) p = ordneNetzZu(p, x.geraet, x.anschluss, ids[i]);
   return p;
@@ -256,11 +196,10 @@ export function leseNetze(roh) {
   let verworfen = 0;
   const ids = new Set();
   for (const f of Array.isArray(roh) ? roh : []) {
-    const n = f && typeof f === 'object' && typeof f.id === 'string' && f.id && !ids.has(f.id) ? pruefeNetz(p, { ...f, hinter: '' }) : { error: true };
+    const n = f && typeof f === 'object' && typeof f.id === 'string' && f.id && !ids.has(f.id) ? pruefeNetz(p, f) : { error: true };
     if (n.error) { verworfen += 1; continue; }
     ids.add(f.id);
-    p = { ...p, netze: [...p.netze, { id: f.id, ...n, hinter: n.lokal ? sauber(f.hinter) : '' }] };
+    p = { ...p, netze: [...p.netze, { id: f.id, ...n }] };
   }
-  // Verweise auf fehlende oder lokale Netze entfernt gleicheNetzeAb.
   return { netze: p.netze, verworfen };
 }
