@@ -9,8 +9,8 @@
 import { newId } from './ids.js';
 import { ipZahl } from './netz.js';
 
-export const ALT_FELDER = ['ip', 'dhcp', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports', 'netz', 'ipAussen'];
-// Netz und äußere IP (seit 0.15, siehe netze.js) stehen nur da, wenn sie gefüllt sind.
+export const ALT_FELDER = ['ip', 'dhcp', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports', 'netz'];
+// Das Netz (seit 0.15, siehe netze.js) steht nur da, wenn eines gewählt ist.
 const vorhandene = (a) => ALT_FELDER.filter((k) => a[k] !== undefined);
 
 export function neuerAnschluss(felder = {}, name = 'X1') {
@@ -25,7 +25,6 @@ export function neuerAnschluss(felder = {}, name = 'X1') {
     ports: structuredClone(felder.ports ?? []),
     ausgangsports: structuredClone(felder.ausgangsports ?? []),
     ...(felder.netz ? { netz: felder.netz } : {}),
-    ...(felder.ipAussen ? { ipAussen: felder.ipAussen } : {}),
   };
 }
 
@@ -44,7 +43,7 @@ export function anschlussVon(d, id) {
 // Gerät, wie es ein bestimmter Anschluss sieht: Name/Typ vom Gerät, IP/Netz/Ports vom Anschluss.
 export function sicht(d, id) {
   const a = anschlussVon(d, id);
-  const { netz, ipAussen, ...geraet } = d;
+  const { netz, ...geraet } = d;
   const felder = Object.fromEntries(vorhandene(a).map((k) => [k, a[k]]));
   return { ...geraet, ...felder, anschluss: a.name, anschlussId: a.id };
 }
@@ -52,7 +51,7 @@ export function sicht(d, id) {
 // Gerät mit Anschlussliste und Altfeldern = Kopie des ersten Anschlusses.
 export function mitSpiegel(d) {
   const anschluesse = anschluesseVon(d);
-  const { netz, ipAussen, ...geraet } = d;
+  const { netz, ...geraet } = d;
   const spiegel = Object.fromEntries(vorhandene(anschluesse[0]).map((k) => [k, structuredClone(anschluesse[0][k])]));
   return { ...geraet, ...spiegel, anschluesse };
 }

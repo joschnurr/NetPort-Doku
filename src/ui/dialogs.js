@@ -5,7 +5,7 @@ import { PROTOKOLLE, updateDevice, updateConnection, addConnection, zonenListe }
 import { normalisierePorts, setzeTyp, portVorschlaege, bildHinzufuegen, bildUmbenennen, bildEntfernen, anschluesseFuerTyp, typenListe } from '../core/pool.js';
 import { anschluesseVon, hatMehrere, schlageAnschluesseVor } from '../core/anschluesse.js';
 import { ipMitPraefix, IP_MAX } from '../core/netz.js';
-import { netzeVon, netzVon, bereichText, gatewayBeiWechsel, leseAussen } from '../core/netze.js';
+import { netzeVon, netzVon, bereichText, gatewayBeiWechsel } from '../core/netze.js';
 import { symbolIcon } from '../core/symbole.js';
 import { vorschlagAttribute } from './vorschlaege.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
@@ -67,10 +67,9 @@ const anschlussAuswahl = (name, titel, d, gewaehlt, versteckt = false) => `<labe
 // Je Anschluss ein Block: Bezeichnung, (beim Gerät) IP, Maske, Gateway, Zone, dazu Eingangs- und
 // Ausgangsports. Ein Gerät mit einem Anschluss sieht fast aus wie bisher (Block „X1“).
 // mitNetz: beim Gerät die Anlage (für die Auswahl der Netze, siehe core/netze.js), beim Typ false. Mit
-// gewähltem Netz sind Maske und dessen Zone nur Anzeige; „IP außen“ gibt es in lokalen Netzen hinter NAT.
+// gewähltem Netz sind Maske und dessen Zone nur Anzeige;
 const netzWahl = (a, project) => (netzeVon(project).length ? `<label class="netzwahl">${T.netz}<select name="netz"><option value="">${T.keinNetz}</option>${netzeVon(project)
-  .map((n) => `<option value="${esc(n.id)}"${n.id === a.netz ? ' selected' : ''}>${esc(`${n.name} – ${bereichText(n)}`)}</option>`).join('')}</select></label>
-  <label class="aussen" hidden><span></span><input name="ipAussen" value="${esc(a.ipAussen ?? '')}" placeholder="${T.natLeer}"></label>` : '');
+  .map((n) => `<option value="${esc(n.id)}"${n.id === a.netz ? ' selected' : ''}>${esc(`${n.name} – ${bereichText(n)}`)}</option>`).join('')}</select></label>` : '');
 const anschlussBlock = (a, mitNetz) => `<fieldset class="anschluss"${a.id ? ` data-anschluss-id="${esc(a.id)}"` : ''}>
   <legend><label>${T.anschluss} <input name="anschlussname" value="${esc(a.name)}" size="8"></label>
   <button type="button" data-aktion="anschluss-weg" title="${T.anschlussWeg}">×</button></legend>
@@ -103,11 +102,7 @@ function leseAnschluesse(dlg, { mitNetz }) {
       const g = normalisiereGateway(w('gateway'));
       if (g.error) return { error: `${name}: ${g.error}` };
       Object.assign(a, { ip: w('ip'), dhcp: f.querySelector('[name="dhcp"]').checked, maske: m.praefix, gateway: g.gateway, zone: w('zone') });
-      if (f.querySelector('[name="netz"]')) {
-        const x = leseAussen(w('ipAussen'));
-        if (x.error) return { error: `${name}: ${x.error}` };
-        Object.assign(a, { netz: w('netz'), ipAussen: x.ipAussen });
-      }
+      if (f.querySelector('[name="netz"]')) a.netz = w('netz');
     }
     liste.push(a);
   }
@@ -216,8 +211,7 @@ export function zeigePruefung(befunde, springe) {
   dlg.querySelector('[data-befund], [data-aktion="ok"]').focus();
 }
 
-// Felder eines Anschlusses nach dem gewählten Netz: Maske und Zone daraus (gesperrt), IP außen nur
-// bei lokalem Netz mit „hinter“.
+// Felder eines Anschlusses nach dem gewählten Netz: Maske und Zone daraus (gesperrt).
 function zeigeNetzwahl(block, project) {
   const wahl = block.querySelector('[name="netz"]');
   if (!wahl) return;
@@ -226,10 +220,6 @@ function zeigeNetzwahl(block, project) {
   if (n) f('maske').value = maskeText(n.praefix);
   if (n?.zone) f('zone').value = n.zone;
   for (const [k, fest] of [['maske', Boolean(n)], ['zone', Boolean(n?.zone)]]) { f(k).readOnly = fest; f(k).title = fest ? T.ausNetz(n.name) : ''; }
-  const hinter = netzVon(project, n?.hinter);
-  const aussen = block.querySelector('.aussen');
-  aussen.hidden = !hinter;
-  aussen.querySelector('span').textContent = hinter ? T.ipAussenIn(hinter.name) : '';
   wahl.dataset.alt = wahl.value;
 }
 function verdrahteNetzwahl(dlg, project) {

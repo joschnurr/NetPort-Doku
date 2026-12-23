@@ -6,7 +6,7 @@ import { normalisiereSymbol } from './symbole.js';
 import { leseAnordnung } from './anordnung.js';
 import { leseDarstellung } from './darstellung.js';
 import { praefixAusEingabe, normalisiereGateway } from './netz.js';
-import { leseNetze, leseAussen, gleicheNetzeAb } from './netze.js';
+import { leseNetze, gleicheNetzeAb } from './netze.js';
 import { neuerAnschluss, mitSpiegel } from './anschluesse.js';
 import { tr } from './sprache.js';
 
@@ -69,7 +69,7 @@ export function parseProject(eingabe) {
   const anschluss = (a, name) => neuerAnschluss({
     id: typeof a.id === 'string' ? a.id : undefined, name: text(a.name), ip: text(a.ip), dhcp: a.dhcp === true, maske: maske(a.maske),
     gateway: gateway(a.gateway), zone: text(a.zone), ports: ports(a.ports), ausgangsports: ports(a.ausgangsports),
-    netz: text(a.netz), ipAussen: leseAussen(text(a.ipAussen)).ipAussen,
+    netz: text(a.netz),
   }, name);
   const anschluesse = (d) => {
     const roh = Array.isArray(d.anschluesse) ? d.anschluesse.filter((a) => a && typeof a === 'object') : [];
@@ -121,6 +121,9 @@ export function parseProject(eingabe) {
   // netze (seit 0.15) ebenso; das Netz ist führend, Maske und Zone der Anschlüsse folgen ihm.
   const { netze, verworfen: netzeVerworfen } = leseNetze(daten.netze);
   if (netzeVerworfen) hinweise.push(tr(`${netzeVerworfen} ungültige(s) Netz(e) wurde(n) weggelassen.`, `${netzeVerworfen} invalid network(s) were left out.`));
+  // Version 0.15 kannte NAT (IP außen am Anschluss) – entfällt, aber nicht stillschweigend.
+  const ipsAussen = daten.devices.flatMap((d) => (Array.isArray(d?.anschluesse) ? d.anschluesse : [])).filter((a) => text(a?.ipAussen)).length;
+  if (ipsAussen) hinweise.push(tr(`NAT gibt es nicht mehr: ${ipsAussen} IP(s) außen aus Version 0.15 wurde(n) weggelassen.`, `NAT is no longer supported: ${ipsAussen} external IP(s) from version 0.15 were left out.`));
   const project = gleicheNetzeAb(mitZweckFarben({ formatVersion: FORMAT_VERSION, meta, devices, connections, zweckFarben: leseZweckFarben(daten.zweckFarben), ...(netze.length ? { netze } : {}) }));
   // anordnung (Gruppierung und Reihenfolge der Gruppen) ist ebenfalls ein Zusatzfeld.
   const anordnung = leseAnordnung(daten.anordnung);

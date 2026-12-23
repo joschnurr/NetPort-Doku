@@ -71,31 +71,23 @@ The **Devices** tab below the sheet shows all devices as a table. Name, type, ho
 
 ## Networks
 
-The **Networks** tab below the sheet manages the networks of the plant, e.g. server, production and a local Profinet for each machine. Networks are optional: without them the program works with the details at each interface.
+The **Networks** tab below the sheet manages the networks of the plant, e.g. server, production and a Profinet for each machine. Networks are optional: without them the program works with the details at each interface.
 
 ### Creating and assigning networks
 
 - **+ Network:** enter name and range (e.g. `10.10.20.0/24`), then gateway, VLAN and zone if you like.
-- **Suggest from existing addresses …** detects networks from IP, subnet mask and zone of the devices. In the dialog you can tick them, rename them and mark them as local.
+- **Suggest from existing addresses …** detects networks from IP, subnet mask and zone of the devices. In the dialog you can tick them and rename them.
 - **Assigning:** choose the **Network** field for each interface in the device dialog; for devices with one interface also in the device table.
 
 The network takes precedence: mask and zone come from it and are only displayed at the interface. If the network has no zone, the zone can be entered at the interface. The gateway is filled in and may differ. If the gateway of the network changes, all interfaces that still had the old one change too. When a network is deleted, mask, gateway and zone stay at the interfaces.
 
-### Local machine networks and NAT
+### Several machines with the same addresses
 
-The **Local** tick marks a network inside a machine. Several local networks may have the same range and the same IPs. **Behind** names the regular network from which the machine can be reached via **1:1 NAT**, e.g. for remote access.
+Two networks may have the same range. Create one network for each identical machine, e.g. “Machine 1” and “Machine 2”, both with `192.168.0.0/24`. “Check” does not report the same IP in different networks; within one network it remains an error.
 
-**NAT addresses** lists every interface in such a network. Enter the **External IP** under which it can be reached. It also appears on the sheet and in the device dialog. An empty field means: not reachable from outside.
+When you duplicate devices, the copy stays in the same network and its IPs already in use are empty.
 
-Example: the PLC has X1 `10.10.20.11` in the network “Prod” and X2 `192.168.0.1` in the local network “Machine 1” with external IP `10.10.20.150`. The control computer talks to X1, remote access to X2. For remote access, the rule list shows `10.10.20.150` as destination.
-
-NAT only applies to access from outside to the machine. Port forwarding (one external IP for several devices) is not covered.
-
-### Duplicating a machine
-
-Select all devices of a local network, including the NAT router, and press **Ctrl+D**. The copy gets a local network of its own (“Machine 2”) and keeps the internal IPs. Addresses in the regular network and external IPs that are already in use stay empty; enter them afterwards under “NAT addresses” and at the device. If only part of the machine is selected, the copy stays in the same network and its IPs already in use are empty.
-
-> Versions older than 0.15 open a plant with networks but do not know them. If they save the file, networks and external IPs are lost.
+> Versions older than 0.15 open a plant with networks but do not know them. If they save the file, the networks are lost.
 
 ## Connections
 
@@ -131,11 +123,11 @@ The **Check** button searches the plant for mistakes that would otherwise go unn
 
 | Group | What is reported |
 |---|---|
-| Errors | IP assigned more than once, invalid IP, network or broadcast address used as IP, gateway outside the network, duplicate device or host names, invalid host name; with networks: IP or external IP not in the network, external IP used twice, regular networks overlap |
-| Warnings | connection without purpose, connected device without IP, DHCP without host name, destination in another network but source has no gateway; with networks: access from outside without external IP, connection to the outside from a local interface |
+| Errors | IP assigned more than once, invalid IP, network or broadcast address used as IP, gateway outside the network, duplicate device or host names, invalid host name; with networks: IP not in the network |
+| Warnings | connection without purpose, connected device without IP, DHCP without host name, destination in another network but source has no gateway |
 | Notes | device without connection, missing subnet mask, same IP in different zones, “DHCP” written in the IP field, IP equal to the gateway |
 
-The same IP in different zones is only a note, because identical machine cells behind NAT often use the same addresses. If the machine networks are set up as local networks (see “Networks”), the note disappears as well. The check changes nothing.
+The same IP in different zones is only a note, because identical machine cells often use the same addresses. If each machine has its own network (see “Networks”), the note disappears as well. The check changes nothing.
 
 ## Selecting, copying, undo
 
@@ -242,7 +234,7 @@ If a workbook contains a device list, it **takes precedence**: IP, DHCP, mask, g
 - In the **DHCP** column, “yes” means DHCP and “no” a fixed address. “DHCP” in the IP column works too.
 - Devices are matched by **name**. New devices appear below the existing ones; “Arrange” helps afterwards.
 - Rows with the same device name and different **interfaces** become one device with several interfaces.
-- A sheet **Networks** (from the Excel export) is read as well; devices find their network by name. The sheet “NAT list” is ignored; the external IP comes from the device list.
+- A sheet **Networks** (from the Excel export) is read as well; devices find their network by name.
 - Duplicate connections are skipped, faulty rows are reported with sheet and row number.
 - Ctrl+Z undoes the whole import in one step.
 
@@ -252,16 +244,15 @@ Empty **templates** are in the same menu: an Excel workbook with both lists or o
 
 | Menu item | Result |
 |---|---|
-| Excel workbook (.xlsx) | sheets “Rules” and “Devices”; in the rules, formulas take type, host name, IP, DHCP, mask, gateway and zone from the device list, source and destination are drop-down lists; with networks also “Networks” and “NAT list” |
+| Excel workbook (.xlsx) | sheets “Rules” and “Devices”; in the rules, formulas take type, host name, IP, DHCP, mask, gateway and zone from the device list, source and destination are drop-down lists; with networks also “Networks” |
 | Firewall rule list as CSV | one row per connection with source and destination (type, host name, interface, IP, DHCP, mask, gateway, zone), port, protocol, service, purpose, comment |
 | Device list as CSV | one row per interface with all details; also devices without a connection |
-| NAT list as CSV | only with local networks: one row per external IP with machine, device, interface, external and internal IP, for setting up the NAT routers |
 | Drawing as PNG | the sheet as an image, with the legend of purposes |
 | Print/PDF: overview | the drawing on one page |
 | Print/PDF: firewall rule list | the table, compact for A4 landscape; the host name is next to the IP |
 | Print/PDF: documentation | drawing and table together |
 
-If the plant has networks, the firewall rule list starts with **Network path** (“Server → Prod”; “internal” normally does not pass the firewall) and **Destination IP for rule**. This is the address that belongs in the firewall, so with NAT the external IP. The columns Source IP and Destination IP still show the address at the device. “NAT IP missing” means that the external IP has not been entered yet.
+If the plant has networks, the firewall rule list starts with **Network path** (“Server → Prod”; “internal” normally does not pass the firewall).
 
 The Excel workbook can be edited in Excel and imported again. An IP is changed only in the **device list**; the rules show the new address at once.
 

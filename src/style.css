@@ -254,19 +254,14 @@ input[data-liste]:not([data-liste=""]):not([readonly]) { padding-right: 18px; ba
 @media print { .vorschlaege { display: none; } }
 
 /* Netze (0.15) */
-.netze-tabelle .hakenzelle, .netz-vorschlaege .hakenzelle, .netze-tabelle .anzahl { text-align: center; }
-.netze-tabelle .hakenzelle input, .netz-vorschlaege input[type="checkbox"], .netz-vorschlaege .hakenzelle input { width: auto; min-width: 0 !important; }
+.netze-tabelle .anzahl { text-align: center; }
+.netz-vorschlaege input[type="checkbox"] { width: auto; min-width: 0 !important; }
 .netze-tabelle tbody td input[name="bereich"] { min-width: 140px; }
 .netze-tabelle tbody td input[name="vlan"] { min-width: 60px; }
-.netze-tabelle th, .nat-tabelle th, .netz-vorschlaege th { cursor: default; }
+.netze-tabelle th, .netz-vorschlaege th { cursor: default; }
 .netze-leer { margin: 8px 4px; }
-.nat-titel { margin: 18px 4px 2px; font-size: 13px; }
-.nat-titel + .leer { margin: 0 4px 6px; }
-.nat-tabelle { width: auto; }
-.nat-tabelle td { padding-right: 14px; }
 .dialog:has(.netz-vorschlaege) { max-width: 900px; }
 .netz-vorschlaege th { position: static; }
 .netz-vorschlaege .geraete { color: var(--text-2); font-size: 12px; max-width: 260px; }
 .dialog .netzwahl { grid-column: 1 / -1; }
 .dialog input[readonly] { color: var(--text-2); background: transparent; }
-.dialog label[hidden] { display: none; }

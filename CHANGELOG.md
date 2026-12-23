@@ -3,6 +3,12 @@
 Jede Version gibt es als Release mit der fertigen Datei `netport-doku.html`:
 https://github.com/joschnurr/NetPort-Doku/releases
 
+## 0.16.0 – 23.12.2026
+- **NAT entfernt:** Es gibt keine lokalen Netze, kein „Hinter“, keine „IP außen“, keine „Ziel-IP für Regel“ und keine NAT-Liste mehr. Die Netze selbst bleiben (Bereich, Gateway, VLAN, Zone).
+- „Prüfen“ meldet sich überschneidende Netze nicht mehr. Mehrere Netze dürfen denselben Bereich haben; dieselbe IP ist nur im selben Netz ein Fehler.
+- Duplizieren legt kein eigenes Netz mehr an: Die Kopie bleibt im Netz, vergebene IPs sind leer.
+- Achtung: Beim Öffnen einer Datei aus 0.15 fallen eingetragene IPs außen weg. Das Programm weist darauf hin; endgültig ist es erst mit dem Speichern.
+
 ## 0.15.0 – 23.12.2026
 - **Netze:** neuer Reiter „Netze“ mit Bereich, Gateway, VLAN und Zone. Am Anschluss wird das Netz ausgewählt, Maske und Zone kommen von dort. Auf Wunsch schlägt das Programm Netze aus den vorhandenen Adressen vor. Netze sind freiwillig.
 - **Lokale Maschinennetze:** Mehrere Maschinen dürfen intern dieselben IPs haben, ohne dass „Prüfen“ das bemängelt.
