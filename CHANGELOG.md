@@ -3,6 +3,15 @@
 Jede Version gibt es als Release mit der fertigen Datei `netport-doku.html`:
 https://github.com/joschnurr/NetPort-Doku/releases
 
+## 0.15.0 – 23.12.2026
+- **Netze:** neuer Reiter „Netze“ mit Bereich, Gateway, VLAN und Zone. Am Anschluss wird das Netz ausgewählt, Maske und Zone kommen von dort. Auf Wunsch schlägt das Programm Netze aus den vorhandenen Adressen vor. Netze sind freiwillig.
+- **Lokale Maschinennetze:** Mehrere Maschinen dürfen intern dieselben IPs haben, ohne dass „Prüfen“ das bemängelt.
+- **1:1-NAT:** „IP außen“ je Anschluss. Die Regel-Freigabeliste nennt sie als „Ziel-IP für Regel“, dazu den Netzübergang. Neu ist auch eine NAT-Liste (CSV und Excel).
+- **Maschine duplizieren:** Die Kopie einer ganzen Maschine bekommt ein eigenes lokales Netz und behält ihre internen IPs.
+- „Prüfen“ meldet IPs außerhalb ihres Netzes, doppelte und fehlende IPs außen sowie sich überschneidende Netze.
+- Excel: neue Blätter „Netze“ und „NAT-Liste“, neue Spalten „Netz“ und „IP außen“ (nur in Anlagen mit Netzen).
+- Achtung: Ältere Versionen verlieren Netze und IPs außen, wenn sie eine solche Datei speichern.
+
 ## 0.14.3 – 22.12.2026
 - Behoben: Auf dem iPad und anderen Tablets lag die Auswahlliste hinter der Bildschirmtastatur oder schloss sich beim Aufklappen der Tastatur. Sie bleibt jetzt im sichtbaren Bereich, bei Platzmangel über dem Feld, und hat größere Zeilen zum Antippen.
 

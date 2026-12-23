@@ -336,3 +336,12 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 4. Neue Verwendung in der Zeile für neue Verbindungen eintippen, dann das Verwendungsfeld einer vorhandenen Zeile anklicken → der neue Wert steht zur Auswahl (0.14.2).
 5. Neue Zone eintippen und gleich das Zonenfeld darunter anklicken → die Eingabe bleibt stehen und steht dort zur Auswahl.
 6. iPad: Zonenfeld einer unteren Zeile antippen → Tastatur klappt auf, Liste steht vollständig darüber; Wert antippen → übernommen (0.14.3).
+
+## Netze und NAT (0.15)
+
+1. Bestehende Anlage öffnen → Reiter „Netze“ → „Aus vorhandenen Adressen vorschlagen …“ → Netze stimmen, Maschinennetze sind als lokal vorgemerkt; ein Strg+Z nimmt alles zurück.
+2. Gerätedialog einer SPS mit zwei Anschlüssen: Netz an X1 und X2 wählen → Maske und Zone gesperrt, Gateway vorbelegt, „IP außen“ nur am lokalen Anschluss.
+3. Unter „NAT-Adressen“ mehrere IPs außen untereinander eintragen (Tab springt weiter) → Blatt zeigt „außen …“.
+4. Ganze Maschine samt NAT-Router markieren, Strg+D → Meldung nennt das neue Netz, interne IPs bleiben, „Prüfen“ meldet keine doppelte IP.
+5. Excel-Mappe in **Excel** öffnen: „Ziel-IP für Regel“ stimmt; „IP außen“ in der Geräteliste ändern → die Regel-Freigaben zeigen die neue Adresse. Speichern und importieren → keine IP am Gerät verändert.
+6. Drucken/PDF Regel-Freigabeliste → Ziel „X2 10.10.20.150 (innen 192.168.0.1)“ läuft nicht aus der Spalte.

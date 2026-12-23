@@ -9,7 +9,9 @@
 import { newId } from './ids.js';
 import { ipZahl } from './netz.js';
 
-export const ALT_FELDER = ['ip', 'dhcp', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports'];
+export const ALT_FELDER = ['ip', 'dhcp', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports', 'netz', 'ipAussen'];
+// Netz und äußere IP (seit 0.15, siehe netze.js) stehen nur da, wenn sie gefüllt sind.
+const vorhandene = (a) => ALT_FELDER.filter((k) => a[k] !== undefined);
 
 export function neuerAnschluss(felder = {}, name = 'X1') {
   return {
@@ -22,6 +24,8 @@ export function neuerAnschluss(felder = {}, name = 'X1') {
     zone: felder.zone ?? '',
     ports: structuredClone(felder.ports ?? []),
     ausgangsports: structuredClone(felder.ausgangsports ?? []),
+    ...(felder.netz ? { netz: felder.netz } : {}),
+    ...(felder.ipAussen ? { ipAussen: felder.ipAussen } : {}),
   };
 }
 
@@ -40,15 +44,17 @@ export function anschlussVon(d, id) {
 // Gerät, wie es ein bestimmter Anschluss sieht: Name/Typ vom Gerät, IP/Netz/Ports vom Anschluss.
 export function sicht(d, id) {
   const a = anschlussVon(d, id);
-  const felder = Object.fromEntries(ALT_FELDER.map((k) => [k, a[k]]));
-  return { ...d, ...felder, anschluss: a.name, anschlussId: a.id };
+  const { netz, ipAussen, ...geraet } = d;
+  const felder = Object.fromEntries(vorhandene(a).map((k) => [k, a[k]]));
+  return { ...geraet, ...felder, anschluss: a.name, anschlussId: a.id };
 }
 
 // Gerät mit Anschlussliste und Altfeldern = Kopie des ersten Anschlusses.
 export function mitSpiegel(d) {
   const anschluesse = anschluesseVon(d);
-  const spiegel = Object.fromEntries(ALT_FELDER.map((k) => [k, structuredClone(anschluesse[0][k])]));
-  return { ...d, ...spiegel, anschluesse };
+  const { netz, ipAussen, ...geraet } = d;
+  const spiegel = Object.fromEntries(vorhandene(anschluesse[0]).map((k) => [k, structuredClone(anschluesse[0][k])]));
+  return { ...geraet, ...spiegel, anschluesse };
 }
 
 export function naechsterName(d) {
@@ -62,9 +68,11 @@ export const zoneVon = (d) => anschluesseVon(d)[0].zone ?? '';
 
 export const hatMehrere = (d) => anschluesseVon(d).length > 1;
 
-// Liegen zwei Anschlüsse im selben IPv4-Netz? Präfix aus der Maske eines der beiden (oder aus
+// Liegen zwei Anschlüsse im selben Netz? Haben beide ein Netz gewählt, zählt das (zwei Maschinen
+// können denselben Bereich haben); sonst nach Adresse: Präfix aus der Maske eines der beiden (oder aus
 // „/24“ in der IP); ohne Präfix oder ohne gültige IPs: nein.
 function imSelbenNetz(a, b) {
+  if (a.netz && b.netz) return a.netz === b.netz;
   const teile = (x) => String(x?.ip ?? '').split('/');
   const [ipA, pA] = teile(a); const [ipB, pB] = teile(b);
   const x = ipZahl(ipA); const y = ipZahl(ipB);

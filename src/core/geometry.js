@@ -2,6 +2,7 @@
 import { ipMitPraefix } from './netz.js';
 import { anschluesseVon, anschlussVon, hatMehrere } from './anschluesse.js';
 import { zweckFarbe } from './zwecke.js';
+import { tr } from './sprache.js';
 
 export const GERAET_BREITE = 160;
 const ZEILE = 16;
@@ -22,6 +23,7 @@ function zeilenMitAnschluss(d, mitBemerkung) {
     const ip = ipMitPraefix(a);
     const zeilen = [
       mehrere ? { text: `${a.name} ${ip}`.trim(), art: 'anschluss' } : (ip ? { text: ip, art: 'zeile' } : null),
+      a.ipAussen ? { text: `${tr('außen', 'external')} ${a.ipAussen}`, art: 'zeile' } : null, // 1:1-NAT, siehe netze.js
       a.gateway ? { text: `GW ${a.gateway}`, art: 'zeile' } : null,
       a.ports?.length ? { text: `⇢ ${portKurz(a.ports)}`, art: 'zeile', ports: 'ein' } : null,
       a.ausgangsports?.length ? { text: `↗ ${portKurz(a.ausgangsports)}`, art: 'zeile', ports: 'aus' } : null,
