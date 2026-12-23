@@ -3,6 +3,13 @@
 Jede Version gibt es als Release mit der fertigen Datei `netport-doku.html`:
 https://github.com/joschnurr/NetPort-Doku/releases
 
+## 0.17.0 – 23.12.2026
+- **Geschwungene Verbindungslinien sind jetzt Standard.** Das gilt für neue Anlagen und für Dateien ohne gespeicherte Linienart. Eine gespeicherte Linienart bleibt; ändern unter „Anordnen → Verbindungslinien …“.
+- Geschwungene Linien biegen früher ab und laufen das letzte Stück gerade ins Gerät. Die Pfeilspitze sitzt dadurch immer auf der Linie.
+- Liegt das Ziel links von der Quelle, führt die Kurve im Bogen um beide Geräte statt quer hindurch.
+- Mehrere Pfeile am selben Anschluss haben mehr Abstand, die Spitzen überdecken sich kaum noch (alle Linienarten).
+- Behoben: Bei geschwungenen und abgerundeten Linien ließ sich die Pfeilspitze nicht auf ein anderes Gerät ziehen.
+
 ## 0.16.0 – 23.12.2026
 - **NAT entfernt:** Es gibt keine lokalen Netze, kein „Hinter“, keine „IP außen“, keine „Ziel-IP für Regel“ und keine NAT-Liste mehr. Die Netze selbst bleiben (Bereich, Gateway, VLAN, Zone).
 - „Prüfen“ meldet sich überschneidende Netze nicht mehr. Mehrere Netze dürfen denselben Bereich haben; dieselbe IP ist nur im selben Netz ein Fehler.

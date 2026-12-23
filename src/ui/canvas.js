@@ -222,7 +222,8 @@ export function mountCanvas(el, store) {
     const ids = griffEl.dataset.griff.split(' ');
     const erste = store.get().project.connections.find((c) => c.id === ids[0]);
     if (!erste) return;
-    const [ax, ay] = griffEl.closest('.kante').querySelector('.strich').getAttribute('points').trim().split(/\s+/)[0].split(',').map(Number);
+    const strich = griffEl.closest('.kante').querySelector('.strich');
+    const [ax, ay] = (strich.getAttribute('points') ?? strich.getAttribute('d')).match(/-?[\d.]+/g).slice(0, 2).map(Number); // <polyline> oder <path>
     const weg = () => vorschau.setAttribute('visibility', 'hidden');
     zug(start, (ev) => {
       const p = inWelt(ev);

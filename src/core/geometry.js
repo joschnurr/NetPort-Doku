@@ -120,7 +120,7 @@ export function anschlussRechteck(d, id, mitBemerkung = false) {
 // Stelle verteilen sich über die Höhe, geordnet nach der Lage des anderen Endes (weniger Kreuzungen).
 // gruppen: aus gruppiereVerbindungen; geraete: Map id → Gerät (mit aktueller Lage).
 // Ergebnis je Gruppe { von, nach }: { x, y, richtung } (richtung 0 = nach rechts, 2 = nach links) oder null.
-const ANDOCK_ABSTAND = 8;
+const ANDOCK_ABSTAND = 12; // so hoch wie eine Pfeilspitze, damit sie sich nicht überdecken
 // gleich(g): Schlüssel für „identische“ Pfeile (z. B. Ports + Verwendung). Pfeile mit gleichem
 // Schlüssel am selben Anschluss teilen sich einen Andockplatz und laufen dort zusammen.
 export function andockPunkte(gruppen, geraete, gleich = (g) => g.label, { alle = true, mitBemerkung = false } = {}) {
@@ -145,7 +145,7 @@ export function andockPunkte(gruppen, geraete, gleich = (g) => g.label, { alle =
   for (const { d, a, ende, plaetze } of stellen.values()) {
     const s = anschlussRechteck(d, a, mitBemerkung);
     const liste = [...plaetze.values()].map((p) => ({ ...p, gegen: p.gegen.reduce((x, y) => x + y, 0) / p.gegen.length }));
-    const schritt = liste.length > 1 ? Math.min(ANDOCK_ABSTAND, (s.h - 6) / (liste.length - 1)) : 0;
+    const schritt = liste.length > 1 ? Math.min(ANDOCK_ABSTAND, (s.h + (hatMehrere(d) ? TRENN - 6 : -6)) / (liste.length - 1)) : 0;
     liste.sort((p, q) => p.gegen - q.gegen || p.n - q.n);
     liste.forEach(({ mitglieder }, k) => {
       const y = Math.round((s.y + s.h / 2 + (k - (liste.length - 1) / 2) * schritt) * 100) / 100;

@@ -174,7 +174,7 @@ Gruppierung und Reihenfolge werden mit der Anlage gespeichert.
 
 **Anordnen → Verbindungslinien …** fasst alles zu den Pfeilen zusammen. Das Blatt zeigt jede Änderung sofort; Abbrechen stellt den vorigen Zustand wieder her.
 
-- **Linienart:** gerade, rechtwinklig (weicht anderen Geräten aus), rechtwinklig mit abgerundeten Ecken (Eckenradius 2–40 px) oder geschwungen (weiche Kurve von Anschluss zu Anschluss).
+- **Linienart:** gerade, rechtwinklig (weicht anderen Geräten aus), rechtwinklig mit abgerundeten Ecken (Eckenradius 2–40 px) oder geschwungen (weiche Kurve von Anschluss zu Anschluss, Standard). Geschwungene Linien laufen gerade ins Ziel. Liegt das Ziel links von der Quelle, führen sie im Bogen um beide Geräte.
 - **Knickabstand vom Gerät:** wie weit eine Linie gerade aus dem Gerät herausläuft, bevor sie abbiegt (12–80 px, Standard 24).
 - **Pfeile im selben Gang auffächern:** parallele rechtwinklige Linien liegen nebeneinander statt übereinander.
 - **Pfeile links ein, rechts aus:** Pfeile kommen bei allen Geräten links an und gehen rechts ab.

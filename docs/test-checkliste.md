@@ -344,3 +344,10 @@ Vorher DevTools (F12) → Netzwerk öffnen: während aller Punkte darf **keine**
 3. Zwei Netze mit demselben Bereich anlegen, je ein Gerät mit derselben IP → „Prüfen“ meldet weder Netze noch IP; beide im selben Netz → „mehrfach vergeben“.
 4. Datei aus 0.15 mit IPs außen öffnen → Hinweis, dass sie weggelassen wurden; übrige Daten unverändert.
 5. Excel-Mappe in **Excel** öffnen: „Netzübergang“ stimmt; Netz in der Geräteliste ändern → der Übergang zieht mit.
+
+## Geschwungene Linien (0.17)
+
+1. Neue Anlage, zwei Geräte verbinden → Linie ist geschwungen; Datei mit gespeicherter Linienart „Gerade“ öffnen → bleibt gerade.
+2. Mehrere Quellen weit über und unter dem Ziel → alle Pfeile laufen waagerecht ein, die Spitzen sind einzeln zu erkennen.
+3. Ziel links von der Quelle → Bogen um beide Geräte.
+4. Pfeil wählen, Spitze auf ein anderes Gerät ziehen → Verbindung hängt um.

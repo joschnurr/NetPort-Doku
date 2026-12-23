@@ -548,8 +548,7 @@ test('Blatt: Kasten zeigt die Anschlüsse, der Pfeil setzt im Streifen von X2 an
   const x2 = [...ipc.querySelectorAll('text.anschluss')].find((t) => t.textContent === 'X2 192.168.125.2/24');
   assert.ok(x2, 'Kopfzeile X2');
   assert.ok([...ipc.querySelectorAll('text.anschluss')].some((t) => t.textContent === 'X1 192.168.241.70/24'));
-  const punkte = s.$('#blatt [data-gruppe] .strich').getAttribute('points').trim().split(/\s+/).map((p) => p.split(',').map(Number));
-  const [, yEnde] = punkte.at(-1);
+  const yEnde = Number(s.$('#blatt [data-gruppe] .strich').getAttribute('d').split(',').at(-1));
   const grundlinie = Number(x2.getAttribute('y'));
   // X2-Streifen: von 12 px über der Grundlinie der X2-Zeile bis zum Ende ihrer zwei Zeilen.
   assert.ok(yEnde >= grundlinie - 12 && yEnde <= grundlinie + 20, `Pfeilende y=${yEnde}, X2-Zeile bei ${grundlinie}`);

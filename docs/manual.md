@@ -174,7 +174,7 @@ Grouping and order are saved with the plant.
 
 **Arrange → Connection lines …** contains everything about the arrows. The sheet shows every change at once; Cancel restores the previous state.
 
-- **Line style:** straight, right-angled (avoids other devices), right-angled with rounded corners (radius 2–40 px) or curved.
+- **Line style:** straight, right-angled (avoids other devices), right-angled with rounded corners (radius 2–40 px) or curved (default). Curved lines enter the destination straight. If the destination is to the left of the source, they run around both devices.
 - **Distance of the bend from the device:** how far a line runs straight before it bends (12–80 px, default 24).
 - **Fan out arrows sharing a lane:** parallel right-angled lines run next to each other instead of on top of each other.
 - **Arrows in on the left, out on the right:** for all devices.
