@@ -3,6 +3,7 @@
 import { newId } from './ids.js';
 import { mitZweckFarben } from './zwecke.js';
 import { ALT_FELDER, neuerAnschluss, anschluesseVon, mitSpiegel } from './anschluesse.js';
+import { gleicheNetzeAb } from './netze.js';
 import { tr } from './sprache.js';
 
 export const FORMAT_VERSION = 1;
@@ -64,7 +65,7 @@ export function addDevice(project, felder) {
     symbol: felder.symbol ?? '',
     anschluesse,
   });
-  return { project: { ...project, devices: [...project.devices, geraet] }, id };
+  return { project: gleicheNetzeAb({ ...project, devices: [...project.devices, geraet] }), id };
 }
 
 // „Server“, „Server 2“, „Server 3“ … – Namen bleiben in der Freigabeliste unterscheidbar.
@@ -99,7 +100,7 @@ export function updateDevice(project, id, patch) {
     if (c.nach === id && !gueltig.has(c.nachAnschluss)) neu.nachAnschluss = erster;
     return neu;
   });
-  return { ...project, devices, connections };
+  return gleicheNetzeAb({ ...project, devices, connections });
 }
 
 export function removeDevice(project, id) {

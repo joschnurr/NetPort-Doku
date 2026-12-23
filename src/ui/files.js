@@ -6,7 +6,7 @@ import { T } from './texte.js';
 import { createProject } from '../core/model.js';
 import { serializeProject, parseProject, dateiname } from '../core/io.js';
 import { parsePool, serializePool, fuehreZusammen, bilderAusProjekt, standardTypenBehalteBilder } from '../core/pool.js';
-import { SPALTEN, freigabeZeilen, GERAETE_SPALTEN, geraeteZeilen, toCsv, zuLangeIps, mappe, mappeVorlage } from '../core/exports.js';
+import { SPALTEN, freigabeSpalten, freigabeZeilen, GERAETE_SPALTEN, geraeteSpalten, geraeteZeilen, NAT_SPALTEN, natZeilen, toCsv, zuLangeIps, mappe, mappeVorlage } from '../core/exports.js';
 import { importiereCsv, importiereMappe } from '../core/csvimport.js';
 import { schreibeXlsx, leseXlsx, istXlsx, istAltesExcel, FEHLER_XLSX } from '../core/xlsx.js';
 import { zeigeFehler, zeigeHinweis, zeigeBericht, speicherePool } from './dialogs.js';
@@ -274,7 +274,15 @@ const meldeZuLangeIps = (project) => {
 
 export async function exportGeraeteCsv(store) {
   const { project } = store.get();
-  if (await legeAb(`${anlagenName(project)}-${T.dateinamen.geraeteliste}.csv`, csvBlob(GERAETE_SPALTEN, geraeteZeilen(project)), CSV_TYPEN)) meldeZuLangeIps(project);
+  if (await legeAb(`${anlagenName(project)}-${T.dateinamen.geraeteliste}.csv`, csvBlob(geraeteSpalten(project), geraeteZeilen(project)), CSV_TYPEN)) meldeZuLangeIps(project);
+}
+
+// 1:1-NAT „außen → innen“, zum Einrichten der NAT-Router.
+export async function exportNatCsv(store) {
+  const { project } = store.get();
+  const zeilen = natZeilen(project);
+  if (!zeilen.length) return void zeigeHinweis(T.natListeLeer);
+  await legeAb(`${anlagenName(project)}-${T.dateinamen.nat}.csv`, csvBlob(NAT_SPALTEN, zeilen), CSV_TYPEN);
 }
 
 const csvBlob = (spalten, zeilen) => new Blob([toCsv(spalten, zeilen)], { type: 'text/csv;charset=utf-8' });
@@ -322,7 +330,7 @@ export function importiere(store) {
       const r = await leseImport(new Uint8Array(leser.result), project, pool);
       if (r.error) return void zeigeFehler(r.error);
       const { bericht } = r;
-      if (bericht.geraeteNeu || bericht.geraeteGeaendert || bericht.verbindungenNeu) store.apply(() => r.project);
+      if (bericht.geraeteNeu || bericht.geraeteGeaendert || bericht.verbindungenNeu || bericht.netzeNeu || bericht.netzeGeaendert) store.apply(() => r.project);
       zeigeBericht(T.dlgImport, bericht);
     };
     leser.onerror = () => zeigeFehler(T.dateiNichtLesbar);
@@ -332,7 +340,7 @@ export function importiere(store) {
 
 export async function exportCsv(store) {
   const { project } = store.get();
-  if (await legeAb(`${anlagenName(project)}-${T.dateinamen.freigaben}.csv`, csvBlob(SPALTEN, freigabeZeilen(project)), CSV_TYPEN)) meldeZuLangeIps(project);
+  if (await legeAb(`${anlagenName(project)}-${T.dateinamen.freigaben}.csv`, csvBlob(freigabeSpalten(project), freigabeZeilen(project)), CSV_TYPEN)) meldeZuLangeIps(project);
 }
 
 // SVG als Bild laden, auf ein Canvas mit doppelter Auflösung malen, als PNG ablegen.

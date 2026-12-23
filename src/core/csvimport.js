@@ -15,6 +15,7 @@ import { praefixAusEingabe, normalisiereGateway, normalisiereHostname, IP_MAX } 
 import { geraetRechteck, GERAET_BREITE } from './geometry.js';
 import { zeigtBemerkung } from './darstellung.js';
 import { anschluesseVon, neuerAnschluss, ALT_FELDER } from './anschluesse.js';
+import { leseAussen, netzMitNamen, neuesNetz, aendereNetz } from './netze.js';
 import { tr } from './sprache.js';
 
 // ---- CSV lesen -------------------------------------------------------------------------
@@ -93,6 +94,16 @@ const VARIANTEN = {
   ports: ['eingangsports', 'ports', 'eingehend', 'inbound', 'inboundports'],
   ausgangsports: ['ausgangsports', 'ausgehend', 'outbound', 'outboundports'],
   symbol: ['symbol', 'icon'],
+  netz: ['netz', 'netzname', 'network', 'networkname'],
+  ipAussen: ['ipaussen', 'aeussereip', 'natip', 'externalip'],
+  ipInnen: ['ipinnen', 'innereip', 'internalip'], // nur in der NAT-Liste – die ist keine Geräteliste
+  // Blatt „Netze“: hier sind VLAN und Zone zwei Dinge (in Gerätelisten steht das VLAN oft als Zone).
+  netzName: ['name', 'netz', 'netzname', 'network'],
+  bereich: ['bereich', 'adressbereich', 'range', 'addressrange'],
+  netzVlan: ['vlan', 'vlanid'],
+  netzZone: ['zone'],
+  lokal: ['lokal', 'local'],
+  hinter: ['hinter', 'behind'],
 };
 
 // Auch umgekehrte Wortstellung: „IP Ziel“, „Netzmaske Quelle“, „Gateway Ziel“ …
@@ -117,7 +128,8 @@ function spaltenVon(kopf, felder) {
 }
 
 const FREIGABE_FELDER = ['von', 'vonTyp', 'vonHostname', 'vonAnschluss', 'vonIp', 'vonDhcp', 'vonMaske', 'vonGateway', 'vonZone', 'nach', 'nachTyp', 'nachHostname', 'nachAnschluss', 'nachIp', 'nachDhcp', 'nachMaske', 'nachGateway', 'nachZone', 'port', 'protokoll', 'dienst', 'zweck', 'bemerkung'];
-const GERAETE_FELDER = ['name', 'typ', 'hostname', 'anschluss', 'ip', 'dhcp', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports', 'bemerkung', 'symbol'];
+const GERAETE_FELDER = ['name', 'typ', 'hostname', 'anschluss', 'ip', 'dhcp', 'maske', 'gateway', 'zone', 'ports', 'ausgangsports', 'bemerkung', 'symbol', 'netz', 'ipAussen'];
+const NETZE_FELDER = ['netzName', 'bereich', 'gateway', 'netzVlan', 'netzZone', 'lokal', 'hinter'];
 
 export const FEHLER_IMPORT = {
   IP: tr(`IP-Feld ist zu lang (höchstens ${IP_MAX} Zeichen) oder gekürzt – bitte in der Tabelle korrigieren.`, `IP field is too long (at most ${IP_MAX} characters) or truncated – please correct it in the table.`),
@@ -149,6 +161,8 @@ function portListe(text) {
   return ports.includes(null) ? { error: `${FEHLER.PORT_UNGUELTIG} („${text}“)` } : { ports };
 }
 
+const JA = /^(ja|j|yes|y|x|1|true|wahr|dhcp)$/i;
+
 // Netzfelder eines Geräts aus der Zeile; Fehler mit Spaltenhinweis.
 function netzfelder(werte) {
   const aus = {};
@@ -164,8 +178,13 @@ function netzfelder(werte) {
     if (g.error) return { error: g.error };
     aus.gateway = g.gateway;
   }
+  if (werte.ipAussen) {
+    const x = leseAussen(werte.ipAussen);
+    if (x.error) return { error: x.error };
+    aus.ipAussen = x.ipAussen;
+  }
   // Leer = keine Angabe; „ja“, „yes“, „x“, „1“ … = DHCP, „nein“, „no“, „0“ … = feste IP.
-  if (/^(ja|j|yes|y|x|1|true|wahr|dhcp)$/i.test(werte.dhcp ?? '')) aus.dhcp = true;
+  if (JA.test(werte.dhcp ?? '')) aus.dhcp = true;
   else if (/^(nein|n|no|0|false|falsch|-)$/i.test(werte.dhcp ?? '')) aus.dhcp = false;
   return { felder: aus };
 }
@@ -183,10 +202,12 @@ export const importiereCsv = (project, text, pool) => importiereZeilen(project, 
 // zählen dann nur Name und Anschluss von Quelle und Ziel – deren Typ-, IP-, Masken-, Gateway- und
 // Zonenspalten (in unserem Export Formeln auf die Geräteliste) werden nicht übernommen. So kann
 // eine veraltete Kopie dort nichts überschreiben, und niemand muss Gerätedaten doppelt pflegen.
+//
+// Ein Blatt „Netze“ kommt vor allen anderen, damit Geräte ihr Netz schon vorfinden.
 export function importiereMappe(project, blaetter, pool) {
   const voll = blaetter.filter((b) => b.zeilen.length);
   if (!voll.length) return { error: FEHLER_IMPORT.LEER };
-  const listen = ['geraete', 'freigabe'].flatMap((art) => voll.filter((b) => artVon(b.zeilen[0].felder) === art));
+  const listen = ['netze', 'geraete', 'freigabe'].flatMap((art) => voll.filter((b) => artVon(b.zeilen[0].felder) === art));
   if (!listen.length) return { error: FEHLER_IMPORT.SPALTEN };
   const mitGeraeteliste = listen.some((b) => artVon(b.zeilen[0].felder) === 'geraete');
   let p = project;
@@ -196,18 +217,47 @@ export function importiereMappe(project, blaetter, pool) {
     p = r.project;
     const fehler = r.bericht.fehler.map((f) => (listen.length > 1 ? { ...f, blatt: b.name } : f));
     if (!gesamt) { gesamt = { ...r.bericht, fehler }; continue; }
-    if (gesamt.art !== r.bericht.art) gesamt.art = 'beide';
+    if (gesamt.art === 'netze') gesamt.art = r.bericht.art;
+    else if (gesamt.art !== r.bericht.art) gesamt.art = 'beide';
+    if (r.bericht.hinweise) gesamt.hinweise = [...new Set([...(gesamt.hinweise ?? []), ...r.bericht.hinweise])];
     for (const k of ['geraeteNeu', 'geraeteGeaendert', 'verbindungenNeu', 'doppelt']) gesamt[k] += r.bericht[k];
     gesamt.fehler.push(...fehler);
   }
   return { project: p, bericht: gesamt };
 }
 
-// Welche Liste ist es? Nach den Spaltenköpfen: 'freigabe', 'geraete' oder null.
+// Welche Liste ist es? Nach den Spaltenköpfen: 'netze', 'freigabe', 'geraete' oder null.
 function artVon(kopf) {
+  const ns = spaltenVon(kopf, [...NETZE_FELDER, 'ipInnen']);
+  if (ns.ipInnen !== undefined) return null; // NAT-Liste
+  if (ns.netzName !== undefined && ns.bereich !== undefined) return 'netze';
   const fs = spaltenVon(kopf, FREIGABE_FELDER);
   if (fs.von !== undefined && fs.nach !== undefined && fs.port !== undefined) return 'freigabe';
   return spaltenVon(kopf, GERAETE_FELDER).name !== undefined ? 'geraete' : null;
+}
+
+// Blatt „Netze“: über den Namen ändern oder anlegen; leere Felder bleiben, wie sie sind.
+function importiereNetze(project, zeilen) {
+  const bericht = { art: 'netze', geraeteNeu: 0, geraeteGeaendert: 0, verbindungenNeu: 0, doppelt: 0, netzeNeu: 0, netzeGeaendert: 0, fehler: [] };
+  const spalten = spaltenVon(zeilen[0].felder, NETZE_FELDER);
+  let p = project;
+  const gelesen = zeilen.slice(1).map(({ nr, felder }) => ({ nr, w: Object.fromEntries(NETZE_FELDER.map((f) => [f, spalten[f] === undefined ? '' : String(felder[spalten[f]] ?? '').trim()])) }));
+  const geaendert = new Set(); const neu = new Set();
+  const versuche = (nr, w, felder) => {
+    const da = netzMitNamen(p, w.netzName);
+    const r = da ? aendereNetz(p, da.id, felder) : neuesNetz(p, { name: w.netzName, ...felder });
+    if (r.error) { bericht.fehler.push({ zeile: nr, text: r.error }); return false; }
+    if (!da) { p = r.project; neu.add(r.id); } else if (r !== p) { p = r; if (!neu.has(da.id)) geaendert.add(da.id); }
+    return true;
+  };
+  // „hinter“ erst im zweiten Durchgang, wenn alle Netze da sind.
+  const gut = gelesen.filter(({ nr, w }) => versuche(nr, w, {
+    ...(w.bereich ? { bereich: w.bereich } : {}), ...(w.gateway ? { gateway: w.gateway } : {}), ...(w.netzVlan ? { vlan: w.netzVlan } : {}), ...(w.netzZone ? { zone: w.netzZone } : {}),
+    ...(JA.test(w.lokal) ? { lokal: true } : /^(nein|n|no|0|false|falsch|-)$/i.test(w.lokal) ? { lokal: false } : {}),
+  }));
+  for (const { nr, w } of gut) if (w.hinter) versuche(nr, w, { hinter: netzMitNamen(p, w.hinter)?.id ?? '-' });
+  bericht.netzeNeu = neu.size; bericht.netzeGeaendert = geaendert.size;
+  return { project: p, bericht };
 }
 
 function importiereZeilen(project, zeilen, pool, { nurNamen = false } = {}) {
@@ -217,6 +267,7 @@ function importiereZeilen(project, zeilen, pool, { nurNamen = false } = {}) {
   const gs = spaltenVon(kopf, GERAETE_FELDER);
   const art = artVon(kopf);
   if (!art) return { error: FEHLER_IMPORT.SPALTEN };
+  if (art === 'netze') return importiereNetze(project, zeilen);
 
   const bericht = { art, geraeteNeu: 0, geraeteGeaendert: 0, verbindungenNeu: 0, doppelt: 0, fehler: [] };
   let p = project;
@@ -238,6 +289,11 @@ function importiereZeilen(project, zeilen, pool, { nurNamen = false } = {}) {
       const h = normalisiereHostname(werte.hostname);
       if (h.error) return h;
       felder.hostname = h.hostname;
+    }
+    if (werte.netz) {
+      const n = netzMitNamen(p, werte.netz);
+      if (n) felder.netz = n.id;
+      else bericht.hinweise = [...new Set([...(bericht.hinweise ?? []), tr(`Netz „${werte.netz}“ gibt es in der Anlage nicht – Geräte ohne Netz übernommen.`, `Network “${werte.netz}” does not exist in the plant – devices imported without a network.`)])];
     }
     for (const k of ['ports', 'ausgangsports']) {
       if (!werte[k]) continue;

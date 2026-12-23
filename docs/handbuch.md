@@ -23,7 +23,7 @@ Das Programm ist **eine einzige HTML-Datei** (`netport-doku.html`). Sie läuft p
 - **Kopfzeile:** Felder für Anlage, Kunde, Bearbeiter und Datum; daneben die Knöpfe Neu, Öffnen (mit ▾ für die zuletzt geöffneten Dateien), Speichern, Speichern unter …, Import, Bibliothek, Anordnen, Prüfen und Export, dann ↶/↷ (Rückgängig/Wiederholen), ◐ (Hell/Dunkel), DE/EN (Sprache) und **?** (dieses Handbuch). Ganz rechts stehen der Dateiname der Anlage und die Programmversion.
 - **Linke Leiste:** oben der **Gerätepool** (die Gerätetypen), darunter die **Geräte** der Anlage. Mit ⇤ wird die Leiste ausgeblendet, das Blatt bekommt den Platz; ein schmaler Streifen bleibt am Rand und klappt die Leiste beim Darüberfahren wieder auf. 📌 pinnt sie wieder an.
 - **Blatt:** die Grafik mit Geräten und Pfeilen. Unten links die Legende der Verwendungen, unten rechts die Zoomleiste.
-- **Tabellen unter dem Blatt:** Reiter **Verbindungen** (jede Verbindung eine Zeile) und **Geräte** (alle Geräte zum direkten Bearbeiten).
+- **Tabellen unter dem Blatt:** Reiter **Verbindungen** (jede Verbindung eine Zeile), **Geräte** (alle Geräte zum direkten Bearbeiten) und **Netze**.
 - **Meldungen** erscheinen kurz unten in der Mitte: blau als Hinweis, rot als Fehler.
 
 ### Sprache
@@ -69,6 +69,34 @@ Hat ein Gerät mehrere Netzwerkanschlüsse (z. B. X1 = Büro-LAN, X2 = Roboterne
 
 Der Reiter **Geräte** unter dem Blatt zeigt alle Geräte als Tabelle. Name, Typ, Hostname, IP, DHCP, Zone und Bemerkung lassen sich direkt ändern, mit Tab geht es zum nächsten Feld. Felder mit einem kleinen Pfeil (Typ, Zone, Port, Verwendung) klappen beim Anklicken eine Liste mit allen vorhandenen Werten auf, auch wenn schon etwas im Feld steht. Beim Tippen rücken passende Werte nach oben; mit ↑ ↓ und Enter geht die Wahl ohne Maus. Freier Text bleibt immer möglich; ein neuer Wert steht danach auch in den anderen Feldern zur Auswahl. Ein Klick auf einen Spaltenkopf sortiert. Je Zeile gibt es ✎, ⧉ und ×. Geräte mit mehreren Anschlüssen werden im Gerätedialog bearbeitet.
 
+## Netze
+
+Der Reiter **Netze** unter dem Blatt verwaltet die Netze der Anlage, z. B. Server, Produktion und je Maschine ein lokales Profinet. Netze sind freiwillig: Ohne sie arbeitet das Programm mit den Angaben an jedem Anschluss.
+
+### Netze anlegen und zuordnen
+
+- **+ Netz:** Name und Bereich eintragen (z. B. `10.10.20.0/24`), danach auf Wunsch Gateway, VLAN und Zone.
+- **Aus vorhandenen Adressen vorschlagen …** erkennt Netze aus IP, Subnetzmaske und Zone der Geräte. Im Dialog lassen sie sich ankreuzen, umbenennen und als lokal markieren.
+- **Zuordnen:** im Gerätedialog je Anschluss das Feld **Netz** wählen, bei Geräten mit einem Anschluss auch in der Gerätetabelle.
+
+Das Netz ist führend: Maske und Zone kommen von dort und sind am Anschluss nur Anzeige. Hat das Netz keine Zone, bleibt sie am Anschluss frei. Das Gateway wird vorbelegt und darf abweichen. Ändert sich das Gateway des Netzes, ändern sich alle Anschlüsse, die noch das alte hatten. Beim Löschen eines Netzes bleiben Maske, Gateway und Zone an den Anschlüssen stehen.
+
+### Lokale Maschinennetze und NAT
+
+Der Haken **Lokal** kennzeichnet ein Netz innerhalb einer Maschine. Mehrere lokale Netze dürfen denselben Bereich und dieselben IPs haben. Unter **Hinter** steht das normale Netz, aus dem die Maschine über **1:1-NAT** erreichbar ist, z. B. für die Fernwartung.
+
+Unter **NAT-Adressen** steht jeder Anschluss in einem solchen Netz. Trag dort die **IP außen** ein, unter der er erreichbar ist. Sie erscheint auch auf dem Blatt und im Gerätedialog. Ein leeres Feld heißt: von außen nicht erreichbar.
+
+Beispiel: Die SPS hat X1 `10.10.20.11` im Netz „Prod“ und X2 `192.168.0.1` im lokalen Netz „Maschine 1“ mit IP außen `10.10.20.150`. Der Leitrechner spricht X1 an, die Fernwartung X2. In der Freigabeliste steht für die Fernwartung als Ziel `10.10.20.150`.
+
+NAT gilt nur für Zugriffe von außen auf die Maschine. Portweiterleitung (eine IP außen für mehrere Geräte) wird nicht abgebildet.
+
+### Maschine duplizieren
+
+Alle Geräte eines lokalen Netzes auswählen, auch den NAT-Router, und **Strg+D** drücken. Die Kopie bekommt ein eigenes lokales Netz („Maschine 2“) und behält die internen IPs. Adressen im normalen Netz und IPs außen, die schon vergeben sind, bleiben leer und lassen sich danach unter „NAT-Adressen“ und am Gerät eintragen. Ist nur ein Teil der Maschine ausgewählt, bleibt die Kopie im selben Netz, und ihre vergebenen IPs sind leer.
+
+> Ältere Versionen als 0.15 öffnen eine Anlage mit Netzen, kennen die Netze aber nicht. Speichern sie die Datei, sind Netze und IPs außen verloren.
+
 ## Verbindungen
 
 ### Anlegen
@@ -103,11 +131,11 @@ Der Knopf **Prüfen** sucht in der Anlage nach Fehlern, die sonst unbemerkt in d
 
 | Gruppe | Was gemeldet wird |
 |---|---|
-| Fehler | IP mehrfach vergeben, ungültige IP, Netz- oder Broadcast-Adresse als IP, Gateway außerhalb des Netzes, doppelte Geräte- oder Hostnamen, ungültiger Hostname |
-| Warnungen | Verbindung ohne Verwendung, verbundenes Gerät ohne IP, DHCP ohne Hostname, Ziel in einem anderen Netz, aber die Quelle hat kein Gateway |
+| Fehler | IP mehrfach vergeben, ungültige IP, Netz- oder Broadcast-Adresse als IP, Gateway außerhalb des Netzes, doppelte Geräte- oder Hostnamen, ungültiger Hostname; mit Netzen: IP oder IP außen liegt nicht im Netz, IP außen doppelt, normale Netze überschneiden sich |
+| Warnungen | Verbindung ohne Verwendung, verbundenes Gerät ohne IP, DHCP ohne Hostname, Ziel in einem anderen Netz, aber die Quelle hat kein Gateway; mit Netzen: Zugriff von außen ohne IP außen, Verbindung nach außen über einen lokalen Anschluss |
 | Hinweise | Gerät ohne Verbindung, fehlende Subnetzmaske, gleiche IP in verschiedenen Zonen, „DHCP“ als Text im IP-Feld, IP gleich Gateway |
 
-Gleiche IP in verschiedenen Zonen ist nur ein Hinweis, weil baugleiche Maschinenzellen hinter NAT oft dieselben Adressen nutzen. Die Prüfung ändert nichts.
+Gleiche IP in verschiedenen Zonen ist nur ein Hinweis, weil baugleiche Maschinenzellen hinter NAT oft dieselben Adressen nutzen. Sind die Maschinennetze als lokale Netze angelegt (siehe „Netze“), entfällt auch der Hinweis. Die Prüfung ändert nichts.
 
 ## Auswählen, Kopieren, Rückgängig
 
@@ -215,6 +243,7 @@ Enthält eine Mappe eine Geräteliste, ist sie **führend**: IP, DHCP, Maske, Ga
 - In der Spalte **DHCP** heißt „ja“ DHCP und „nein“ feste Adresse. „DHCP“ in der IP-Spalte geht auch.
 - Geräte werden über den **Namen** zugeordnet. Neue Geräte erscheinen unter den vorhandenen; danach hilft „Anordnen“.
 - Zeilen mit gleichem Gerätenamen und verschiedenem **Anschluss** ergeben ein Gerät mit mehreren Anschlüssen.
+- Ein Blatt **Netze** (aus dem Excel-Export) wird mit eingelesen, Geräte finden ihr Netz über den Namen. Das Blatt „NAT-Liste“ wird ignoriert; die IP außen kommt aus der Geräteliste.
 - Doppelte Verbindungen werden übersprungen, fehlerhafte Zeilen mit Blatt und Zeilennummer gemeldet.
 - Strg+Z nimmt den ganzen Import in einem Schritt zurück.
 
@@ -224,13 +253,16 @@ Leere **Vorlagen** gibt es im selben Menü: eine Excel-Mappe mit beiden Listen o
 
 | Menüpunkt | Ergebnis |
 |---|---|
-| Excel-Mappe (.xlsx) | Blätter „Regel-Freigaben“ und „Geräteliste“; in den Regel-Freigaben holen Formeln Typ, Hostname, IP, DHCP, Maske, Gateway und Zone aus der Geräteliste, Quelle und Ziel sind Aufklapplisten |
+| Excel-Mappe (.xlsx) | Blätter „Regel-Freigaben“ und „Geräteliste“; in den Regel-Freigaben holen Formeln Typ, Hostname, IP, DHCP, Maske, Gateway und Zone aus der Geräteliste, Quelle und Ziel sind Aufklapplisten; mit Netzen dazu „Netze“ und „NAT-Liste“ |
 | Regel-Freigabeliste als CSV | je Verbindung eine Zeile mit Quelle und Ziel (Typ, Hostname, Anschluss, IP, DHCP, Maske, Gateway, Zone), Port, Protokoll, Dienst, Verwendung, Bemerkung |
 | Geräteliste als CSV | je Anschluss eine Zeile: Name, Typ, Hostname, Anschluss, IP, DHCP, Maske, Gateway, Zone, Eingangs- und Ausgangsports, Bemerkung; auch Geräte ohne Verbindung |
+| NAT-Liste als CSV | nur mit lokalen Netzen: je IP außen eine Zeile mit Maschine, Gerät, Anschluss, IP außen und IP innen, zum Einrichten der NAT-Router |
 | Grafik als PNG | das Blatt als Bild, mit Legende der Verwendungen |
 | Drucken/PDF: Übersicht | die Grafik auf einer Seite |
 | Drucken/PDF: Regel-Freigabeliste | die Tabelle, kompakt für A4 quer; der Hostname steht neben der IP |
 | Drucken/PDF: Dokumentation | Grafik und Tabelle zusammen |
+
+Hat die Anlage Netze, beginnt die Regel-Freigabeliste mit **Netzübergang** („Server → Prod“; „intern“ läuft normalerweise nicht über die Firewall) und **Ziel-IP für Regel**. Das ist die Adresse, die in die Firewall gehört, bei NAT also die IP außen. Die Spalten Quell-IP und Ziel-IP nennen weiter die Adresse am Gerät. „NAT-IP fehlt“ heißt, dass die IP außen noch nicht eingetragen ist.
 
 Die Excel-Mappe lässt sich in Excel weiterbearbeiten und wieder importieren. Eine IP wird dort nur in der **Geräteliste** geändert; die Regel-Freigaben zeigen die neue Adresse sofort mit an.
 

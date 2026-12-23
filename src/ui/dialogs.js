@@ -5,6 +5,7 @@ import { PROTOKOLLE, updateDevice, updateConnection, addConnection, zonenListe }
 import { normalisierePorts, setzeTyp, portVorschlaege, bildHinzufuegen, bildUmbenennen, bildEntfernen, anschluesseFuerTyp, typenListe } from '../core/pool.js';
 import { anschluesseVon, hatMehrere, schlageAnschluesseVor } from '../core/anschluesse.js';
 import { ipMitPraefix, IP_MAX } from '../core/netz.js';
+import { netzeVon, netzVon, bereichText, gatewayBeiWechsel, leseAussen } from '../core/netze.js';
 import { symbolIcon } from '../core/symbole.js';
 import { vorschlagAttribute } from './vorschlaege.js';
 import { zweckListe, zweckFarbe } from '../core/zwecke.js';
@@ -65,10 +66,15 @@ const anschlussAuswahl = (name, titel, d, gewaehlt, versteckt = false) => `<labe
 // ---- Anschluss-Editor (Geräte- und Typ-Dialog, seit 0.8) ----------------------------------
 // Je Anschluss ein Block: Bezeichnung, (beim Gerät) IP, Maske, Gateway, Zone, dazu Eingangs- und
 // Ausgangsports. Ein Gerät mit einem Anschluss sieht fast aus wie bisher (Block „X1“).
+// mitNetz: beim Gerät die Anlage (für die Auswahl der Netze, siehe core/netze.js), beim Typ false. Mit
+// gewähltem Netz sind Maske und dessen Zone nur Anzeige; „IP außen“ gibt es in lokalen Netzen hinter NAT.
+const netzWahl = (a, project) => (netzeVon(project).length ? `<label class="netzwahl">${T.netz}<select name="netz"><option value="">${T.keinNetz}</option>${netzeVon(project)
+  .map((n) => `<option value="${esc(n.id)}"${n.id === a.netz ? ' selected' : ''}>${esc(`${n.name} – ${bereichText(n)}`)}</option>`).join('')}</select></label>
+  <label class="aussen" hidden><span></span><input name="ipAussen" value="${esc(a.ipAussen ?? '')}" placeholder="${T.natLeer}"></label>` : '');
 const anschlussBlock = (a, mitNetz) => `<fieldset class="anschluss"${a.id ? ` data-anschluss-id="${esc(a.id)}"` : ''}>
   <legend><label>${T.anschluss} <input name="anschlussname" value="${esc(a.name)}" size="8"></label>
   <button type="button" data-aktion="anschluss-weg" title="${T.anschlussWeg}">×</button></legend>
-  ${mitNetz ? `<div class="felder">${feld('ip', T.ip, a.ip ?? '', `maxlength="${IP_MAX}"`)}${feld('maske', T.maske, maskeText(a.maske), `placeholder="${T.maskeHinweis}"`)}${feld('gateway', T.gateway, a.gateway ?? '', 'placeholder="192.168.1.1"')}
+  ${mitNetz ? `<div class="felder">${netzWahl(a, mitNetz)}${feld('ip', T.ip, a.ip ?? '', `maxlength="${IP_MAX}"`)}${feld('maske', T.maske, maskeText(a.maske), `placeholder="${T.maskeHinweis}"`)}${feld('gateway', T.gateway, a.gateway ?? '', 'placeholder="192.168.1.1"')}
     <label class="haken dhcp" title="${T.dhcpHinweis}"><input type="checkbox" name="dhcp"${a.dhcp ? ' checked' : ''}> ${T.dhcp}</label>
     <p class="netzinfo" aria-live="polite"></p>${feld('zone', T.zone, a.zone ?? '', vorschlagAttribute('dlg-zonen'))}</div>` : ''}
   ${portListe(a.ports ?? [])}${portListe(a.ausgangsports ?? [], 'aus')}</fieldset>`;
@@ -97,6 +103,11 @@ function leseAnschluesse(dlg, { mitNetz }) {
       const g = normalisiereGateway(w('gateway'));
       if (g.error) return { error: `${name}: ${g.error}` };
       Object.assign(a, { ip: w('ip'), dhcp: f.querySelector('[name="dhcp"]').checked, maske: m.praefix, gateway: g.gateway, zone: w('zone') });
+      if (f.querySelector('[name="netz"]')) {
+        const x = leseAussen(w('ipAussen'));
+        if (x.error) return { error: `${name}: ${x.error}` };
+        Object.assign(a, { netz: w('netz'), ipAussen: x.ipAussen });
+      }
     }
     liste.push(a);
   }
@@ -118,6 +129,7 @@ function verdrahteAnschlussEditor(dlg, { mitNetz, belegt = new Set() }) {
     const aktion = e.target.closest('[data-aktion]')?.dataset.aktion;
     if (aktion === 'anschluss-plus') {
       dlg.querySelector('.anschluesse').insertAdjacentHTML('beforeend', anschlussBlock({ name: naechster() }, mitNetz));
+      if (mitNetz) zeigeNetzwahl(bloecke().at(-1), mitNetz);
       knoepfe();
       bloecke().at(-1).querySelector('[name="anschlussname"]').focus();
     } else if (aktion === 'anschluss-weg' && bloecke().length > 1) {
@@ -132,13 +144,13 @@ function verdrahteAnschlussEditor(dlg, { mitNetz, belegt = new Set() }) {
       }
     }
   });
-  if (mitNetz) verdrahteNetzinfo(dlg);
+  if (mitNetz) { verdrahteNetzwahl(dlg, mitNetz); verdrahteNetzinfo(dlg); }
   knoepfe();
 }
 
 // Öffnet einen Dialog; beiOk(dlg) liefert {error} (bleibt offen) oder nichts (schließt).
 // beimSchliessen läuft bei jedem Schließen (OK, Abbrechen, Esc).
-function oeffne(titel, inhalt, beiOk, extraKnoepfe = '', beimSchliessen = () => {}) {
+export function oeffne(titel, inhalt, beiOk, extraKnoepfe = '', beimSchliessen = () => {}) {
   const hinter = document.createElement('div');
   hinter.className = 'dialog-hintergrund';
   hinter.innerHTML = `<form class="dialog" role="dialog" aria-modal="true"><h2>${esc(titel)}</h2>${inhalt}
@@ -177,7 +189,7 @@ const zweckFeld = (project, wert0) => `${feld('zweck', T.zweck, wert0, vorschlag
 // Ergebnis eines Imports: Zusammenfassung und fehlerhafte Zeilen (nur OK).
 export function zeigeBericht(titel, bericht) {
   const zeilen = T.importBericht(bericht);
-  const nichts = !bericht.geraeteNeu && !bericht.geraeteGeaendert && !bericht.verbindungenNeu;
+  const nichts = !bericht.geraeteNeu && !bericht.geraeteGeaendert && !bericht.verbindungenNeu && !bericht.netzeNeu && !bericht.netzeGeaendert;
   const fehler = bericht.fehler.length ? `<p class="fehler-titel">${esc(T.importFehlerTitel(bericht.fehler.length))}</p><ul class="import-fehler">${bericht.fehler
     .map((f) => `<li><b>${esc(T.importZeile(f.zeile, f.blatt))}:</b> ${esc(f.text)}</li>`).join('')}</ul>` : '';
   const dlg = oeffne(titel, `<div class="import-bericht">${zeilen.map((z) => `<p>${esc(z)}</p>`).join('')}${nichts ? `<p>${T.importNichts}</p>` : ''}${fehler}</div>`, () => undefined);
@@ -202,6 +214,34 @@ export function zeigePruefung(befunde, springe) {
     springe(befunde[Number(nr)]);
   });
   dlg.querySelector('[data-befund], [data-aktion="ok"]').focus();
+}
+
+// Felder eines Anschlusses nach dem gewählten Netz: Maske und Zone daraus (gesperrt), IP außen nur
+// bei lokalem Netz mit „hinter“.
+function zeigeNetzwahl(block, project) {
+  const wahl = block.querySelector('[name="netz"]');
+  if (!wahl) return;
+  const n = netzVon(project, wahl.value);
+  const f = (k) => block.querySelector(`[name="${k}"]`);
+  if (n) f('maske').value = maskeText(n.praefix);
+  if (n?.zone) f('zone').value = n.zone;
+  for (const [k, fest] of [['maske', Boolean(n)], ['zone', Boolean(n?.zone)]]) { f(k).readOnly = fest; f(k).title = fest ? T.ausNetz(n.name) : ''; }
+  const hinter = netzVon(project, n?.hinter);
+  const aussen = block.querySelector('.aussen');
+  aussen.hidden = !hinter;
+  aussen.querySelector('span').textContent = hinter ? T.ipAussenIn(hinter.name) : '';
+  wahl.dataset.alt = wahl.value;
+}
+function verdrahteNetzwahl(dlg, project) {
+  dlg.addEventListener('change', (e) => {
+    if (e.target.name !== 'netz') return;
+    const block = e.target.closest('fieldset.anschluss');
+    const gw = block.querySelector('[name="gateway"]');
+    gw.value = gatewayBeiWechsel(gw.value, netzVon(project, e.target.dataset.alt), netzVon(project, e.target.value));
+    zeigeNetzwahl(block, project);
+    gw.dispatchEvent(new Event('input', { bubbles: true })); // Netzinfo darunter nachziehen
+  });
+  for (const block of dlg.querySelectorAll('fieldset.anschluss')) zeigeNetzwahl(block, project);
 }
 
 // Unter IP/Maske/Gateway jedes Anschlusses: Maske in der anderen Schreibweise, Netzadresse,
@@ -235,7 +275,7 @@ export function bearbeiteGeraet(store, id) {
   const belegt = new Set(project.connections.flatMap((c) => [c.von === id ? c.vonAnschluss : null, c.nach === id ? c.nachAnschluss : null]).filter(Boolean));
   const dlg = oeffne(T.dlgGeraet, `<div class="felder">${feld('name', T.name, d.name)}${feld('typ', T.typ, d.typ, vorschlagAttribute('dlg-typen'))}<datalist id="dlg-typen">${typen}</datalist>
     ${feld('hostname', T.hostname, d.hostname ?? '', `placeholder="${T.hostnameHinweis}"`)}${feld('bemerkung', T.bemerkung, d.bemerkung)}</div>${symbolWahl(d.symbol, store.get().pool.bilder)}
-    ${anschlussEditor(anschluesseVon(d), { mitNetz: true, zonen: zonenListe(project) })}`, (dlg) => {
+    ${anschlussEditor(anschluesseVon(d), { mitNetz: project, zonen: zonenListe(project) })}`, (dlg) => {
     const r = leseAnschluesse(dlg, { mitNetz: true });
     if (r.error) return r;
     const h = normalisiereHostname(wert(dlg, 'hostname'));
@@ -244,7 +284,7 @@ export function bearbeiteGeraet(store, id) {
       name: wert(dlg, 'name'), typ: wert(dlg, 'typ'), hostname: h.hostname, bemerkung: wert(dlg, 'bemerkung'), symbol: leseSymbol(dlg), anschluesse: r.anschluesse,
     }));
   }, `<button type="button" data-aktion="als-typ" title="${T.alsTypTitel}">${T.alsTyp}</button>`);
-  verdrahteAnschlussEditor(dlg, { mitNetz: true, belegt });
+  verdrahteAnschlussEditor(dlg, { mitNetz: project, belegt });
   verdrahteSymbolWahl(dlg, nimmInBibliothek(store));
   dlg.querySelector('[data-aktion="als-typ"]').addEventListener('click', () => {
     const r = alsTypSpeichern(store, dlg);

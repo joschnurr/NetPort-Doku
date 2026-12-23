@@ -6,7 +6,7 @@ import { mountPoolPanel } from './ui/pool-panel.js';
 import { mountTable } from './ui/table.js';
 import { mountGeraeteTabelle } from './ui/geraete-tabelle.js';
 import { mountCanvas } from './ui/canvas.js';
-import { speichere, speichereUnter, aktuelleDatei, importiere, exportGeraeteCsv, vorlageCsv, exportXlsx, vorlageXlsx, oeffne, neu, bibliothekSpeichern, bibliothekHinzuladen, bibliothekErsetzen, bilderAusAnlage, standardTypen, exportCsv, exportPng, notfallkopieAnbieten, oeffneZuletzt, stelleNachNeuladenHer } from './ui/files.js';
+import { speichere, speichereUnter, aktuelleDatei, importiere, exportGeraeteCsv, exportNatCsv, vorlageCsv, exportXlsx, vorlageXlsx, oeffne, neu, bibliothekSpeichern, bibliothekHinzuladen, bibliothekErsetzen, bilderAusAnlage, standardTypen, exportCsv, exportPng, notfallkopieAnbieten, oeffneZuletzt, stelleNachNeuladenHer } from './ui/files.js';
 import { kannZuletzt, ladeZuletzt, leereZuletzt } from './ui/zuletzt.js';
 import { NAMEN as SPRACHNAMEN, KEY_NEULADEN, sprachWahl, spracheKurz, setzeSprache, wechseltSprache } from './ui/sprachwahl.js';
 import { SPRACHE, SPRACH_WAHL } from './core/sprache.js';
@@ -21,9 +21,11 @@ import { STAND, standKurz } from './ui/stand.js';
 import { gewaehlteGeraete } from './core/store.js';
 import { mountKopieren, dupliziereAuswahl, loescheGeraete, waehleGeraete } from './ui/kopieren.js';
 import { zeigeHilfe } from './ui/hilfe.js';
+import { mountNetzeTabelle } from './ui/netze-tabelle.js';
+import { netzeVon } from './core/netze.js';
 
 const META = [['name', T.anlage], ['kunde', T.kunde], ['bearbeiter', T.bearbeiter], ['datum', T.datum]];
-const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete]];
+const REITER = [['verbindungen', T.verbindungen], ['geraete', T.geraete], ['netze', T.netze]];
 const KNOEPFE = [['neu', T.neu], ['oeffnen', T.oeffnen], ['zuletzt', '▾'], ['speichern', T.speichern], ['speichernUnter', T.speichernUnter], ['import', T.import], ['bibliothek', T.bibliothek], ['anordnen', T.anordnen], ['pruefen', T.pruefen], ['export', T.export]];
 
 document.documentElement.lang = SPRACHE;
@@ -42,7 +44,7 @@ document.getElementById('app').innerHTML = `
   <main id="blatt"></main>
   <section id="tabelle">
     <div class="reiter" role="tablist">${REITER.map(([k, l], i) => `<button role="tab" data-reiter="${k}" aria-selected="${i === 0}">${l}</button>`).join('')}</div>
-    <div id="tab-verbindungen" role="tabpanel"></div><div id="tab-geraete" role="tabpanel" hidden></div>
+    <div id="tab-verbindungen" role="tabpanel"></div><div id="tab-geraete" role="tabpanel" hidden></div><div id="tab-netze" role="tabpanel" hidden></div>
   </section>
   <div id="meldung" role="status" aria-live="polite"></div>`;
 
@@ -53,12 +55,15 @@ mountVorschlaege();
 mountPoolPanel(document.getElementById('pool'), store);
 mountTable(document.getElementById('tab-verbindungen'), store);
 mountGeraeteTabelle(document.getElementById('tab-geraete'), store);
-// Reiter unter dem Blatt: Verbindungen | Geräte.
-document.querySelector('#tabelle .reiter').addEventListener('click', (e) => {
-  const k = e.target.closest('[data-reiter]')?.dataset.reiter;
-  if (!k) return;
+mountNetzeTabelle(document.getElementById('tab-netze'), store);
+// Reiter unter dem Blatt: Verbindungen | Geräte | Netze.
+function zeigeReiter(k) {
   for (const b of document.querySelectorAll('#tabelle [data-reiter]')) b.setAttribute('aria-selected', String(b.dataset.reiter === k));
   for (const [r] of REITER) document.getElementById(`tab-${r}`).hidden = r !== k;
+}
+document.querySelector('#tabelle .reiter').addEventListener('click', (e) => {
+  const k = e.target.closest('[data-reiter]')?.dataset.reiter;
+  if (k) zeigeReiter(k);
 });
 const blatt = mountCanvas(document.getElementById('blatt'), store);
 // Linke Leiste anpinnen/ausblenden – mehr Platz fürs Blatt.
@@ -119,7 +124,7 @@ const AKTIONEN = {
       ...(liste.length ? [['-'], ['leeren', T.zuletztLeeren, () => leereZuletzt()]] : [])]);
     if (!liste.length) document.querySelector('.menue')?.insertAdjacentHTML('beforeend', `<p class="menue-hinweis">${esc(kannZuletzt() ? T.zuletztLeer : T.zuletztNicht)}</p>`);
   },
-  pruefen: () => zeigePruefung(pruefeAnlage(store.get().project), blatt.springeZu),
+  pruefen: () => zeigePruefung(pruefeAnlage(store.get().project), (b) => (b.netz ? zeigeReiter('netze') : blatt.springeZu(b))),
   sprache: (k) => zeigeMenue(k, SPRACH_WAHL.map((w) => [w, SPRACHNAMEN[w], () => setzeSprache(store, w), sprachWahl() === w])),
   speichern: () => speichere(store),
   speichernUnter: () => speichereUnter(store),
@@ -132,7 +137,8 @@ const AKTIONEN = {
       ['vorlage-freigabe', T.vorlageFreigabe, () => vorlageCsv('freigabe')], ['vorlage-geraete', T.vorlageGeraete, () => vorlageCsv('geraete')]]);
     document.querySelector('.menue')?.insertAdjacentHTML('beforeend', `<p class="menue-hinweis">${esc(T.importHinweis)}</p>`);
   },
-  export: (k) => zeigeMenue(k, [['xlsx', T.xlsx, () => exportXlsx(store)], ['csv', T.csv, () => exportCsv(store)], ['geraete-csv', T.geraeteCsv, () => exportGeraeteCsv(store)], ['png', T.png, () => exportPng(store, svg())],
+  export: (k) => zeigeMenue(k, [['xlsx', T.xlsx, () => exportXlsx(store)], ['csv', T.csv, () => exportCsv(store)], ['geraete-csv', T.geraeteCsv, () => exportGeraeteCsv(store)],
+    ...(netzeVon(store.get().project).some((n) => n.lokal) ? [['nat-csv', T.natCsv, () => exportNatCsv(store)]] : []), ['png', T.png, () => exportPng(store, svg())],
     ['uebersicht', T.druckUebersicht, () => druckansicht(store, 'uebersicht', svg())], ['freigabe', T.druckFreigabe, () => druckansicht(store, 'freigabe', svg())],
     ['doku', T.druckDoku, () => druckansicht(store, 'doku', svg())]]),
   // Kurz: Anordnungen, Gruppierungen, dann die Einstellungen in Dialogen.

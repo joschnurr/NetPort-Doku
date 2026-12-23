@@ -6,6 +6,7 @@ import { normalisiereSymbol } from './symbole.js';
 import { leseAnordnung } from './anordnung.js';
 import { leseDarstellung } from './darstellung.js';
 import { praefixAusEingabe, normalisiereGateway } from './netz.js';
+import { leseNetze, leseAussen, gleicheNetzeAb } from './netze.js';
 import { neuerAnschluss, mitSpiegel } from './anschluesse.js';
 import { tr } from './sprache.js';
 
@@ -68,6 +69,7 @@ export function parseProject(eingabe) {
   const anschluss = (a, name) => neuerAnschluss({
     id: typeof a.id === 'string' ? a.id : undefined, name: text(a.name), ip: text(a.ip), dhcp: a.dhcp === true, maske: maske(a.maske),
     gateway: gateway(a.gateway), zone: text(a.zone), ports: ports(a.ports), ausgangsports: ports(a.ausgangsports),
+    netz: text(a.netz), ipAussen: leseAussen(text(a.ipAussen)).ipAussen,
   }, name);
   const anschluesse = (d) => {
     const roh = Array.isArray(d.anschluesse) ? d.anschluesse.filter((a) => a && typeof a === 'object') : [];
@@ -116,7 +118,10 @@ export function parseProject(eingabe) {
   if (portsVerworfen) hinweise.push(tr(`${portsVerworfen} ungültige(r) Port-Eintrag/Einträge an Geräten wurde(n) weggelassen.`, `${portsVerworfen} invalid port entries of devices were left out.`));
 
   // zweckFarben ist ein Zusatzfeld (gleiche formatVersion): ältere Dateien bekommen hier Farben.
-  const project = mitZweckFarben({ formatVersion: FORMAT_VERSION, meta, devices, connections, zweckFarben: leseZweckFarben(daten.zweckFarben) });
+  // netze (seit 0.15) ebenso; das Netz ist führend, Maske und Zone der Anschlüsse folgen ihm.
+  const { netze, verworfen: netzeVerworfen } = leseNetze(daten.netze);
+  if (netzeVerworfen) hinweise.push(tr(`${netzeVerworfen} ungültige(s) Netz(e) wurde(n) weggelassen.`, `${netzeVerworfen} invalid network(s) were left out.`));
+  const project = gleicheNetzeAb(mitZweckFarben({ formatVersion: FORMAT_VERSION, meta, devices, connections, zweckFarben: leseZweckFarben(daten.zweckFarben), ...(netze.length ? { netze } : {}) }));
   // anordnung (Gruppierung und Reihenfolge der Gruppen) ist ebenfalls ein Zusatzfeld.
   const anordnung = leseAnordnung(daten.anordnung);
   if (anordnung) project.anordnung = anordnung;
